@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    
+    "baseUrl": ".",                // Necessário para o alias
+    "paths": {
+      "@/*": ["src/*"]             // Alias para shadcn e outros componentes
+    },
+
+    "types": ["vite/client"],       // Tipos do Vite
+    "allowJs": true,                // Caso queiras misturar JS + TS
+    "isolatedModules": true         // Para Vite + TSX funcionar bem
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"]
+}

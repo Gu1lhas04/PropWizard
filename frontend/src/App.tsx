@@ -1,0 +1,102 @@
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import Dashboard from "@/pages/Dashboard";
+import Login from "@/pages/Login";
+import PlayerPage from "@/pages/PlayerPage";
+import PlayersList from "@/pages/PlayersListPage";
+import Register from "@/pages/Register";
+import ProtectedRoute from "@/routes/ProtectedRoute";
+import MainLayout from "@/layouts/MainLayout";
+import TeamsList from "@/pages/TeamsListPage";
+import TeamDetails from "@/pages/TeamPage";
+import GamesPage from "@/pages/GamesPage";
+import GameLivePage from "@/pages/GameLivePage";
+
+export default function AppRoutes() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <Dashboard />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/players"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <PlayersList />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+
+        <Route
+          path="/player/:id"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <PlayerPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/teams/"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <TeamsList />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/teams/:id"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <TeamDetails />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/games"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <GamesPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/game/:id"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <GameLivePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+      </Routes>
+    </BrowserRouter>
+  );
+}

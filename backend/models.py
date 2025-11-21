@@ -1,0 +1,63 @@
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, ForeignKey
+from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship, declarative_base
+from database import Base
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, unique=True, index=True, nullable=False)
+    password = Column(String, nullable=True)  # nullable para users que usam Google OAuth
+    google_id = Column(String, unique=True, nullable=True)  # para autenticação Google
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+
+class Team(Base):
+    __tablename__ = "teams"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    image = Column(String, nullable=True)
+    conference = Column(String, nullable=True)      # Ex: East, West
+    wins = Column(Integer, default=0)
+    losses = Column(Integer, default=0)
+    conf_rank = Column(Integer, default=0)
+
+    # Relação com jogadores
+    players = relationship("Player", back_populates="team")
+
+
+class Player(Base):
+    __tablename__ = "players"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    image = Column(String, nullable=True)
+    age = Column(Integer, nullable=True)
+    height_cm = Column(Float, nullable=True)
+    weight_kg = Column(Float, nullable=True)
+    position = Column(String, nullable=True)
+
+    team_id = Column(Integer, ForeignKey("teams.id"), nullable=True)
+    team = relationship("Team", back_populates="players")
+
+
+class Game(Base):
+    __tablename__ = "games"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nba_game_id = Column(String, unique=True, index=True)
+    game_date = Column(DateTime(timezone=True))
+    status = Column(String)  # Ex: "7:00 pm ET", "Final"
+    
+    home_team_id = Column(Integer, ForeignKey("teams.id"))
+    visitor_team_id = Column(Integer, ForeignKey("teams.id"))
+    
+    home_score = Column(Integer, nullable=True)
+    visitor_score = Column(Integer, nullable=True)
+
+    home_team = relationship("Team", foreign_keys=[home_team_id])
+    visitor_team = relationship("Team", foreign_keys=[visitor_team_id])
