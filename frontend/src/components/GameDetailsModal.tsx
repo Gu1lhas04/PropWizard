@@ -265,12 +265,6 @@ const GameDetailsModal: React.FC<GameDetailsModalProps> = ({
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-4">
-                                        <Link
-                                            to={`/game/${gameId}`}
-                                            className="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors"
-                                        >
-                                            Ver Jogo em Direto
-                                        </Link>
                                         <button
                                             onClick={onClose}
                                             className="p-2 hover:bg-gray-100 rounded-full transition-colors"

@@ -10,6 +10,7 @@ import TeamsList from "@/pages/TeamsListPage";
 import TeamDetails from "@/pages/TeamPage";
 import GamesPage from "@/pages/GamesPage";
 import GameLivePage from "@/pages/GameLivePage";
+import SafeBetsPage from "@/pages/SafeBetsPage";
 
 export default function AppRoutes() {
   return (
@@ -35,6 +36,17 @@ export default function AppRoutes() {
             <ProtectedRoute>
               <MainLayout>
                 <PlayersList />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/safe-bets"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <SafeBetsPage />
               </MainLayout>
             </ProtectedRoute>
           }

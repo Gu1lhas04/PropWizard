@@ -3,7 +3,7 @@ import Sidebar from "@/pages/Sidebar";
 import SearchBarWithResults from "@/pages/SearchBarWithResults";
 import BottomNav from "@/components/BottomNav";
 
-import { FiHome, FiUser, FiStar, FiCalendar } from "react-icons/fi";
+import { FiHome, FiUser, FiStar, FiCalendar, FiShield } from "react-icons/fi";
 
 
 interface MenuItem {
@@ -17,6 +17,7 @@ const menuItems: MenuItem[] = [
   { icon: <FiUser />, label: "Jogadores", path: "/players" },
   { icon: <FiStar />, label: "Equipas", path: "/teams" },
   { icon: <FiCalendar />, label: "Jogos", path: "/games" },
+  { icon: <FiShield />, label: "Apostas Seguras", path: "/safe-bets" },
 ];
 
 interface MainLayoutProps {
@@ -28,7 +29,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     <div className="flex h-screen w-screen bg-gray-100 overflow-hidden">
 
       {/* SIDEBAR — Desktop */}
-      <div className="hidden md:flex">
+      <div className="hidden md:flex flex-col w-20 z-50">
         <Sidebar menuItems={menuItems} />
       </div>
 

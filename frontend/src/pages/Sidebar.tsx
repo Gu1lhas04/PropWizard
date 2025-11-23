@@ -49,12 +49,13 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
       onMouseLeave={() => setHovered(false)}
       animate={{ width: hovered ? 320 : 80 }}
       transition={{ duration: 0.5, ease: "easeInOut" }}
-      className="flex flex-col bg-gray-800 text-white md:flex"
+      className="fixed left-0 top-0 h-full flex flex-col bg-gray-800 text-white md:flex z-50 shadow-2xl"
     >
       {/* Logo / Badge */}
       <div className="h-32 flex items-center justify-center border-b border-gray-700">
         <motion.div
           className="flex items-center justify-center relative overflow-hidden"
+          initial={{ width: 80, height: 76 }}
           animate={{
             width: hovered ? 200 : 80,
             height: hovered ? 180 : 76,

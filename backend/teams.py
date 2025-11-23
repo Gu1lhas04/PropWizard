@@ -43,6 +43,29 @@ def get_team_details(team_id: int, db: Session = Depends(get_db)):
         for p in players
     ]
 
+    # Fetch next game
+    from models import Game
+    from datetime import datetime
+    from sqlalchemy import or_
+    
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    next_game = db.query(Game).filter(
+        or_(Game.home_team_id == team.id, Game.visitor_team_id == team.id),
+        Game.game_date >= today
+    ).order_by(Game.game_date.asc()).first()
+    
+    next_game_data = None
+    if next_game:
+        next_game_data = {
+            "id": next_game.id,
+            "date": next_game.game_date,
+            "home_team": next_game.home_team.name,
+            "visitor_team": next_game.visitor_team.name,
+            "home_team_image": next_game.home_team.image,
+            "visitor_team_image": next_game.visitor_team.image,
+            "is_home": next_game.home_team_id == team.id
+        }
+
     return {
         "id": team.id,
         "name": team.name,
@@ -52,4 +75,5 @@ def get_team_details(team_id: int, db: Session = Depends(get_db)):
         "conf_rank": team.conf_rank,
         "image": team.image,
         "roster": roster,
+        "next_game": next_game_data
     }

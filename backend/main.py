@@ -19,15 +19,27 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown: cleanup se necessário
 
+from routers import props
+from routers import stats
+from routers import safe_bets
+from routers import live_scoreboard
+
 app = FastAPI(lifespan=lifespan)
 
+# Configuração do CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173"],  # URL do frontend React
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Include Routers
+app.include_router(props.router)
+app.include_router(stats.router)
+app.include_router(safe_bets.router)
+app.include_router(live_scoreboard.router)
 
 # Rotas de sessão (logout, /me)
 app.include_router(auth_session_router)

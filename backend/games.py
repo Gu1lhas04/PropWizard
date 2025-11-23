@@ -17,20 +17,25 @@ def get_games(date_str: str = None, db: Session = Depends(get_db)):
         try:
             # Parse date string YYYY-MM-DD
             target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
-            # Filter by date (ignoring time)
-            # Note: This depends on how date is stored. 
-            # If stored as DateTime, we might need to filter by range or cast.
-            # For simplicity assuming we want games ON that day.
             query = query.filter(Game.game_date >= target_date, Game.game_date < target_date.replace(day=target_date.day + 1))
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
     else:
-        # Default to today/future games if no date specified? 
-        # Or just return all? Let's return upcoming games by default.
+        # Default to upcoming games
         today = datetime.now().date()
         query = query.filter(Game.game_date >= today)
+        
+        # Check if we have games for the next few days
+        # If not, trigger fetch
+        upcoming_count = query.count()
+        if upcoming_count < 5: # Arbitrary threshold
+            from services.nba_schedule import NBAScheduleService
+            service = NBAScheduleService(db)
+            service.update_upcoming_games(days=7)
+            # Re-query
+            query = db.query(Game).filter(Game.game_date >= today)
 
-    games = query.order_by(Game.game_date.asc()).all()
+    games = query.order_by(Game.game_date.asc()).limit(50).all()
     
     result = []
     for g in games:
@@ -148,15 +153,20 @@ def get_game_boxscore(game_id: int, db: Session = Depends(get_db)):
     # Fetch the game from database
     game = db.query(Game).filter(Game.id == game_id).first()
     
-    if not game:
-        raise HTTPException(status_code=404, detail="Game not found")
+    nba_game_id = None
+    if game:
+        nba_game_id = game.nba_game_id
+    else:
+        # Fallback: assume game_id is the int version of nba_game_id
+        # NBA Game IDs are 10 digits, usually starting with 00
+        nba_game_id = f"{game_id:010d}"
         
-    if not game.nba_game_id:
-        raise HTTPException(status_code=400, detail="NBA Game ID not available for this game")
+    if not nba_game_id:
+        raise HTTPException(status_code=400, detail="NBA Game ID not available")
     
     try:
         # Fetch boxscore from NBA Live API
-        box = boxscore.BoxScore(game_id=game.nba_game_id)
+        box = boxscore.BoxScore(game_id=nba_game_id)
         data = box.get_dict()
         
         game_info = data.get("game", {})
@@ -218,8 +228,8 @@ def get_game_boxscore(game_id: int, db: Session = Depends(get_db)):
 
         return {
             "game_id": game_id,
-            "nba_game_id": game.nba_game_id,
-            "status": game_info.get("gameStatusText", game.status),
+            "nba_game_id": nba_game_id,
+            "status": game_info.get("gameStatusText", game.status if game else "Unknown"),
             "period": game_info.get("period", 0),
             "clock": game_info.get("gameClock", ""),
             "home_team": {
@@ -247,15 +257,18 @@ def get_game_shots(game_id: int, db: Session = Depends(get_db)):
     # Fetch the game from database
     game = db.query(Game).filter(Game.id == game_id).first()
     
-    if not game:
-        raise HTTPException(status_code=404, detail="Game not found")
+    nba_game_id = None
+    if game:
+        nba_game_id = game.nba_game_id
+    else:
+        nba_game_id = f"{game_id:010d}"
         
-    if not game.nba_game_id:
-        raise HTTPException(status_code=400, detail="NBA Game ID not available for this game")
+    if not nba_game_id:
+        raise HTTPException(status_code=400, detail="NBA Game ID not available")
     
     try:
         from nba_api.live.nba.endpoints import playbyplay
-        pbp = playbyplay.PlayByPlay(game_id=game.nba_game_id)
+        pbp = playbyplay.PlayByPlay(game_id=nba_game_id)
         data = pbp.get_dict()
         
         actions = data.get('game', {}).get('actions', [])
@@ -292,18 +305,21 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
     # Fetch the game from database
     game = db.query(Game).filter(Game.id == game_id).first()
     
-    if not game:
-        raise HTTPException(status_code=404, detail="Game not found")
+    nba_game_id = None
+    if game:
+        nba_game_id = game.nba_game_id
+    else:
+        nba_game_id = f"{game_id:010d}"
         
-    if not game.nba_game_id:
-        raise HTTPException(status_code=400, detail="NBA Game ID not available for this game")
+    if not nba_game_id:
+        raise HTTPException(status_code=400, detail="NBA Game ID not available")
     
     
     try:
         # Try fetching from live endpoint first (for live/recent games)
         try:
             from nba_api.live.nba.endpoints import playbyplay
-            pbp = playbyplay.PlayByPlay(game_id=game.nba_game_id)
+            pbp = playbyplay.PlayByPlay(game_id=nba_game_id)
             data = pbp.get_dict()
             actions = data.get('game', {}).get('actions', [])
             
@@ -399,7 +415,7 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
                 
             return {
                 "game_id": game_id,
-                "nba_game_id": game.nba_game_id,
+                "nba_game_id": nba_game_id,
                 "plays": plays
             }
 
@@ -407,7 +423,7 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
             print(f"Live endpoint failed, trying playbyplayv2: {e}")
             # Fallback to playbyplayv2 (for past games)
             from nba_api.stats.endpoints import playbyplayv2
-            pbp = playbyplayv2.PlayByPlayV2(game_id=game.nba_game_id)
+            pbp = playbyplayv2.PlayByPlayV2(game_id=nba_game_id)
             data = pbp.get_dict()
             
             result_sets = data.get('resultSets', [])
@@ -521,7 +537,7 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
 
             return {
                 "game_id": game_id,
-                "nba_game_id": game.nba_game_id,
+                "nba_game_id": nba_game_id,
                 "plays": plays
             }
 

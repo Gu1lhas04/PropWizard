@@ -3,6 +3,8 @@
 .env.local
 .env.production
 .env.development
+backend/.env
+frontend/.env
 
 # Python
 __pycache__/
@@ -11,12 +13,17 @@ __pycache__/
 *.so
 .Python
 venv/
+.venv/
 env/
+.env/
 ENV/
 *.egg-info/
 dist/
 build/
 *.egg
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
 
 # Node
 node_modules/
@@ -64,3 +71,25 @@ Thumbs.db
 
 # Gemini artifacts (optional - remove if you want to track these)
 .gemini/
+
+# Docker
+*.env.docker
+docker-compose.override.yml
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb_checkpoints/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/

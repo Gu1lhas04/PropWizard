@@ -2,6 +2,8 @@ import { useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import BackButton from "@/components/BackButton";
 import PlayerCard, { Player } from "@/components/PlayerCard";
+import { PlayerProps } from "@/components/PlayerProps";
+import { PlayerStatsGraph } from "@/components/PlayerStatsGraph";
 
 export default function PlayerPage() {
   const { id } = useParams();
@@ -27,6 +29,10 @@ export default function PlayerPage() {
         <BackButton />
       </div>
       <PlayerCard player={player} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {player.id && <PlayerStatsGraph playerId={player.id} />}
+      </div>
     </div>
   );
 }

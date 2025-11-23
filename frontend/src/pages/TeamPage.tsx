@@ -23,6 +23,15 @@ interface Team {
   conf_rank: number;
   image: string; // imagem da equipa
   roster: Player[];
+  next_game?: {
+    id: number;
+    date: string;
+    home_team: string;
+    visitor_team: string;
+    home_team_image: string;
+    visitor_team_image: string;
+    is_home: boolean;
+  };
 }
 
 const TeamPage: React.FC = () => {
@@ -72,20 +81,58 @@ const TeamPage: React.FC = () => {
       </div>
 
       {/* Cabeçalho da equipa */}
-      <div className="flex flex-col md:flex-row items-center gap-6 mb-8 bg-white p-6 rounded shadow">
-        {team.image && (
-          <img
-            src={team.image}
-            alt={team.name}
-            className="w-32 h-32 object-cover rounded-full"
-          />
-        )}
-        <div>
-          <h1 className="text-4xl font-bold">{team.name}</h1>
-          <p className="text-gray-600 mt-1">
-            {team.conference} | {team.wins}-{team.losses} | Rank: {team.conf_rank}
-          </p>
+      <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-8 bg-white p-6 rounded shadow">
+        <div className="flex items-center gap-6">
+          {team.image && (
+            <img
+              src={team.image}
+              alt={team.name}
+              className="w-32 h-32 object-cover rounded-full"
+            />
+          )}
+          <div>
+            <h1 className="text-4xl font-bold">{team.name}</h1>
+            <p className="text-gray-600 mt-1">
+              {team.conference} | {team.wins}-{team.losses} | Rank: {team.conf_rank}
+            </p>
+          </div>
         </div>
+
+        {/* Próximo Jogo (Integrated) */}
+        {team.next_game && (
+          <div
+            className="flex flex-col items-end justify-center bg-gray-50 p-6 rounded-xl border border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors min-w-[250px]"
+            onClick={() => navigate(`/game/${team.next_game?.id}`)}
+          >
+            <div className="text-xs font-bold text-gray-500 uppercase mb-2 tracking-wider">Próximo Jogo</div>
+
+            <div className="flex items-center gap-4 mb-2">
+              <span className="text-2xl font-bold text-gray-400">
+                {team.next_game.is_home ? "vs" : "@"}
+              </span>
+
+              <div className="flex flex-col items-center">
+                <img
+                  src={team.next_game.is_home ? team.next_game.visitor_team_image : team.next_game.home_team_image}
+                  alt={team.next_game.is_home ? team.next_game.visitor_team : team.next_game.home_team}
+                  className="w-16 h-16 object-contain"
+                />
+                <span className="text-lg font-bold mt-1 text-gray-900">
+                  {team.next_game.is_home ? team.next_game.visitor_team : team.next_game.home_team}
+                </span>
+              </div>
+            </div>
+
+            <div className="text-right">
+              <div className="text-base font-semibold text-gray-800">
+                {new Date(team.next_game.date).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'short' })}
+              </div>
+              <div className="text-sm text-blue-600 font-bold">
+                {new Date(team.next_game.date).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Roster */}
