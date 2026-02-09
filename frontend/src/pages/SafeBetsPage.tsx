@@ -45,13 +45,9 @@ export default function SafeBetsPage() {
         }
     };
 
-    const convertToDecimal = (americanOdds: number | null): string => {
-        if (!americanOdds) return "-";
-        if (americanOdds > 0) {
-            return (1 + americanOdds / 100).toFixed(2);
-        } else {
-            return (1 + 100 / Math.abs(americanOdds)).toFixed(2);
-        }
+    const formatOdds = (odds: number | null): string => {
+        if (!odds) return "-";
+        return odds.toFixed(2);
     };
 
     const filteredBets = selectedStat === "all"
@@ -216,13 +212,13 @@ export default function SafeBetsPage() {
                                 <div>
                                     <p className="text-xs text-gray-500 uppercase tracking-wider">Over</p>
                                     <p className="text-lg font-bold text-green-600">
-                                        {convertToDecimal(bet.over_odds)}
+                                        {formatOdds(bet.over_odds)}
                                     </p>
                                 </div>
                                 <div className="text-right">
                                     <p className="text-xs text-gray-500 uppercase tracking-wider">Under</p>
                                     <p className="text-lg font-bold text-red-600">
-                                        {convertToDecimal(bet.under_odds)}
+                                        {formatOdds(bet.under_odds)}
                                     </p>
                                 </div>
                             </div>

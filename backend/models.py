@@ -66,17 +66,14 @@ class Game(Base):
 class PlayerProp(Base):
     __tablename__ = "player_props"
 
-    id = Column(Integer, primary_key=True, index=True)
-    game_id = Column(String, index=True)  # ID do jogo na The Odds API (ou nosso ID interno se mapearmos)
-    player_id = Column(Integer, ForeignKey("players.id"), nullable=True)  # Link opcional com nosso player
-    player_name = Column(String, index=True)  # Nome retornado pela API (para fallback)
-    
-    market_key = Column(String)  # ex: 'player_points', 'player_assists'
-    description = Column(String)  # ex: 'Over', 'Under'
-    point = Column(Float)  # A linha (ex: 25.5)
-    price = Column(Integer)  # A odd (ex: -110)
-    bookmaker = Column(String)  # ex: 'DraftKings'
-    
+    player_name = Column(String, primary_key=True)  # Chave composta
+    market_key = Column(String, primary_key=True)   # Chave composta (ex: 'player_points')
+
+    player_id = Column(Integer, ForeignKey("players.id"), nullable=True)
+    line = Column(Float)           # A linha (ex: 25.5)
+    over_odds = Column(Float)      # Odd decimal Over (ex: 1.70)
+    under_odds = Column(Float)     # Odd decimal Under (ex: 2.10)
+
     last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     player = relationship("Player")

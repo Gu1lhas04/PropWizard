@@ -36,7 +36,6 @@ interface PropLine {
   line: number;
   over_odds: number;
   under_odds: number;
-  bookmaker: string;
 }
 
 interface StatsData {
@@ -227,20 +226,14 @@ export function PlayerStatsGraph({ playerId }: { playerId: number }) {
               <div className="flex flex-col items-center">
                 <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">Over</span>
                 <span className="text-xl font-bold text-green-600">
-                  {propLine.over_odds > 0
-                    ? (1 + propLine.over_odds / 100).toFixed(2)
-                    : (1 + 100 / Math.abs(propLine.over_odds)).toFixed(2)}
+                  {propLine.over_odds?.toFixed(2) ?? "-"}
                 </span>
               </div>
 
               <div className="flex flex-col items-center">
                 <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">Under</span>
                 <span className="text-xl font-bold text-red-500">
-                  {propLine.under_odds
-                    ? (propLine.under_odds > 0
-                      ? (1 + propLine.under_odds / 100).toFixed(2)
-                      : (1 + 100 / Math.abs(propLine.under_odds)).toFixed(2))
-                    : "-"}
+                  {propLine.under_odds?.toFixed(2) ?? "-"}
                 </span>
               </div>
 

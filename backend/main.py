@@ -2,14 +2,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
-from auth_email import router as auth_email_router
-from auth_google import router as auth_google_router
-from auth_session import router as auth_session_router
-from api.search import router as search_router
-from players import router as players_router
-from teams import router as teams_router
 from database import init_db
 
+# Routers
+from routers import auth
+from routers import props
+from routers import stats
+from routers import safe_bets
+from routers import live_scoreboard
+from routers import games
+from routers import players
+from routers import teams
+from api.search import router as search_router
 
 
 @asynccontextmanager
@@ -19,10 +23,6 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown: cleanup se necessário
 
-from routers import props
-from routers import stats
-from routers import safe_bets
-from routers import live_scoreboard
 
 app = FastAPI(lifespan=lifespan)
 
@@ -36,26 +36,12 @@ app.add_middleware(
 )
 
 # Include Routers
+app.include_router(auth.router)
 app.include_router(props.router)
 app.include_router(stats.router)
 app.include_router(safe_bets.router)
 app.include_router(live_scoreboard.router)
-
-# Rotas de sessão (logout, /me)
-app.include_router(auth_session_router)
-
-# Rotas email/password
-app.include_router(auth_email_router)
-
-# Rotas Google OAuth
-app.include_router(auth_google_router)
-
-
+app.include_router(games.router)
+app.include_router(players.router)
+app.include_router(teams.router)
 app.include_router(search_router)
-
-
-from games import router as games_router
-
-app.include_router(players_router)
-app.include_router(teams_router)
-app.include_router(games_router)

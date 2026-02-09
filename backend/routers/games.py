@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import Game, Team
 from datetime import date, datetime
-from lineups_scraper import get_lineups_for_teams
+from services.lineups_scraper import get_lineups_for_teams
 from nba_api.stats.endpoints import boxscoretraditionalv2
 import json
 

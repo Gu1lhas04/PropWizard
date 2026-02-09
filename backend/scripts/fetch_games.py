@@ -1,6 +1,11 @@
 from dotenv import load_dotenv
 import os
 import sys
+
+# Adicionar o diretório pai ao path para imports
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+load_dotenv(dotenv_path="../../.env")
 load_dotenv(dotenv_path="../.env")
 load_dotenv()
 
@@ -10,9 +15,14 @@ from sqlalchemy.orm import Session
 from database import SessionLocal, init_db
 from models import Game, Team
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import time
 
-MIN_DATE = datetime(2026, 4, 15)  # <==== Começar a gravar APENAS a partir daqui
+# Fusos horários
+ET = ZoneInfo("America/New_York")  # Eastern Time (NBA)
+LISBON = ZoneInfo("Europe/Lisbon")  # Lisboa (WET/WEST)
+
+MIN_DATE = datetime(2026, 2, 5)  # <==== Começar a gravar APENAS a partir daqui
 
 def get_current_season_dates():
     season_start = datetime(2026, 1, 21)  # customizado por ti
@@ -99,11 +109,14 @@ def fetch_and_save_games():
                     game = Game(nba_game_id=nba_game_id)
                     db.add(game)
 
-                # Save game
+                # Save game (converter de ET para Lisboa)
                 try:
-                    game.game_date = datetime.strptime(g[0], "%Y-%m-%dT%H:%M:%S")
+                    dt_naive = datetime.strptime(g[0], "%Y-%m-%dT%H:%M:%S")
+                    dt_et = dt_naive.replace(tzinfo=ET)  # Marcar como Eastern Time
+                    dt_lisbon = dt_et.astimezone(LISBON)  # Converter para Lisboa
+                    game.game_date = dt_lisbon
                 except:
-                    game.game_date = date_obj
+                    game.game_date = date_obj.replace(tzinfo=LISBON)
 
                 game.status = status_text
                 game.home_team_id = home.id

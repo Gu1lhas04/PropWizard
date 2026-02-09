@@ -9,6 +9,8 @@ import os
 from dotenv import load_dotenv
 
 # Load environment variables
+load_dotenv(dotenv_path="../../.env")
+load_dotenv(dotenv_path="../.env")
 load_dotenv()
 
 Base = declarative_base()
@@ -28,8 +30,6 @@ class Player(Base):
     name = Column(String, nullable=False)
     image = Column(String)
     team_id = Column(Integer)
-    team_name = Column(String)
-    team_image = Column(String)
     age = Column(Integer)
     height_cm = Column(Float)
     weight_kg = Column(Float)
@@ -106,13 +106,16 @@ for p in nba_players:
     weight_lbs = info.get('WEIGHT')
     weight_kg = round(float(weight_lbs) * 0.453592, 1) if weight_lbs else None
 
+    # team_id=0 significa sem equipa (free agent), converter para None
+    team_id = info.get('TEAM_ID')
+    if team_id == 0:
+        team_id = None
+
     player_obj = Player(
         id=p['id'],
         name=p['full_name'],
         image=f"https://cdn.nba.com/headshots/nba/latest/1040x760/{p['id']}.png",
-        team_id=info.get('TEAM_ID'),
-        team_name=info.get('TEAM_NAME'),
-        team_image=f"https://cdn.nba.com/logos/nba/{info.get('TEAM_ID')}/global/L/logo.svg" if info.get('TEAM_ID') else None,
+        team_id=team_id,
         age=age,
         height_cm=height_cm,
         weight_kg=weight_kg,
@@ -120,7 +123,7 @@ for p in nba_players:
     )
     session.merge(player_obj)
     print(f"Adicionado jogador: {p['full_name']}")
-    time.sleep(3)  # pausa de 1 segundo entre requests para evitar timeout
+    time.sleep(2)  # pausa de 1 segundo entre requests para evitar timeout
 
 session.commit()
 print(f"{len(nba_players)} jogadores ativos adicionados.")
