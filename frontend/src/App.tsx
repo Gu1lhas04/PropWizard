@@ -9,8 +9,9 @@ import MainLayout from "@/layouts/MainLayout";
 import TeamsList from "@/pages/TeamsListPage";
 import TeamDetails from "@/pages/TeamPage";
 import GamesPage from "@/pages/GamesPage";
-import GameLivePage from "@/pages/GameLivePage";
-import SafeBetsPage from "@/pages/SafeBetsPage";
+import GamePage from "@/pages/GamePage";
+import PropsAnalysisPage from "@/pages/PropsAnalysisPage";
+import BetHistoryPage from "@/pages/BetHistoryPage";
 
 export default function AppRoutes() {
   return (
@@ -40,18 +41,6 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
-
-        <Route
-          path="/safe-bets"
-          element={
-            <ProtectedRoute>
-              <MainLayout>
-                <SafeBetsPage />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-
 
         <Route
           path="/player/:id"
@@ -87,6 +76,17 @@ export default function AppRoutes() {
         />
 
         <Route
+          path="/props-analysis"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <PropsAnalysisPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
           path="/games"
           element={
             <ProtectedRoute>
@@ -102,7 +102,19 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute>
               <MainLayout>
-                <GameLivePage />
+                <GamePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+
+        <Route
+          path="/bet-history"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <BetHistoryPage />
               </MainLayout>
             </ProtectedRoute>
           }

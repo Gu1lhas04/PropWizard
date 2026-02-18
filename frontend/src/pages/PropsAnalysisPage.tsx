@@ -1,0 +1,565 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { FiChevronDown, FiChevronUp, FiPlus, FiCheck } from "react-icons/fi";
+import { useBetSlip, type BetSlipItem } from "@/context/BetSlipContext";
+
+interface PropAnalysis {
+    player_id: number;
+    player_name: string;
+    player_image: string | null;
+    team_id: number | null;
+    team_name: string;
+    team_image: string | null;
+    market_key: string;
+    stat_label: string;
+    line: number;
+    hit_rate: number;
+    hits: number;
+    under_hit_rate: number;
+    under_hits: number;
+    total_games: number;
+    player_avg: number;
+    over_odds: number | null;
+    under_odds: number | null;
+    opponent_team: string | null;
+    opponent_team_id: number | null;
+    opponent_image: string | null;
+    game_date: string | null;
+    game_id: string | null;
+    is_home: boolean | null;
+}
+
+interface Team {
+    id: number;
+    name: string;
+    image: string | null;
+}
+
+type SortKey = "hit_rate" | "player_avg" | "line";
+
+export default function PropsAnalysisPage() {
+    const [props, setProps] = useState<PropAnalysis[]>([]);
+    const [teams, setTeams] = useState<Team[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [lookback, setLookback] = useState(10);
+    const [selectedTeamId, setSelectedTeamId] = useState<string>("");
+    const [selectedStat, setSelectedStat] = useState<string>("all");
+    const [sortBy, setSortBy] = useState<SortKey>("hit_rate");
+    const [collapsedTeams, setCollapsedTeams] = useState<Set<string>>(new Set());
+    const [minHitRate, setMinHitRate] = useState<number>(80);
+    const navigate = useNavigate();
+
+    useEffect(() => {
+        fetchTeams();
+    }, []);
+
+    useEffect(() => {
+        fetchProps();
+    }, [lookback, selectedTeamId]);
+
+    const fetchTeams = async () => {
+        try {
+            const res = await fetch("http://localhost:8082/teams/");
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            setTeams(data);
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
+    const fetchProps = async () => {
+        setLoading(true);
+        try {
+            let url = `http://localhost:8082/props/analysis?lookback=${lookback}`;
+            if (selectedTeamId) {
+                url += `&team_id=${selectedTeamId}`;
+            }
+            const res = await fetch(url);
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            setProps(data);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const formatOdds = (odds: number | null): string => {
+        if (!odds) return "-";
+        return odds.toFixed(2);
+    };
+
+    const getHitRateColor = (rate: number): string => {
+        if (rate >= 0.7) return "bg-green-500";
+        if (rate >= 0.5) return "bg-yellow-500";
+        return "bg-red-500";
+    };
+
+    const getHitRateTextColor = (rate: number): string => {
+        if (rate >= 0.7) return "var(--pw-green-text)";
+        if (rate >= 0.5) return "var(--pw-yellow-text)";
+        return "var(--pw-red-text)";
+    };
+
+    const toggleTeam = (teamName: string) => {
+        setCollapsedTeams((prev) => {
+            const next = new Set(prev);
+            if (next.has(teamName)) {
+                next.delete(teamName);
+            } else {
+                next.add(teamName);
+            }
+            return next;
+        });
+    };
+
+    const filtered = props.filter((p) => {
+        if (selectedStat !== "all" && p.stat_label !== selectedStat) return false;
+        if (minHitRate > 0) {
+            const bestRate = Math.max(p.hit_rate, p.under_hit_rate);
+            if (bestRate < minHitRate / 100) return false;
+        }
+        return true;
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
+        if (sortBy === "hit_rate") return b.hit_rate - a.hit_rate;
+        if (sortBy === "player_avg") return b.player_avg - a.player_avg;
+        return b.line - a.line;
+    });
+
+    const grouped: Record<string, { team_image: string | null; props: PropAnalysis[] }> = {};
+    for (const p of sorted) {
+        const key = p.team_name;
+        if (!grouped[key]) {
+            grouped[key] = { team_image: p.team_image, props: [] };
+        }
+        grouped[key].props.push(p);
+    }
+
+    const teamEntries = Object.entries(grouped).sort(
+        (a, b) => b[1].props.length - a[1].props.length
+    );
+
+    const { addItem, removeItem, isInSlip } = useBetSlip();
+
+    const makeBetItem = (prop: PropAnalysis, selection: "over" | "under"): BetSlipItem => {
+        const odds = selection === "over" ? prop.over_odds : prop.under_odds;
+        return {
+            id: `${prop.player_id}_${prop.market_key}_${selection}`,
+            player_id: prop.player_id,
+            player_name: prop.player_name,
+            player_image: prop.player_image,
+            stat_label: prop.stat_label,
+            market_key: prop.market_key,
+            line: prop.line,
+            selection,
+            odds: odds ?? 1.91,
+            opponent_team: prop.opponent_team,
+            opponent_team_id: prop.opponent_team_id ?? null,
+            opponent_image: prop.opponent_image,
+            game_date: prop.game_date,
+            game_id: prop.game_id ?? null,
+            is_home: prop.is_home,
+        };
+    };
+
+    const handleToggleBet = (prop: PropAnalysis, selection: "over" | "under") => {
+        const id = `${prop.player_id}_${prop.market_key}_${selection}`;
+        if (isInSlip(id)) {
+            removeItem(id);
+        } else {
+            addItem(makeBetItem(prop, selection));
+        }
+    };
+
+    const statTypes = Array.from(new Set(props.map((p) => p.stat_label))).sort();
+
+    return (
+        <div className="p-6 max-w-7xl mx-auto">
+            {/* Header */}
+            <div className="mb-8">
+                <h1 className="text-3xl font-bold mb-2" style={{ color: "var(--pw-text)" }}>
+                    Analise de Props
+                </h1>
+                <p style={{ color: "var(--pw-text-secondary)" }}>
+                    Todas as props com taxa de acerto
+                </p>
+            </div>
+
+            {/* Filters */}
+            <div
+                className="rounded-xl border p-6 mb-6"
+                style={{ backgroundColor: "var(--pw-surface)", borderColor: "var(--pw-border)" }}
+            >
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    {/* Period Selector */}
+                    <div>
+                        <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
+                            Periodo
+                        </label>
+                        <div className="flex rounded-lg overflow-hidden border" style={{ borderColor: "var(--pw-border)" }}>
+                            {[
+                                { value: 10, label: "L10" },
+                                { value: 20, label: "L20" },
+                                { value: 0, label: "Season" },
+                            ].map((opt) => (
+                                <motion.button
+                                    key={opt.value}
+                                    onClick={() => setLookback(opt.value)}
+                                    className="flex-1 py-2 text-sm font-medium cursor-pointer"
+                                    style={
+                                        lookback === opt.value
+                                            ? { backgroundColor: "var(--pw-accent)", color: "var(--pw-accent-text)" }
+                                            : { backgroundColor: "var(--pw-surface)", color: "var(--pw-text-secondary)" }
+                                    }
+                                    whileTap={{ scale: 0.93 }}
+                                    transition={{ type: "tween", duration: 0.1 }}
+                                >
+                                    {opt.label}
+                                </motion.button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Team Filter */}
+                    <div>
+                        <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
+                            Equipa
+                        </label>
+                        <select
+                            value={selectedTeamId}
+                            onChange={(e) => setSelectedTeamId(e.target.value)}
+                            className="w-full px-4 py-2 rounded-lg focus:outline-none"
+                            style={{
+                                backgroundColor: "var(--pw-input-bg)",
+                                borderColor: "var(--pw-input-border)",
+                                border: "1px solid var(--pw-input-border)",
+                                color: "var(--pw-text)",
+                            }}
+                        >
+                            <option value="">Todas</option>
+                            {teams.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                    {t.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {/* Stat Filter */}
+                    <div>
+                        <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
+                            Estatistica
+                        </label>
+                        <select
+                            value={selectedStat}
+                            onChange={(e) => setSelectedStat(e.target.value)}
+                            className="w-full px-4 py-2 rounded-lg focus:outline-none"
+                            style={{
+                                backgroundColor: "var(--pw-input-bg)",
+                                border: "1px solid var(--pw-input-border)",
+                                color: "var(--pw-text)",
+                            }}
+                        >
+                            <option value="all">Todas</option>
+                            {statTypes.map((stat) => (
+                                <option key={stat} value={stat}>
+                                    {stat}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {/* Sort */}
+                    <div>
+                        <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
+                            Ordenar por
+                        </label>
+                        <select
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value as SortKey)}
+                            className="w-full px-4 py-2 rounded-lg focus:outline-none"
+                            style={{
+                                backgroundColor: "var(--pw-input-bg)",
+                                border: "1px solid var(--pw-input-border)",
+                                color: "var(--pw-text)",
+                            }}
+                        >
+                            <option value="hit_rate">Hit Rate</option>
+                            <option value="player_avg">Media</option>
+                            <option value="line">Line</option>
+                        </select>
+                    </div>
+
+                    {/* Min Hit Rate Filter */}
+                    <div>
+                        <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
+                            Hit Rate Minimo
+                        </label>
+                        <div className="flex rounded-lg overflow-hidden border" style={{ borderColor: "var(--pw-border)" }}>
+                            {[
+                                { value: 0, label: "Todos" },
+                                { value: 50, label: ">50%" },
+                                { value: 70, label: ">70%" },
+                                { value: 80, label: ">80%" },
+                            ].map((opt) => (
+                                <motion.button
+                                    key={opt.value}
+                                    onClick={() => setMinHitRate(opt.value)}
+                                    className="flex-1 py-2 text-sm font-medium cursor-pointer"
+                                    style={
+                                        minHitRate === opt.value
+                                            ? { backgroundColor: "var(--pw-accent)", color: "var(--pw-accent-text)" }
+                                            : { backgroundColor: "var(--pw-surface)", color: "var(--pw-text-secondary)" }
+                                    }
+                                    whileTap={{ scale: 0.93 }}
+                                    transition={{ type: "tween", duration: 0.1 }}
+                                >
+                                    {opt.label}
+                                </motion.button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Loading */}
+            {loading && (
+                <div className="text-center py-12">
+                    <p style={{ color: "var(--pw-text-muted)" }}>A carregar props...</p>
+                </div>
+            )}
+
+            {/* Results Count */}
+            {!loading && (
+                <div className="mb-4">
+                    <p className="text-sm" style={{ color: "var(--pw-text-secondary)" }}>
+                        {filtered.length} prop{filtered.length !== 1 ? "s" : ""} encontrada{filtered.length !== 1 ? "s" : ""}
+                        {" "}em {teamEntries.length} equipa{teamEntries.length !== 1 ? "s" : ""}
+                    </p>
+                </div>
+            )}
+
+            {/* Empty State */}
+            {!loading && filtered.length === 0 && (
+                <div
+                    className="rounded-xl border p-12 text-center"
+                    style={{ backgroundColor: "var(--pw-surface)", borderColor: "var(--pw-border)" }}
+                >
+                    <p style={{ color: "var(--pw-text-muted)" }}>Nenhuma prop encontrada.</p>
+                </div>
+            )}
+
+            {/* Props grouped by team */}
+            {!loading &&
+                teamEntries.map(([teamName, { team_image, props: teamProps }]) => {
+                    const isCollapsed = collapsedTeams.has(teamName);
+                    return (
+                        <div
+                            key={teamName}
+                            className="rounded-xl border mb-4 overflow-hidden"
+                            style={{ backgroundColor: "var(--pw-surface)", borderColor: "var(--pw-border)" }}
+                        >
+                            {/* Team Header */}
+                            <button
+                                onClick={() => toggleTeam(teamName)}
+                                className="w-full flex items-center justify-between px-6 py-4 transition-colors"
+                                style={{ backgroundColor: "var(--pw-surface)" }}
+                                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "var(--pw-surface-alt)"}
+                                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "var(--pw-surface)"}
+                            >
+                                <div className="flex items-center gap-3">
+                                    {team_image && (
+                                        <img
+                                            src={team_image}
+                                            alt={teamName}
+                                            className="w-8 h-8 object-contain"
+                                        />
+                                    )}
+                                    <span className="font-bold text-lg" style={{ color: "var(--pw-text)" }}>
+                                        {teamName}
+                                    </span>
+                                    <span className="text-sm" style={{ color: "var(--pw-text-muted)" }}>
+                                        ({teamProps.length} prop{teamProps.length !== 1 ? "s" : ""})
+                                    </span>
+                                </div>
+                                {isCollapsed ? (
+                                    <FiChevronDown className="w-5 h-5" style={{ color: "var(--pw-text-muted)" }} />
+                                ) : (
+                                    <FiChevronUp className="w-5 h-5" style={{ color: "var(--pw-text-muted)" }} />
+                                )}
+                            </button>
+
+                            {/* Props Table */}
+                            {!isCollapsed && (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full">
+                                        <thead style={{ backgroundColor: "var(--pw-surface-alt)", borderTop: "1px solid var(--pw-border)" }}>
+                                            <tr>
+                                                {["Jogador", "Stat", "Line", "Media", "Over Rate", "Under Rate", "Over", "Under", "Apostar"].map((header, i) => (
+                                                    <th
+                                                        key={header}
+                                                        className={`px-4 py-3 text-xs font-medium uppercase tracking-wider ${
+                                                            i === 0 ? "px-6 text-left" :
+                                                            i === 1 ? "text-left" :
+                                                            (i === 4 || i === 5) ? "text-center min-w-[130px]" :
+                                                            i === 8 ? "px-3 text-center" : "text-center"
+                                                        }`}
+                                                        style={{ color: "var(--pw-text-muted)" }}
+                                                    >
+                                                        {header}
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {teamProps.map((prop, idx) => (
+                                                <tr
+                                                    key={`${prop.player_id}-${prop.market_key}-${idx}`}
+                                                    className="transition-colors cursor-pointer"
+                                                    style={{ borderTop: "1px solid var(--pw-border)" }}
+                                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "var(--pw-hover)"}
+                                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "transparent"}
+                                                    onClick={() => navigate(`/player/${prop.player_id}?stat=${encodeURIComponent(prop.stat_label)}`)}
+                                                >
+                                                    {/* Player */}
+                                                    <td className="px-6 py-3">
+                                                        <div className="flex items-center gap-3">
+                                                            <img
+                                                                src={prop.player_image || "https://via.placeholder.com/40"}
+                                                                alt={prop.player_name}
+                                                                className="w-10 h-10 rounded-full object-cover"
+                                                            />
+                                                            <span className="font-medium" style={{ color: "var(--pw-accent)" }}>
+                                                                {prop.player_name}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    {/* Stat */}
+                                                    <td className="px-4 py-3">
+                                                        <span
+                                                            className="inline-block px-2 py-1 rounded text-xs font-medium"
+                                                            style={{ backgroundColor: "var(--pw-blue-soft)", color: "var(--pw-blue-text)" }}
+                                                        >
+                                                            {prop.stat_label}
+                                                        </span>
+                                                    </td>
+                                                    {/* Line */}
+                                                    <td className="px-4 py-3 text-center font-semibold" style={{ color: "var(--pw-text)" }}>
+                                                        {prop.line}
+                                                    </td>
+                                                    {/* Avg */}
+                                                    <td className="px-4 py-3 text-center font-semibold" style={{ color: "var(--pw-text)" }}>
+                                                        {prop.total_games > 0 ? prop.player_avg : <span style={{ color: "var(--pw-text-muted)" }}>N/A</span>}
+                                                    </td>
+                                                    {/* Over Rate */}
+                                                    <td className="px-4 py-3">
+                                                        {prop.total_games > 0 ? (
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="flex-1 rounded-full h-2" style={{ backgroundColor: "var(--pw-progress-bg)" }}>
+                                                                    <div
+                                                                        className={`${getHitRateColor(prop.hit_rate)} h-2 rounded-full transition-all`}
+                                                                        style={{ width: `${prop.hit_rate * 100}%` }}
+                                                                    ></div>
+                                                                </div>
+                                                                <span className="text-sm font-bold whitespace-nowrap" style={{ color: getHitRateTextColor(prop.hit_rate) }}>
+                                                                    {(prop.hit_rate * 100).toFixed(0)}%
+                                                                </span>
+                                                                <span className="text-xs whitespace-nowrap" style={{ color: "var(--pw-text-muted)" }}>
+                                                                    ({prop.hits}/{prop.total_games})
+                                                                </span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-sm" style={{ color: "var(--pw-text-muted)" }}>Sem dados</span>
+                                                        )}
+                                                    </td>
+                                                    {/* Under Rate */}
+                                                    <td className="px-4 py-3">
+                                                        {prop.total_games > 0 ? (
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="flex-1 rounded-full h-2" style={{ backgroundColor: "var(--pw-progress-bg)" }}>
+                                                                    <div
+                                                                        className={`${getHitRateColor(prop.under_hit_rate)} h-2 rounded-full transition-all`}
+                                                                        style={{ width: `${prop.under_hit_rate * 100}%` }}
+                                                                    ></div>
+                                                                </div>
+                                                                <span className="text-sm font-bold whitespace-nowrap" style={{ color: getHitRateTextColor(prop.under_hit_rate) }}>
+                                                                    {(prop.under_hit_rate * 100).toFixed(0)}%
+                                                                </span>
+                                                                <span className="text-xs whitespace-nowrap" style={{ color: "var(--pw-text-muted)" }}>
+                                                                    ({prop.under_hits}/{prop.total_games})
+                                                                </span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-sm" style={{ color: "var(--pw-text-muted)" }}>Sem dados</span>
+                                                        )}
+                                                    </td>
+                                                    {/* Over Odds */}
+                                                    <td className="px-4 py-3 text-center font-medium" style={{ color: "var(--pw-green-text)" }}>
+                                                        {formatOdds(prop.over_odds)}
+                                                    </td>
+                                                    {/* Under Odds */}
+                                                    <td className="px-4 py-3 text-center font-medium" style={{ color: "var(--pw-red-text)" }}>
+                                                        {formatOdds(prop.under_odds)}
+                                                    </td>
+                                                    {/* Bet Buttons */}
+                                                    <td className="px-3 py-3">
+                                                        <div className="flex items-center gap-1.5 justify-center">
+                                                            {prop.over_odds && (
+                                                                <motion.button
+                                                                    onClick={(e) => { e.stopPropagation(); handleToggleBet(prop, "over"); }}
+                                                                    className="px-2.5 py-1.5 rounded-md text-xs font-bold cursor-pointer"
+                                                                    whileHover={{ scale: 1.1 }}
+                                                                    whileTap={{ scale: 0.9 }}
+                                                                    transition={{ type: "tween", duration: 0.1 }}
+                                                                    style={
+                                                                        isInSlip(`${prop.player_id}_${prop.market_key}_over`)
+                                                                            ? { backgroundColor: "#16a34a", color: "#fff" }
+                                                                            : { backgroundColor: "var(--pw-green-soft)", color: "var(--pw-green-text)", border: "1px solid var(--pw-green-text)" }
+                                                                    }
+                                                                >
+                                                                    {isInSlip(`${prop.player_id}_${prop.market_key}_over`) ? (
+                                                                        <span className="flex items-center gap-1"><FiCheck className="w-3 h-3" /> O</span>
+                                                                    ) : (
+                                                                        <span className="flex items-center gap-1"><FiPlus className="w-3 h-3" /> O</span>
+                                                                    )}
+                                                                </motion.button>
+                                                            )}
+                                                            {prop.under_odds && (
+                                                                <motion.button
+                                                                    onClick={(e) => { e.stopPropagation(); handleToggleBet(prop, "under"); }}
+                                                                    className="px-2.5 py-1.5 rounded-md text-xs font-bold cursor-pointer"
+                                                                    whileHover={{ scale: 1.1 }}
+                                                                    whileTap={{ scale: 0.9 }}
+                                                                    transition={{ type: "tween", duration: 0.1 }}
+                                                                    style={
+                                                                        isInSlip(`${prop.player_id}_${prop.market_key}_under`)
+                                                                            ? { backgroundColor: "#dc2626", color: "#fff" }
+                                                                            : { backgroundColor: "var(--pw-red-soft)", color: "var(--pw-red-text)", border: "1px solid var(--pw-red-text)" }
+                                                                    }
+                                                                >
+                                                                    {isInSlip(`${prop.player_id}_${prop.market_key}_under`) ? (
+                                                                        <span className="flex items-center gap-1"><FiCheck className="w-3 h-3" /> U</span>
+                                                                    ) : (
+                                                                        <span className="flex items-center gap-1"><FiPlus className="w-3 h-3" /> U</span>
+                                                                    )}
+                                                                </motion.button>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+                    );
+                })}
+        </div>
+    );
+}

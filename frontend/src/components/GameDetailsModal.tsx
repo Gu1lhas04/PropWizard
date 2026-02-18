@@ -15,7 +15,7 @@ interface Player {
 }
 
 interface GameDetailsModalProps {
-    gameId: number;
+    gameId: string | number;
     awayTeam: string;
     homeTeam: string;
     isOpen: boolean;

@@ -82,7 +82,7 @@ const PlayersListPage: React.FC = () => {
   const filteredPlayers = players;
 
   return (
-    <div className="w-full min-h-screen bg-gray-100 p-8">
+    <div className="w-full min-h-screen p-8" style={{ backgroundColor: "var(--pw-bg)" }}>
       {/* Cabeçalho */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-4">
         <h1 className="text-4xl font-bold text-gray-800">Jogadores</h1>

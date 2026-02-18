@@ -2,8 +2,17 @@ import React from "react";
 import Sidebar from "@/pages/Sidebar";
 import SearchBarWithResults from "@/pages/SearchBarWithResults";
 import BottomNav from "@/components/BottomNav";
+import BetSlip from "@/components/BetSlip";
+import NotificationPanel from "@/components/NotificationPanel";
+import { useBetSlip } from "@/context/BetSlipContext";
+import { useWallet } from "@/context/WalletContext";
+import { useTheme } from "@/context/ThemeContext";
 
-import { FiHome, FiUser, FiStar, FiCalendar, FiShield } from "react-icons/fi";
+import { FiHome, FiUser, FiStar, FiCalendar, FiTrendingUp } from "react-icons/fi";
+import { FiFileText, FiActivity } from "react-icons/fi";
+import { FiSun, FiMoon } from "react-icons/fi";
+import { useSweatStation } from "@/context/SweatStationContext";
+import SweatStationPanel from "@/components/SweatStationPanel";
 
 
 interface MenuItem {
@@ -17,7 +26,8 @@ const menuItems: MenuItem[] = [
   { icon: <FiUser />, label: "Jogadores", path: "/players" },
   { icon: <FiStar />, label: "Equipas", path: "/teams" },
   { icon: <FiCalendar />, label: "Jogos", path: "/games" },
-  { icon: <FiShield />, label: "Apostas Seguras", path: "/safe-bets" },
+  { icon: <FiTrendingUp />, label: "Props", path: "/props-analysis" },
+  { icon: <FiFileText />, label: "Historico", path: "/bet-history" },
 ];
 
 interface MainLayoutProps {
@@ -25,8 +35,16 @@ interface MainLayoutProps {
 }
 
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
+  const { items, toggleSlip } = useBetSlip();
+  const { balance } = useWallet();
+  const { theme, toggleTheme } = useTheme();
+  const { activeBets, toggleSweat } = useSweatStation();
+
   return (
-    <div className="flex h-screen w-screen bg-gray-100 overflow-hidden">
+    <div
+      className="flex h-screen w-screen overflow-hidden transition-colors duration-300"
+      style={{ backgroundColor: "var(--pw-bg)", color: "var(--pw-text)" }}
+    >
 
       {/* SIDEBAR — Desktop */}
       <div className="hidden md:flex flex-col w-20 z-50">
@@ -36,12 +54,46 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       {/* MAIN CONTENT AREA */}
       <div className="flex-1 flex flex-col overflow-hidden relative">
 
-        {/* Header com Search */}
-        <header className="bg-white shadow-sm p-4 z-10">
-          <SearchBarWithResults />
+        {/* Header */}
+        <header
+          className="p-4 z-10 flex justify-between items-center transition-colors duration-300"
+          style={{
+            backgroundColor: "var(--pw-surface)",
+            borderBottom: "1px solid var(--pw-border)",
+            boxShadow: "var(--pw-glow)",
+          }}
+        >
+          <div className="flex-1">
+            <SearchBarWithResults />
+          </div>
+
+          {/* Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer"
+            style={{
+              backgroundColor: "var(--pw-accent-soft)",
+              color: "var(--pw-accent)",
+            }}
+            title={theme === "dark-wizard" ? "Switch to Light Mage" : "Switch to Dark Wizard"}
+          >
+            {theme === "dark-wizard" ? <FiSun className="w-5 h-5" /> : <FiMoon className="w-5 h-5" />}
+          </button>
+
+          {/* Wallet Balance Display */}
+          <div
+            className="ml-3 flex items-center gap-2 px-4 py-2 rounded-full transition-colors duration-300"
+            style={{
+              backgroundColor: "var(--pw-wallet-bg)",
+              border: "1px solid var(--pw-wallet-border)",
+              color: "var(--pw-wallet-text)",
+            }}
+          >
+            <span className="font-bold text-sm">&euro; {balance.toFixed(2)}</span>
+          </div>
         </header>
 
-        {/* Página */}
+        {/* Pagina */}
         <main className="flex-1 overflow-auto pb-20 md:pb-0">
           {children}
         </main>
@@ -52,6 +104,57 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         </div>
       </div>
 
+      {/* Floating Sweat Station Button */}
+      {activeBets.length > 0 && (
+        <button
+          onClick={toggleSweat}
+          className="fixed bottom-22 right-6 z-30 rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+          style={{
+            backgroundColor: "var(--pw-surface-alt)",
+            color: "var(--pw-accent)",
+            border: "1px solid var(--pw-border)",
+            boxShadow: "var(--pw-glow)",
+          }}
+        >
+          <FiActivity className="w-6 h-6" />
+          <span
+            className="absolute -top-1 -right-1 text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center"
+            style={{ backgroundColor: "var(--pw-accent)" }}
+          >
+            {activeBets.length}
+          </span>
+        </button>
+      )}
+
+      {/* Floating Bet Slip Button */}
+      <button
+        onClick={toggleSlip}
+        className="fixed bottom-6 right-6 z-30 rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+        style={{
+          backgroundColor: "var(--pw-accent)",
+          color: "var(--pw-accent-text)",
+          boxShadow: "var(--pw-glow-accent)",
+        }}
+      >
+        <FiFileText className="w-6 h-6" />
+        {items.length > 0 && (
+          <span
+            className="absolute -top-1 -right-1 text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center"
+            style={{ backgroundColor: "var(--pw-danger)" }}
+          >
+            {items.length}
+          </span>
+        )}
+      </button>
+
+      {/* Bet Slip Panel */}
+      <BetSlip />
+
+      {/* Sweat Station Panel */}
+      <SweatStationPanel />
+
+      {/* Live Bet Notifications */}
+      <NotificationPanel />
     </div>
   );
 };

@@ -1,0 +1,73 @@
+import time
+from nba_api.stats.endpoints import leaguedashptstats
+import pandas as pd
+
+# Simple in-memory cache to avoid spamming NBA API for league-wide data
+# Structure: { 'Passing': { 'timestamp': float, 'df': DataFrame }, ... }
+_CACHE = {}
+CACHE_DURATION = 3600 * 4 # 4 hours
+
+class TrackingStatsService:
+    def __init__(self):
+        pass
+
+    def _get_league_dash(self, measure_type: str):
+        global _CACHE
+        now = time.time()
+        
+        if measure_type in _CACHE:
+            entry = _CACHE[measure_type]
+            if now - entry['timestamp'] < CACHE_DURATION:
+                return entry['df']
+        
+        try:
+            # Fetch for the whole league (Player mode)
+            dash = leaguedashptstats.LeagueDashPtStats(
+                pt_measure_type=measure_type,
+                season="2025-26", 
+                season_type_all_star='Regular Season',
+                player_or_team='Player',
+                per_mode_simple='PerGame'
+            )
+            dfs = dash.get_data_frames()
+            if dfs:
+                df = dfs[0]
+                _CACHE[measure_type] = {
+                    'timestamp': now,
+                    'df': df
+                }
+                return df
+        except Exception as e:
+            print(f"Error fetching LeagueDashPtStats ({measure_type}): {e}")
+            return None
+        return None
+
+    def get_player_tracking_stats(self, player_id: int):
+        stats = {}
+        
+        # 1. Potential Assists (Passing)
+        df_pass = self._get_league_dash('Passing')
+        if df_pass is not None and not df_pass.empty:
+            row = df_pass[df_pass['PLAYER_ID'] == player_id]
+            if not row.empty:
+                stats['potential_ast'] = float(row.iloc[0]['POTENTIAL_AST'])
+                stats['ast'] = float(row.iloc[0]['AST'])
+                stats['ast_conversion_rate'] = float(row.iloc[0]['AST_TO_PASS_PCT']) if 'AST_TO_PASS_PCT' in row else 0
+
+        # 2. Rebound Chances (Rebounding)
+        df_reb = self._get_league_dash('Rebounding')
+        if df_reb is not None and not df_reb.empty:
+            row = df_reb[df_reb['PLAYER_ID'] == player_id]
+            if not row.empty:
+                stats['reb_chances'] = float(row.iloc[0]['REB_CHANCES'])
+                stats['reb'] = float(row.iloc[0]['REB'])
+                stats['reb_conversion_rate'] = float(row.iloc[0]['REB_CHANCE_PCT']) if 'REB_CHANCE_PCT' in row else 0
+                stats['adj_reb_chance_pct'] = float(row.iloc[0]['REB_CHANCE_PCT_ADJ']) if 'REB_CHANCE_PCT_ADJ' in row else 0
+
+        # 3. Catch & Shoot (Shooting) - optional, for 3PM hints
+        # df_shoot = self._get_league_dash('CatchShoot')
+        # if df_shoot is not None:
+        #     # ... extract c&s 3pa ...
+        #     pass
+
+        return stats

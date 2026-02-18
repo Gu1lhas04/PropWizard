@@ -18,9 +18,9 @@ interface PlayerCardProps {
 
 export default function PlayerCard({ player }: PlayerCardProps) {
   return (
-    <div className="flex flex-col md:flex-row gap-4 bg-white shadow-lg rounded-xl p-4 items-start max-w-3xl">
+    <div className="flex flex-col md:flex-row gap-4 shadow-lg rounded-xl p-4 items-start max-w-3xl" style={{ backgroundColor: "var(--pw-surface)", color: "var(--pw-text)" }}>
       {/* Imagem do jogador */}
-      <div className="w-36 h-36 rounded-full overflow-hidden border-4 border-gray-200 shrink-0">
+      <div className="w-36 h-36 rounded-full overflow-hidden border-4 shrink-0" style={{ borderColor: "var(--pw-border)" }}>
         <img
           src={player.image}
           alt={player.name}
@@ -31,7 +31,7 @@ export default function PlayerCard({ player }: PlayerCardProps) {
       {/* Informações */}
       <div className="flex-1 flex flex-col gap-2">
         {/* Nome */}
-        <h1 className="text-2xl font-bold text-gray-800">{player.name}</h1>
+        <h1 className="text-2xl font-bold" style={{ color: "var(--pw-text)" }}>{player.name}</h1>
 
         {/* Equipa */}
         {player.team_name && (
@@ -41,7 +41,7 @@ export default function PlayerCard({ player }: PlayerCardProps) {
               alt={player.team_name}
               className="w-8 h-8 object-contain"
             />
-            <span className="text-gray-600 font-medium text-base">{player.team_name}</span>
+            <span className="font-medium text-base" style={{ color: "var(--pw-text-secondary)" }}>{player.team_name}</span>
           </div>
         )}
 

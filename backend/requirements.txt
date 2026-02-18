@@ -16,3 +16,4 @@ PyJWT
 beautifulsoup4
 requests
 python-dotenv
+apscheduler

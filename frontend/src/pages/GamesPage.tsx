@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format, addDays } from "date-fns";
-import GameDetailsModal from "@/components/GameDetailsModal";
 import { DateNavigator } from "@/components/games/DateNavigator";
 import { GamesGrid } from "@/components/games/GamesGrid";
 
@@ -10,6 +9,7 @@ interface Game {
     nba_game_id: string;
     game_date: string;
     status: string;
+    game_status_id?: number;
     home_team: string;
     home_team_image: string | null;
     home_score: number | null;
@@ -27,8 +27,6 @@ const GamesPage: React.FC = () => {
         const dateParam = searchParams.get("date");
         return dateParam ? new Date(dateParam) : new Date();
     });
-    const [selectedGame, setSelectedGame] = useState<Game | null>(null);
-    const [isModalOpen, setIsModalOpen] = useState(false);
 
     useEffect(() => {
         fetchGames(selectedDate);
@@ -39,9 +37,6 @@ const GamesPage: React.FC = () => {
         try {
             // Check if targetDate is today
             const today = new Date();
-            const isToday = targetDate.getDate() === today.getDate() &&
-                targetDate.getMonth() === today.getMonth() &&
-                targetDate.getFullYear() === today.getFullYear();
 
             const prevDay = addDays(targetDate, -1);
             const nextDay = addDays(targetDate, 1);
@@ -83,29 +78,13 @@ const GamesPage: React.FC = () => {
             // Deduplicate games by nba_game_id just in case
             const uniqueGames = Array.from(new Map(allGames.map(g => [g.nba_game_id, g])).values());
 
-            // Filter games to only include those that start on the selected calendar day in local time
+            // Filter games to only include those on the selected day (local timezone)
+            const selectedDay = format(targetDate, "yyyy-MM-dd");
+
             const filteredGames = uniqueGames.filter(game => {
-                // Parse the game start time in local timezone
-                if (game.status.includes("ET") || game.status.includes("PM") || game.status.includes("AM")) {
-                    try {
-                        const datePart = game.game_date.split('T')[0];
-                        const timePart = game.status.replace(" ET", "");
-                        const gameStartLocal = new Date(`${datePart} ${timePart} EST`);
-
-                        // Check if this game starts on the selected calendar day (local time)
-                        const gameDay = format(gameStartLocal, "yyyy-MM-dd");
-                        const selectedDay = format(targetDate, "yyyy-MM-dd");
-
-                        return gameDay === selectedDay;
-                    } catch (e) {
-                        // If parsing fails, include the game
-                        return true;
-                    }
-                }
-                // For live/finished games, use the game_date as-is
-                const gameDate = format(new Date(game.game_date), "yyyy-MM-dd");
-                const selectedDay = format(targetDate, "yyyy-MM-dd");
-                return gameDate === selectedDay;
+                const gameDate = new Date(game.game_date);
+                const gameDay = format(gameDate, "yyyy-MM-dd");
+                return gameDay === selectedDay;
             });
 
             setGames(filteredGames);
@@ -129,43 +108,11 @@ const GamesPage: React.FC = () => {
     };
 
     const handleGameDetailsClick = (game: Game) => {
-        // Check if game is future (has ET/PM/AM in status)
-        const hasScheduledTime = game.status.includes("ET") || game.status.includes("PM") || game.status.includes("AM");
-
-        if (hasScheduledTime) {
-            // Parse the game start time and check if it's in the future
-            try {
-                const datePart = game.game_date.split('T')[0];
-                const timePart = game.status.replace(" ET", "");
-                const gameStartTime = new Date(`${datePart} ${timePart} EST`);
-                const now = new Date();
-
-                // If game start time is in the future, show modal
-                // Otherwise, navigate to live page (game has started or finished)
-                if (gameStartTime > now) {
-                    setSelectedGame(game);
-                    setIsModalOpen(true);
-                } else {
-                    navigate(`/game/${game.id}`);
-                }
-            } catch (e) {
-                // If parsing fails, assume it's a future game and show modal
-                setSelectedGame(game);
-                setIsModalOpen(true);
-            }
-        } else {
-            // Game is live or finished (status shows "Live", "Final", etc.)
-            navigate(`/game/${game.id}`);
-        }
-    };
-
-    const handleCloseModal = () => {
-        setIsModalOpen(false);
-        setSelectedGame(null);
+        navigate(`/game/${game.id}`);
     };
 
     return (
-        <div className="p-8 bg-gradient-to-br from-gray-50 to-blue-50 min-h-screen">
+        <div className="p-8 min-h-screen" style={{ backgroundColor: "var(--pw-bg)" }}>
             <DateNavigator
                 selectedDate={selectedDate}
                 onPrevDay={handlePrevDay}
@@ -180,16 +127,6 @@ const GamesPage: React.FC = () => {
                 onGameClick={handleGameDetailsClick}
             />
 
-            {/* Game Details Modal */}
-            {selectedGame && (
-                <GameDetailsModal
-                    gameId={selectedGame.id}
-                    awayTeam={selectedGame.visitor_team}
-                    homeTeam={selectedGame.home_team}
-                    isOpen={isModalOpen}
-                    onClose={handleCloseModal}
-                />
-            )}
         </div>
     );
 };

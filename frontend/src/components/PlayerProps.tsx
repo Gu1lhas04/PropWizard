@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { useBetSlip } from "../context/BetSlipContext"; // Import context
 
 interface PropOutcome {
     bookmaker: string;
@@ -7,6 +8,10 @@ interface PropOutcome {
     point: number;
     price: number;
     last_updated: string;
+    game_id?: string;
+    opponent_team?: string;
+    opponent_team_id?: number;
+    game_date?: string;
 }
 
 interface PropsData {
@@ -37,6 +42,8 @@ export const PlayerProps: React.FC<PlayerPropsProps> = ({ playerId }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    const { addItem, toggleSlip } = useBetSlip(); // Use context
+
     const fetchProps = async (force = false) => {
         setLoading(true);
         try {
@@ -57,9 +64,33 @@ export const PlayerProps: React.FC<PlayerPropsProps> = ({ playerId }) => {
         fetchProps();
     }, [playerId]);
 
+    const handleBet = (marketKey: string, outcome: PropOutcome) => {
+        if (!data) return;
+
+        const statLabel = MARKET_LABELS[marketKey] || marketKey;
+
+        addItem({
+            id: `${playerId}-${marketKey}-${outcome.label}`,
+            player_id: playerId,
+            player_name: data.player_name,
+            player_image: null,
+            stat_label: statLabel,
+            market_key: marketKey,
+            line: outcome.point,
+            selection: outcome.label.toLowerCase() as "over" | "under",
+            odds: outcome.price,
+            opponent_team: outcome.opponent_team || null,
+            opponent_team_id: outcome.opponent_team_id || null,
+            opponent_image: null,
+            game_date: outcome.game_date || null,
+            game_id: outcome.game_id || null,
+            is_home: null
+        });
+        toggleSlip();
+    };
+
     if (loading) return <div className="p-4 text-center text-gray-500 animate-pulse">Carregando odds...</div>;
 
-    // Se não tiver dados e não estiver carregando, mostra mensagem mas com botão de refresh
     if (error || !data || Object.keys(data.props).length === 0) {
         return (
             <div className="p-6 bg-gray-50 rounded-xl border border-gray-100 text-center">
@@ -74,7 +105,6 @@ export const PlayerProps: React.FC<PlayerPropsProps> = ({ playerId }) => {
         );
     }
 
-    // Função para formatar odd americana (-110, +150)
     const formatPrice = (price: number) => {
         return price > 0 ? `+${price}` : `${price}`;
     };
@@ -98,11 +128,6 @@ export const PlayerProps: React.FC<PlayerPropsProps> = ({ playerId }) => {
                 {Object.entries(data.props).map(([marketKey, outcomes]) => {
                     const label = MARKET_LABELS[marketKey] || marketKey.replace("player_", "").replace(/_/g, " ");
 
-                    // Agrupar por bookmaker ou mostrar o melhor?
-                    // Vamos mostrar apenas o primeiro bookmaker encontrado para simplificar, ou listar todos.
-                    // Para simplificar a UI, vamos pegar o primeiro outcome (geralmente Over) de cada bookmaker único
-                    // Mas a estrutura salva é uma lista plana. Vamos pegar o outcome 'Over' mais comum ou o primeiro.
-
                     const overOutcome = outcomes.find(o => o.label === "Over");
                     const underOutcome = outcomes.find(o => o.label === "Under");
 
@@ -119,7 +144,8 @@ export const PlayerProps: React.FC<PlayerPropsProps> = ({ playerId }) => {
 
                             <div className="space-y-3">
                                 {overOutcome && (
-                                    <div className="flex justify-between items-center">
+                                    <div className="flex justify-between items-center cursor-pointer hover:bg-gray-50 p-1 rounded transition-colors"
+                                        onClick={() => handleBet(marketKey, overOutcome)}>
                                         <span className="text-sm font-medium text-gray-600">Over {overOutcome.point}</span>
                                         <span className="text-sm font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">
                                             {formatPrice(overOutcome.price)}
@@ -128,7 +154,8 @@ export const PlayerProps: React.FC<PlayerPropsProps> = ({ playerId }) => {
                                 )}
 
                                 {underOutcome && (
-                                    <div className="flex justify-between items-center">
+                                    <div className="flex justify-between items-center cursor-pointer hover:bg-gray-50 p-1 rounded transition-colors"
+                                        onClick={() => handleBet(marketKey, underOutcome)}>
                                         <span className="text-sm font-medium text-gray-600">Under {underOutcome.point}</span>
                                         <span className="text-sm font-bold text-red-600 bg-red-50 px-2 py-1 rounded">
                                             {formatPrice(underOutcome.price)}

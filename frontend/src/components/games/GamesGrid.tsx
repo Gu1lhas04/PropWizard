@@ -24,15 +24,15 @@ export const GamesGrid: React.FC<GamesGridProps> = ({ games, loading, onGameClic
     if (loading) {
         return (
             <div className="flex justify-center items-center h-64">
-                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+                <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2" style={{ borderColor: "var(--pw-accent)" }}></div>
             </div>
         );
     }
 
     if (games.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center h-64 bg-white rounded-2xl border border-gray-200 border-dashed">
-                <p className="text-gray-400 text-lg">Não há jogos agendados para este dia.</p>
+            <div className="flex flex-col items-center justify-center h-64 rounded-2xl border-dashed" style={{ backgroundColor: "var(--pw-surface)", border: "2px dashed var(--pw-border)" }}>
+                <p className="text-lg" style={{ color: "var(--pw-text-muted)" }}>Não há jogos agendados para este dia.</p>
             </div>
         );
     }

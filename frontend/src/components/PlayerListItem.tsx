@@ -29,10 +29,11 @@ const PlayerListItem: React.FC<PlayerListItemProps> = ({
   return (
     <div
       onClick={onClick}
-      className="flex flex-col items-center p-4 bg-white rounded-xl shadow hover:shadow-lg cursor-pointer transition-all duration-200"
+      className="flex flex-col items-center p-4 rounded-xl shadow hover:shadow-lg cursor-pointer transition-all duration-200"
+      style={{ backgroundColor: "var(--pw-surface)", color: "var(--pw-text)" }}
     >
       {/* Imagem */}
-      <div className="w-24 h-24 rounded-full bg-gray-200 overflow-hidden mb-3 border-4 border-gray-300">
+      <div className="w-24 h-24 rounded-full overflow-hidden mb-3 border-4" style={{ backgroundColor: "var(--pw-surface-alt)", borderColor: "var(--pw-border)" }}>
         {imageUrl ? (
           <img src={imageUrl} alt={name} className="object-cover w-full h-full" />
         ) : (
@@ -41,10 +42,10 @@ const PlayerListItem: React.FC<PlayerListItemProps> = ({
       </div>
 
       {/* Nome */}
-      <span className="font-semibold text-lg text-gray-800 text-center">{name}</span>
+      <span className="font-semibold text-lg text-center" style={{ color: "var(--pw-text)" }}>{name}</span>
 
       {/* Posição */}
-      <span className="text-gray-500 text-sm mt-1">{position}</span>
+      <span className="text-sm mt-1" style={{ color: "var(--pw-text-muted)" }}>{position}</span>
 
       {/* Secção da equipa (opcional) */}
       {showTeamSection && (

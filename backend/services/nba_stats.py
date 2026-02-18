@@ -48,10 +48,7 @@ class NBAStatsService:
 
             df = data_frames[0]
             
-            # Pegar apenas os últimos 10 jogos
-            last_10 = df.head(10)
-
-            for index, row in last_10.iterrows():
+            for index, row in df.iterrows():
                 game_id = row['Game_ID']
                 
                 # Verifica se esse jogo já está salvo
@@ -75,6 +72,18 @@ class NBAStatsService:
                         # Home game: "GSW vs. LAL" -> opponent is LAL
                         opponent_abbr = matchup.split(' vs. ')[1].strip()
                     
+                    # Parse minutes "36:20" -> 36.33
+                    min_val = None
+                    try:
+                        raw_min = row['MIN']
+                        if isinstance(raw_min, str) and ':' in raw_min:
+                            parts = raw_min.split(':')
+                            min_val = round(int(parts[0]) + int(parts[1]) / 60, 1)
+                        else:
+                            min_val = round(float(raw_min), 1)
+                    except Exception:
+                        pass
+
                     # Calculate combined stats
                     pts = row['PTS']
                     ast = row['AST']
@@ -86,13 +95,18 @@ class NBAStatsService:
                         game_date=game_date,
                         matchup=matchup,
                         wl=row['WL'],
+                        min=min_val,
                         pts=pts,
                         ast=ast,
                         reb=reb,
                         stl=row['STL'],
                         blk=row['BLK'],
                         tov=row['TOV'],
+                        fgm=row['FGM'],   # Added
                         fg3m=row['FG3M'],
+                        fg3a=row['FG3A'], # Added
+                        fga=row['FGA'],   # Added
+                        
                         pts_ast=pts + ast,
                         pts_reb=pts + reb,
                         ast_reb=ast + reb,
@@ -108,7 +122,35 @@ class NBAStatsService:
             print(f"Error updating gamelog: {e}")
             self.db.rollback()
 
-    def get_player_history(self, player_id: int, limit: int = 10):
-        return self.db.query(PlayerGameLog).filter(
-            PlayerGameLog.player_id == player_id
-        ).order_by(PlayerGameLog.game_date.desc()).limit(limit).all()
+    def get_player_history(self, player_id: int, limit: int = 10, opponent: str = None, without_teammate_ids: list[int] = None):
+        # Deduplicate by game_id — keep the first inserted (lowest id)
+        from sqlalchemy import func as sa_func
+        subq = (
+            self.db.query(sa_func.min(PlayerGameLog.id).label("min_id"))
+            .filter(PlayerGameLog.player_id == player_id)
+            .group_by(PlayerGameLog.game_id)
+            .subquery()
+        )
+        query = (
+            self.db.query(PlayerGameLog)
+            .filter(PlayerGameLog.id == subq.c.min_id)
+        )
+
+        if without_teammate_ids:
+            # Find games where ANY of the teammates PLAYED
+            teammate_games_subq = (
+                self.db.query(PlayerGameLog.game_id)
+                .filter(PlayerGameLog.player_id.in_(without_teammate_ids))
+                .subquery()
+            )
+            # Exclude those games from our player's history
+            query = query.filter(PlayerGameLog.game_id.notin_(teammate_games_subq))
+
+        if opponent:
+            query = query.filter(PlayerGameLog.opponent_team_abbr == opponent)
+            
+        return (
+            query.order_by(PlayerGameLog.game_date.desc())
+            .limit(limit)
+            .all()
+        )

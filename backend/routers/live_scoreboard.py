@@ -1,127 +1,103 @@
-import datetime
+import re
 from fastapi import APIRouter
-from nba_api.stats.endpoints import scoreboardv2
-from models import Game
+from nba_api.live.nba.endpoints import scoreboard
 from database import SessionLocal
 
 router = APIRouter()
 
+
 @router.get("/live-scoreboard")
 def get_live_scoreboard():
-    """Return live games from NBA scoreboard endpoint for today (ET time)."""
-    # NBA games are organized by ET date. 
-    # If it's 01:00 AM UTC on Nov 22, it's 20:00 PM ET on Nov 21.
-    # We want the games for the current "NBA day".
-    # A simple heuristic is to subtract 6 hours from UTC to get the "NBA date" roughly.
-    # (ET is UTC-5, but games can go late, so -6 covers up to 6 AM UTC which is 1 AM ET)
-    utc_now = datetime.datetime.now(datetime.timezone.utc)
-    et_now = utc_now - datetime.timedelta(hours=5) 
-    # If it's early morning in ET (e.g. 00:00 to 04:00), we might still want the "previous" day if we consider "night games".
-    # But usually ScoreboardV2 for a specific date covers that day's games.
-    # If it is 1 AM ET on Nov 22, the games listed for Nov 22 start in the evening of Nov 22.
-    # The games currently playing (started Nov 21 PM) are under Nov 21.
-    # So if it is currently 1 AM ET (Nov 22), we actually want Nov 21 scoreboard if we want to see active games.
-    # Let's say the "switch" happens at 6 AM ET (11 AM UTC). Before that, show yesterday's games (which might be live).
-    # After that, show today's games.
-    
-    # Adjust logic: if hour < 11 (UTC), use yesterday. Else use today.
-    # 11 AM UTC = 6 AM ET.
-    
-    if utc_now.hour < 11:
-        target_date = utc_now - datetime.timedelta(days=1)
-    else:
-        target_date = utc_now
-        
-    today_str = target_date.strftime("%Y-%m-%d")
-    
-    board = scoreboardv2.ScoreboardV2(game_date=today_str)
-    # board.game_header.get_dict()['data'] returns a list of rows; each row is a list of fields.
-    # We'll map the relevant fields to a dict compatible with our Game model.
-    # Fields (based on nba_api docs):
-    # 0: GAME_DATE_EST, 1: GAME_ID, 2: GAME_STATUS_TEXT, 3: GAME_STATUS, 4: GAMECODE, 5: HOME_TEAM_ID, 6: VISITOR_TEAM_ID, ...
-    # For simplicity we extract a subset we need.
-    # Get header data
-    header_data = board.game_header.get_dict()
-    raw_games = header_data.get('data', [])
-    
-    # Get line score data for actual scores
-    line_score_data = board.line_score.get_dict()
-    line_score_rows = line_score_data.get('data', [])
-    # Map: (GAME_ID, TEAM_ID) -> PTS
-    # Headers: GAME_DATE_EST, GAME_SEQUENCE, GAME_ID, TEAM_ID, ..., PTS (index 22 usually)
-    # Let's find the index of 'PTS', 'GAME_ID', 'TEAM_ID' dynamically to be safe
-    headers = line_score_data.get('headers', [])
-    try:
-        idx_game_id = headers.index('GAME_ID')
-        idx_team_id = headers.index('TEAM_ID')
-        idx_pts = headers.index('PTS')
-    except ValueError:
-        # Fallback indices if headers missing (unlikely)
-        idx_game_id = 2
-        idx_team_id = 3
-        idx_pts = 22
+    """Return today's games using the NBA Live API (real-time scores and clock)."""
+    board = scoreboard.ScoreBoard()
+    data = board.get_dict()
+    games = data.get("scoreboard", {}).get("games", [])
 
-    scores_map = {}
-    for row in line_score_rows:
-        g_id = row[idx_game_id]
-        t_id = row[idx_team_id]
-        pts = row[idx_pts]
-        scores_map[(g_id, t_id)] = pts
-
-    # Fetch all teams to map IDs to names/images
+    # Load teams from DB for images
     db = SessionLocal()
     from models import Team
     teams = db.query(Team).all()
-    
-    from nba_api.stats.static import teams as nba_teams
-    nba_teams_list = nba_teams.get_teams()
-    nba_teams_map = {t['id']: t for t in nba_teams_list}
-    
+    teams_by_name = {}
+    for t in teams:
+        teams_by_name[t.name] = t
+
+    def find_team_db(city: str, name: str) -> object | None:
+        full = f"{city} {name}"
+        if full in teams_by_name:
+            return teams_by_name[full]
+        for t in teams:
+            if t.name in full or full in t.name:
+                return t
+        return None
+
+    def format_clock(game_clock: str, period: int) -> str:
+        """Convert PT01M18.00S to 'Q2 1:18'. Show 'Halftime' at end of Q2."""
+        match = re.search(r"PT(\d+)M([\d.]+)S", game_clock or "")
+        if match:
+            mins = int(match.group(1))
+            secs = int(float(match.group(2)))
+            if period == 2 and mins == 0 and secs == 0:
+                return "Halftime"
+
+        if period <= 4:
+            period_label = f"Q{period}"
+        else:
+            ot_num = period - 4
+            period_label = f"OT{ot_num}" if ot_num > 1 else "OT"
+
+        if match:
+            minutes = match.group(1)
+            seconds = str(int(float(match.group(2)))).zfill(2)
+            return f"{period_label} {minutes}:{seconds}"
+        return period_label
+
     result = []
-    for g in raw_games:
-        game_id = g[2]
-        home_id_nba = g[6]
-        visitor_id_nba = g[7]
-        
-        home_nba_info = nba_teams_map.get(home_id_nba)
-        visitor_nba_info = nba_teams_map.get(visitor_id_nba)
-        
-        home_name = home_nba_info['full_name'] if home_nba_info else "Unknown"
-        visitor_name = visitor_nba_info['full_name'] if visitor_nba_info else "Unknown"
-        
-        # Find in DB to get logo (image)
-        home_team_db = next((t for t in teams if t.name == home_name or t.name in home_name), None)
-        visitor_team_db = next((t for t in teams if t.name == visitor_name or t.name in visitor_name), None)
-        
-        # Parse status
-        # g[3] is GAME_STATUS_ID: 1=Scheduled, 2=In Progress, 3=Final
-        game_status_id = g[3]
-        status_text = g[4]
-        
-        # Get scores from our map
-        home_score = scores_map.get((game_id, home_id_nba))
-        visitor_score = scores_map.get((game_id, visitor_id_nba))
-        
-        # If scheduled (1), ensure scores are None
-        if game_status_id == 1:
-            home_score = None
-            visitor_score = None
-            
-        game_dict = {
-            "id": int(game_id), 
-            "nba_game_id": game_id,
-            "game_date": g[0], 
+    for g in games:
+        home = g.get("homeTeam", {})
+        away = g.get("awayTeam", {})
+
+        game_status = g.get("gameStatus", 1)
+        period = g.get("period", 0)
+        game_clock = g.get("gameClock", "")
+
+        # Build status text
+        game_time_utc = g.get("gameTimeUTC") or ""
+        if game_status == 2:
+            status_text = format_clock(game_clock, period)
+        elif game_status == 3:
+            status_text = "Final"
+        elif game_status == 1 and game_time_utc:
+            # Scheduled: send UTC time as ISO so frontend can format locally
+            status_text = f"SCHEDULED:{game_time_utc}"
+        else:
+            status_text = (g.get("gameStatusText") or "").strip()
+
+        home_name = f"{home.get('teamCity', '')} {home.get('teamName', '')}".strip()
+        away_name = f"{away.get('teamCity', '')} {away.get('teamName', '')}".strip()
+
+        home_db = find_team_db(home.get("teamCity", ""), home.get("teamName", ""))
+        away_db = find_team_db(away.get("teamCity", ""), away.get("teamName", ""))
+
+        home_score = home.get("score", 0) if game_status >= 2 else None
+        away_score = away.get("score", 0) if game_status >= 2 else None
+
+        result.append({
+            "id": int(g.get("gameId", 0)),
+            "nba_game_id": g.get("gameId"),
+            "game_date": g.get("gameTimeUTC") or g.get("gameEt") or "",
             "status": status_text,
+            "game_status_id": game_status,
+            "live_period": period,
+            "live_clock": game_clock,
             "home_team": home_name,
-            "home_team_id": home_team_db.id if home_team_db else 0,
-            "home_team_image": home_team_db.image if home_team_db else None,
+            "home_team_id": home_db.id if home_db else 0,
+            "home_team_image": home_db.image if home_db else None,
             "home_score": home_score,
-            "visitor_team": visitor_name,
-            "visitor_team_id": visitor_team_db.id if visitor_team_db else 0,
-            "visitor_team_image": visitor_team_db.image if visitor_team_db else None,
-            "visitor_score": visitor_score,
-        }
-        result.append(game_dict)
-    
+            "visitor_team": away_name,
+            "visitor_team_id": away_db.id if away_db else 0,
+            "visitor_team_image": away_db.image if away_db else None,
+            "visitor_score": away_score,
+        })
+
     db.close()
     return {"games": result}

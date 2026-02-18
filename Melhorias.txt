@@ -1,0 +1,31 @@
+# PropWizard: Roadmap de Melhorias e Funcionalidades 🧙‍♂️
+
+## 🛠️ 1. Correções e Melhorias Imediatas (Prioridade)
+
+## 💰 2. Sistema de Apostas (Core Features)
+- [ ] **Notificações**: Receber alertas quando um jogador da tua aposta marca pontos/assistências/etc.
+
+## 🧠 3. "The Wizard" Suite (Analytics Avançado)
+
+- [ ] **O "Oráculo" (AI)**: Barra de pesquisa natural (ex: "Curry stats em back-to-backs").
+    - *Anomaly Detection*: Alerta de linhas suspeitas vs forma recente.
+- [ ] **O Laboratório (Query Builder)**:
+    - Criar filtros complexos (ex: "PGs com >30min contra Hornets").
+    - **Streak Finder**: Lista automática de jogadores em sequências quentes.
+- [ ] **Contexto & Narrativas**:
+    - *Referee Impact*: Tendências dos árbitros.
+
+## 🎨 4. Visual & Gamificação
+
+- [ ] **Court Vision (Mapas de Calor)**:
+    - Shot Charts interativos (clicar na prop e ver onde ele marca).
+    - Defensive Hotspots (onde a defesa permite pontos).
+- [ ] **UI/UX**:
+    - Mobile Responsiveness (Site funcionar bem em telemóvel).
+
+## 🚀 5. Expansão e Futuro
+
+- [ ] **Browser Extension**: Popup com dicas diretamente nos sites de apostas.
+- [ ] **Community Bots**: Bot para Slack/Discord.
+- [ ] **Mobile App (PWA)**: Instalar o site como app nativa.
+- [ ] **Arb Calculator**: Identificar lucro garantido entre casas diferentes (Matemática Pura).

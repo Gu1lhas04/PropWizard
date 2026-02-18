@@ -31,11 +31,14 @@ export default function BottomNav({ menuItems }: BottomNavProps) {
   };
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 
-                    bg-gray-900/80 backdrop-blur-xl
-                    text-white flex justify-around 
-                    py-3 px-6 rounded-3xl shadow-xl md:hidden z-50 
-                    border border-white/10 w-[90%] max-w-md">
+    <div
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 backdrop-blur-xl flex justify-around py-3 px-6 rounded-3xl shadow-xl md:hidden z-50 w-[90%] max-w-md transition-colors duration-300"
+      style={{
+        backgroundColor: "var(--pw-sidebar-bg)",
+        border: "1px solid var(--pw-sidebar-border)",
+        color: "var(--pw-text)",
+      }}
+    >
 
       {menuItems.map((item) => {
         const isActive = location.pathname === item.path;
@@ -46,18 +49,17 @@ export default function BottomNav({ menuItems }: BottomNavProps) {
             onClick={() => navigate(item.path)}
             className="relative flex flex-col items-center text-xs font-medium"
           >
-            {/* Ícone com animação */}
+            {/* Icone com animacao */}
             <motion.div
               whileTap={{ scale: 0.8 }}
-              className={`text-2xl transition ${
-                isActive ? "text-blue-400" : "text-gray-300"
-              }`}
+              className="text-2xl transition"
+              style={{ color: isActive ? "var(--pw-accent)" : "var(--pw-text-muted)" }}
             >
               {item.icon}
             </motion.div>
 
             {/* Label */}
-            <span className={`${isActive ? "text-blue-400" : "text-gray-400"}`}>
+            <span style={{ color: isActive ? "var(--pw-accent)" : "var(--pw-text-muted)" }}>
               {item.label}
             </span>
 
@@ -65,7 +67,8 @@ export default function BottomNav({ menuItems }: BottomNavProps) {
             {isActive && (
               <motion.div
                 layoutId="activeIndicator"
-                className="absolute -bottom-2 w-1.5 h-1.5 rounded-full bg-blue-400"
+                className="absolute -bottom-2 w-1.5 h-1.5 rounded-full"
+                style={{ backgroundColor: "var(--pw-accent)" }}
               />
             )}
           </button>
@@ -75,7 +78,8 @@ export default function BottomNav({ menuItems }: BottomNavProps) {
       {/* Logout */}
       <button
         onClick={handleLogout}
-        className="flex flex-col items-center text-xs font-medium hover:text-red-400 transition"
+        className="flex flex-col items-center text-xs font-medium transition"
+        style={{ color: "var(--pw-danger)" }}
       >
         <motion.div whileTap={{ scale: 0.8 }} className="text-2xl">
           <FiLogOut />

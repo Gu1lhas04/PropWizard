@@ -128,7 +128,7 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
     if not db_user or not verify_password(user.password, db_user.password):
         raise HTTPException(status_code=401, detail="Email ou password inválidos")
 
-    token = create_access_token({"sub": user.email})
+    token = create_access_token({"sub": str(db_user.id)})
 
     response = JSONResponse(content={"message": "Login efetuado com sucesso"})
     response.set_cookie(
@@ -156,8 +156,8 @@ def logout(request: Request):
     return response
 
 @router.get("/me")
-def get_current_user(request: Request):
-    """Lê o cookie HttpOnly 'token' e retorna o email do utilizador autenticado."""
+def get_me(request: Request, db: Session = Depends(get_db)):
+    """Lê o cookie HttpOnly 'token' e retorna os dados do utilizador autenticado."""
     token = request.cookies.get("token")
     if not token:
         raise HTTPException(status_code=401, detail="Não autenticado")
@@ -166,4 +166,8 @@ def get_current_user(request: Request):
     if not payload:
         raise HTTPException(status_code=401, detail="Token inválido ou expirado")
 
-    return {"email": payload.get("sub")}
+    user = db.query(User).filter(User.id == int(payload.get("sub"))).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Utilizador não encontrado")
+
+    return {"id": user.id, "email": user.email}

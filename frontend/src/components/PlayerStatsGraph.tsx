@@ -12,6 +12,8 @@ import {
 } from "recharts";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { useBetSlip } from "@/context/BetSlipContext";
+import { FiPlus, FiCheck } from "react-icons/fi";
 
 interface GameLog {
   game_id: string;
@@ -38,10 +40,20 @@ interface PropLine {
   under_odds: number;
 }
 
+interface NextGame {
+  opponent_team: string | null;
+  opponent_image: string | null;
+  game_date: string | null;
+  is_home: boolean | null;
+}
+
 interface StatsData {
   player_name: string;
   history: GameLog[];
-  prop_lines: Record<string, PropLine>;
+  prop_lines?: Record<string, PropLine>;
+  opponents?: string[];
+  next_game?: any;
+  tracking_stats?: any;
 }
 
 interface StatOption {
@@ -105,14 +117,17 @@ interface TeamLogoTickProps {
 }
 
 const TeamLogoTick = ({ x, y, payload }: TeamLogoTickProps) => {
-  if (!payload?.value || !TEAM_LOGOS[payload.value]) {
-    return <text x={x} y={y} textAnchor="middle" fill="#666">{payload?.value || ''}</text>;
+  const raw = payload?.value || '';
+  const teamAbbr = raw.includes('_') ? raw.split('_').slice(1).join('_') : raw;
+
+  if (!teamAbbr || !TEAM_LOGOS[teamAbbr]) {
+    return <text x={x} y={y} textAnchor="middle" fill="#666">{teamAbbr}</text>;
   }
 
   return (
     <g transform={`translate(${x},${y})`}>
       <image
-        href={TEAM_LOGOS[payload.value]}
+        href={TEAM_LOGOS[teamAbbr]}
         x={-15}
         y={0}
         height={30}
@@ -122,16 +137,97 @@ const TeamLogoTick = ({ x, y, payload }: TeamLogoTickProps) => {
   );
 };
 
-export function PlayerStatsGraph({ playerId }: { playerId: number }) {
+const CustomTooltip = ({ active, payload, selectedStat, propLineValue }: any) => {
+  if (!active || !payload || !payload.length) return null;
+
+  const entry = payload[0].payload as GameLog;
+  const value = payload[0].value as number;
+  const isOver = propLineValue != null ? value >= propLineValue : null;
+
+  const gameDate = (() => {
+    try {
+      return format(new Date(entry.game_date), "dd MMM yyyy", { locale: ptBR });
+    } catch {
+      return entry.game_date;
+    }
+  })();
+
+  return (
+    <div className="rounded-xl shadow-lg p-3 min-w-[160px]" style={{ backgroundColor: "var(--pw-tooltip-bg)", border: "1px solid var(--pw-tooltip-border)", color: "var(--pw-text)" }}>
+      <p className="text-xs mb-1" style={{ color: "var(--pw-text-muted)" }}>{gameDate}</p>
+      <p className="font-semibold text-sm mb-2" style={{ color: "var(--pw-text)" }}>
+        {entry.matchup} — <span style={{ color: entry.wl === "W" ? "var(--pw-success-text)" : "var(--pw-danger-text)" }}>{entry.wl}</span>
+      </p>
+      <div className="flex items-center justify-between">
+        <span className="text-sm" style={{ color: "var(--pw-text-secondary)" }}>{selectedStat.label}</span>
+        <span className="font-bold text-lg" style={{ color: isOver === null ? "var(--pw-accent)" : isOver ? "var(--pw-success-text)" : "var(--pw-danger-text)" }}>
+          {value}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+interface PlayerStatsGraphProps {
+  playerId: number;
+  playerName?: string;
+  playerImage?: string | null;
+  refreshTrigger?: number;
+  initialStat?: string;
+}
+
+export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTrigger = 0, initialStat }: PlayerStatsGraphProps) {
   const [data, setData] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedStat, setSelectedStat] = useState<StatOption>(STAT_OPTIONS[0]);
+  const [selectedStat, setSelectedStat] = useState<StatOption>(() => {
+    if (initialStat) {
+      const found = STAT_OPTIONS.find(s => s.market_key === initialStat || s.key === initialStat || s.label === initialStat);
+      if (found) return found;
+    }
+    return STAT_OPTIONS[0];
+  });
   const [customPropLine, setCustomPropLine] = useState<number | null>(null);
+  const [lastGames, setLastGames] = useState(10);
+  const [opponent, setOpponent] = useState("");
+  const { addItem, removeItem, isInSlip } = useBetSlip();
+  const [teammates, setTeammates] = useState<any[]>([]);
+  const [selectedTeammates, setSelectedTeammates] = useState<any[]>([]); // Store full objects
+  const [isTeammateDropdownOpen, setIsTeammateDropdownOpen] = useState(false);
+
+  useEffect(() => {
+    // Fetch teammates
+    async function fetchTeammates() {
+      try {
+        const res = await fetch(`http://localhost:8082/players/${playerId}/teammates`);
+        if (res.ok) {
+          const data = await res.json();
+          setTeammates(data);
+        }
+      } catch (e) {
+        console.error("Error fetching teammates:", e);
+      }
+    }
+    fetchTeammates();
+  }, [playerId]);
+
+  // Reset selected teammates when player changes
+  useEffect(() => {
+    setSelectedTeammates([]);
+  }, [playerId]);
 
   useEffect(() => {
     async function fetchData() {
+      setLoading(true);
       try {
-        const res = await fetch(`http://localhost:8082/stats/player/${playerId}/history`);
+        let url = `http://localhost:8082/stats/player/${playerId}/history?limit=${lastGames}`;
+        if (opponent) url += `&opponent=${opponent}`;
+
+        // Append multiple teammate IDs
+        selectedTeammates.forEach(t => {
+          url += `&without_teammate_ids=${t.id}`;
+        });
+
+        const res = await fetch(url);
         if (!res.ok) throw new Error();
         const json = await res.json();
         setData(json);
@@ -142,206 +238,476 @@ export function PlayerStatsGraph({ playerId }: { playerId: number }) {
       }
     }
     fetchData();
-  }, [playerId]);
+  }, [playerId, lastGames, opponent, selectedTeammates, refreshTrigger]);
 
-  if (loading) {
+
+
+  const toggleTeammate = (teammate: any) => {
+    if (selectedTeammates.find(t => t.id === teammate.id)) {
+      setSelectedTeammates(prev => prev.filter(t => t.id !== teammate.id));
+    } else {
+      setSelectedTeammates(prev => [...prev, teammate]);
+    }
+    setIsTeammateDropdownOpen(false);
+  };
+
+  const removeTeammate = (id: number) => {
+    setSelectedTeammates(prev => prev.filter(t => t.id !== id));
+  };
+
+
+  if (loading && !data) {
     return (
-      <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm mt-8">
-        <p className="text-gray-500">Carregando histórico...</p>
+      <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm mt-6 flex justify-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
       </div>
     );
   }
 
-  if (!data || !data.history || data.history.length === 0) {
-    return (
-      <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm mt-8">
-        <p className="text-gray-500">Sem dados disponíveis.</p>
-      </div>
-    );
-  }
+  // Calculations (only if we have data)
+  const logs = data?.history ? [...data.history].reverse().map((log, i) => ({
+    ...log,
+    _xKey: `${i}_${log.opponent_team_abbr || 'UNK'}`,
+  })) : [];
 
-  const logs = [...data.history].reverse();
-  const avg = logs.reduce((sum, log) => sum + (log[selectedStat.key] as number), 0) / logs.length;
+  const avg = logs.length > 0 ? logs.reduce((sum, log) => sum + (log[selectedStat.key] as number), 0) / logs.length : 0;
 
-  // Get prop line for current stat
-  const propLine = selectedStat.market_key ? data.prop_lines[selectedStat.market_key] : null;
+  const propLine = data?.prop_lines && selectedStat.market_key ? data.prop_lines[selectedStat.market_key] : null;
+  const lineValue = customPropLine ?? propLine?.line;
+
+  // Hit rate calculations
+  const overCount = lineValue != null ? logs.filter(l => (l[selectedStat.key] as number) >= lineValue).length : 0;
+  const underCount = lineValue != null ? logs.filter(l => (l[selectedStat.key] as number) < lineValue).length : 0;
+  const overPct = logs.length > 0 ? (overCount / logs.length * 100) : 0;
+  const underPct = logs.length > 0 ? (underCount / logs.length * 100) : 0;
+
+  // Max and min values
+  const values = logs.map(l => l[selectedStat.key] as number);
+  const maxVal = values.length > 0 ? Math.max(...values) : 0;
+  const minVal = values.length > 0 ? Math.min(...values) : 0;
 
   return (
-    <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-      {/* Header with title and stat buttons */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-        {/* Stat selection dropdown */}
-        <div className="relative w-full md:w-auto flex-grow max-w-2xl">
+    <div className={`space-y-4 mt-6 transition-opacity duration-200 ${loading ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
+      {/* Filters Bar */}
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+        <div className="flex flex-wrap items-center gap-4">
+          {/* Stat Selector */}
+          <div className="relative flex-grow max-w-xs">
+            <select
+              value={selectedStat.key}
+              onChange={(e) => {
+                const selected = STAT_OPTIONS.find(opt => opt.key === e.target.value);
+                if (selected) {
+                  setSelectedStat(selected);
+                  setCustomPropLine(null);
+                }
+              }}
+              className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-gray-900 font-bold text-sm appearance-none cursor-pointer focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              {STAT_OPTIONS.map((stat) => (
+                <option key={stat.key} value={stat.key}>{stat.label}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Last X Games */}
+          <div className="flex rounded-lg overflow-hidden border border-gray-200">
+            {[10, 20, 30].map((n) => (
+              <button
+                key={n}
+                onClick={() => setLastGames(n)}
+                className={`px-4 py-2 text-sm font-medium transition-colors ${lastGames === n
+                  ? "bg-blue-600 text-white"
+                  : "bg-white text-gray-600 hover:bg-gray-50"
+                  }`}
+              >
+                L{n}
+              </button>
+            ))}
+          </div>
+
+          {/* Opponent Filter - Safe access to data.opponents */}
           <select
-            value={selectedStat.key}
-            onChange={(e) => {
-              const selected = STAT_OPTIONS.find(opt => opt.key === e.target.value);
-              if (selected) setSelectedStat(selected);
-            }}
-            className="w-full p-4 pl-5 pr-12 bg-white border border-gray-200 rounded-xl text-gray-900 font-bold text-lg shadow-sm hover:border-blue-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-50/50 outline-none appearance-none cursor-pointer transition-all"
+            value={opponent}
+            onChange={(e) => setOpponent(e.target.value)}
+            className="px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 cursor-pointer focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
-            {STAT_OPTIONS.map((stat) => (
-              <option key={stat.key} value={stat.key} className="py-2">
-                {stat.label}
+            <option value="">Todos os adversarios</option>
+            {(data?.opponents || []).map((opp) => (
+              <option key={opp} value={opp}>
+                vs {opp}
               </option>
             ))}
           </select>
-          <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none text-gray-400">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
-            </svg>
-          </div>
-        </div>
 
-        {/* Stat Details & Average */}
-        <div className="flex flex-wrap items-center gap-6 px-2">
-          {/* Prop Line & Odds */}
-          {propLine && (
-            <>
-              <div className="flex flex-col items-center group relative">
-                <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">Line</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setCustomPropLine((prev) => (prev ?? propLine.line) - 0.5)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity w-6 h-6 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold"
-                    title="Diminuir 0.5"
-                  >
-                    −
-                  </button>
-                  <span className="text-xl font-bold text-gray-900 min-w-[3rem] text-center">
-                    {customPropLine ?? propLine.line}
-                  </span>
-                  <button
-                    onClick={() => setCustomPropLine((prev) => (prev ?? propLine.line) + 0.5)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity w-6 h-6 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold"
-                    title="Aumentar 0.5"
-                  >
-                    +
-                  </button>
+          {/* Multi-Select Teammate Filter (Impact) */}
+          <div className="flex items-center gap-4">
+            {/* Dropdown Button */}
+            <div className="relative">
+              <button
+                onClick={() => setIsTeammateDropdownOpen(!isTeammateDropdownOpen)}
+                className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${selectedTeammates.length > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+              >
+                {selectedTeammates.length > 0 ? 'Impact Mode' : 'Sem Colegas'}
+                <span className="text-xs">▼</span>
+              </button>
+
+              {isTeammateDropdownOpen && (
+                <div className="absolute top-full mt-2 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto left-0">
+                  <div className="p-3 sticky top-0 bg-white border-b border-gray-100 mb-1 z-10">
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Filtrar jogos SEM:</p>
+                  </div>
+                  {teammates.map(t => {
+                    const isSelected = selectedTeammates.some(st => st.id === t.id);
+
+                    // Status color
+                    let statusColor = "bg-gray-400"; // Default/Available
+                    let statusText = "";
+
+                    if (t.status === "out") {
+                      statusColor = "bg-red-500";
+                      statusText = "OUT";
+                    } else if (t.status === "questionable") {
+                      statusColor = "bg-orange-500";
+                      statusText = "GTD";
+                    } else if (t.status === "doubtful") {
+                      statusColor = "bg-orange-600";
+                      statusText = "DBT";
+                    } else if (t.status === "probable") {
+                      statusColor = "bg-yellow-500";
+                      statusText = "PROB";
+                    } else if (t.status === "confirmed" || t.is_starter) {
+                      statusColor = "bg-green-500";
+                    }
+
+                    return (
+                      <div
+                        key={t.id}
+                        onClick={() => toggleTeammate(t)}
+                        className={`flex items-center gap-3 p-3 cursor-pointer hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0 ${isSelected ? 'bg-red-50' : ''}`}
+                      >
+                        {/* Avatar */}
+                        <div className="relative w-10 h-10 rounded-full bg-gray-200 overflow-hidden flex-shrink-0 border border-gray-100">
+                          {t.image ? (
+                            <img src={t.image} alt={t.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs text-gray-500 font-bold">{t.name.substring(0, 2)}</div>
+                          )}
+                        </div>
+
+                        {/* Info */}
+                        <div className="flex-1">
+                          <p className={`text-sm font-bold ${isSelected ? 'text-red-700' : 'text-gray-900'}`}>{t.name}</p>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className={`w-2 h-2 rounded-full ${statusColor}`}></span>
+                            <span className="text-xs text-gray-500 font-bold">{statusText || (t.status === 'confirmed' ? 'Available' : (t.status || 'Unknown'))}</span>
+                          </div>                 </div>
+
+                        {isSelected && <span className="text-red-500 font-bold text-lg">✓</span>}
+                      </div>
+                    );
+                  })}
+                  {teammates.length === 0 && (
+                    <div className="p-4 text-center text-sm text-gray-500">Sem dados de colegas.</div>
+                  )}
                 </div>
-              </div>
-
-              <div className="h-8 w-px bg-gray-200 hidden md:block"></div>
-
-              <div className="flex flex-col items-center">
-                <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">Over</span>
-                <span className="text-xl font-bold text-green-600">
-                  {propLine.over_odds?.toFixed(2) ?? "-"}
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center">
-                <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">Under</span>
-                <span className="text-xl font-bold text-red-500">
-                  {propLine.under_odds?.toFixed(2) ?? "-"}
-                </span>
-              </div>
-
-              <div className="h-8 w-px bg-gray-200 hidden md:block"></div>
-            </>
-          )}
-
-          {/* Average */}
-          <div className="flex flex-col items-center">
-            <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">Avg</span>
-            <span className="text-xl font-bold text-gray-900">{avg.toFixed(1)}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Bar Chart */}
-      <div className="h-[300px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={logs} margin={{ top: 20, right: 10, bottom: 60, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
-            <XAxis
-              dataKey="opponent_team_abbr"
-              tick={TeamLogoTick}
-              interval={0}
-              height={60}
-              tickLine={false}
-              axisLine={false}
-            />
-            <YAxis
-              stroke="#9ca3af"
-              tick={{ fill: '#6b7280', fontSize: 12 }}
-              tickLine={false}
-              axisLine={false}
-              domain={[0, 'auto']}
-            />
-            <Tooltip
-              cursor={{ fill: '#f9fafb' }}
-              contentStyle={{
-                backgroundColor: "#fff",
-                border: "none",
-                borderRadius: "12px",
-                boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
-                padding: "12px"
-              }}
-              labelFormatter={(value) => `vs ${value}`}
-              formatter={(value: number) => [value, selectedStat.label]}
-            />
-
-            {/* Average line (Visual only, no label) */}
-            <ReferenceLine
-              y={avg}
-              stroke="#9ca3af"
-              strokeDasharray="5 5"
-            />
-
-            {/* Prop line */}
-            {propLine && (
-              <ReferenceLine
-                y={customPropLine ?? propLine.line}
-                stroke="#3b82f6"
-                strokeWidth={2}
-                strokeDasharray="3 3"
-                label={{
-                  value: `Line: ${customPropLine ?? propLine.line}`,
-                  position: "insideTopLeft",
-                  fill: "#3b82f6",
-                  fontSize: 12,
-                  fontWeight: "bold"
-                }}
-              />
+              )}
+            </div>
+            {selectedTeammates.length > 0 && isTeammateDropdownOpen && (
+              <div className="fixed inset-0 z-40" onClick={() => setIsTeammateDropdownOpen(false)}></div>
             )}
 
-            <Bar dataKey={selectedStat.key} radius={[6, 6, 6, 6]} barSize={50}>
-              {logs.map((entry, index) => {
-                const value = entry[selectedStat.key] as number;
-                const lineValue = customPropLine ?? propLine?.line;
+            {/* Selected Avatars (Right Side) */}
+            <div className="flex items-center -space-x-3 hover:space-x-1 transition-all">
+              {selectedTeammates.map(t => (
+                <div key={t.id} className="relative group w-12 h-12 rounded-full border-2 border-white bg-gray-200 shadow-md transition-transform hover:scale-110 z-0 hover:z-10">
+                  {/* Image */}
+                  <div className="w-full h-full rounded-full overflow-hidden">
+                    {t.image ? (
+                      <img src={t.image} alt={t.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-gray-500 font-bold">{t.name.substring(0, 2)}</div>
+                    )}
+                  </div>
 
-                let fillColor;
-                if (lineValue !== undefined && lineValue !== null) {
-                  fillColor = value >= lineValue ? "#10b981" : "#ef4444";
-                } else {
-                  fillColor = "#3b82f6"; // Blue if no line (custom or prop)
-                }
+                  {/* Remove Button (Top Right) */}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); removeTeammate(t.id); }}
+                    className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] font-bold shadow-sm opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 border border-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
 
-                return (
-                  <Cell
-                    key={`cell-${index}`}
-                    fill={fillColor}
-                    opacity={1}
+          {/* Prop Line Controls */}
+          {propLine && (
+            <div className="flex items-center gap-2 ml-auto">
+              <span className="text-xs text-gray-500 uppercase font-medium">Line</span>
+              <button
+                onClick={() => setCustomPropLine((prev) => Math.round(((prev ?? propLine.line) - 1) * 10) / 10)}
+                className="w-7 h-7 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm"
+              >
+                -
+              </button>
+              <span className="text-lg font-bold text-gray-900 min-w-[3rem] text-center">
+                {lineValue != null ? (lineValue % 1 === 0 ? `${lineValue}.0` : lineValue) : ""}
+              </span>
+              <button
+                onClick={() => setCustomPropLine((prev) => Math.round(((prev ?? propLine.line) + 1) * 10) / 10)}
+                className="w-7 h-7 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm"
+              >
+                +
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {(!data || !data.history || data.history.length === 0) ? (
+        <div className="bg-white p-12 rounded-xl border border-gray-200 shadow-sm flex flex-col items-center justify-center text-center mt-6">
+          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-3xl">🤷‍♂️</div>
+          <h3 className="text-lg font-bold text-gray-900 mb-1">Sem dados disponíveis</h3>
+          <p className="text-gray-500 max-w-sm">
+            Não foram encontrados jogos para este jogador com os filtros selecionados. Tente remover alguns filtros.
+          </p>
+        </div>
+      ) : (
+        /* Main Content: Chart + Sidebar */
+        <div className="flex flex-col lg:flex-row gap-4">
+          {/* Chart */}
+          <div className="flex-1 bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+            <div className="h-[420px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={logs} margin={{ top: 20, right: 10, bottom: 60, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--pw-chart-grid)" vertical={false} />
+                  <XAxis
+                    dataKey="_xKey"
+                    tick={TeamLogoTick}
+                    interval={0}
+                    height={60}
+                    tickLine={false}
+                    axisLine={false}
                   />
-                );
-              })}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+                  <YAxis
+                    stroke="var(--pw-text-muted)"
+                    tick={{ fill: 'var(--pw-text-muted)', fontSize: 12 }}
+                    tickLine={false}
+                    axisLine={false}
+                    domain={[0, 'auto']}
+                  />
+                  <Tooltip
+                    cursor={{ fill: 'var(--pw-hover)' }}
+                    content={<CustomTooltip selectedStat={selectedStat} propLineValue={lineValue} />}
+                  />
 
-      {/* Legend */}
-      <div className="flex justify-center gap-6 mt-4 text-sm">
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-green-500 rounded"></div>
-          <span className="text-gray-600">Over (Acima)</span>
+                  <ReferenceLine y={avg} stroke="#9ca3af" strokeDasharray="5 5" />
+
+                  {lineValue != null && (
+                    <ReferenceLine
+                      y={lineValue}
+                      stroke="#3b82f6"
+                      strokeWidth={2}
+                      strokeDasharray="3 3"
+                      label={{
+                        value: `Line: ${lineValue}`,
+                        position: "insideTopLeft",
+                        fill: "#3b82f6",
+                        fontSize: 12,
+                        fontWeight: "bold"
+                      }}
+                    />
+                  )}
+
+                  <Bar dataKey={selectedStat.key} radius={[6, 6, 6, 6]} barSize={50}>
+                    {logs.map((entry, index) => {
+                      const value = entry[selectedStat.key] as number;
+                      let fillColor;
+                      if (lineValue !== undefined && lineValue !== null) {
+                        fillColor = value >= lineValue ? "#10b981" : "#ef4444";
+                      } else {
+                        fillColor = "#3b82f6";
+                      }
+                      return <Cell key={`cell-${index}`} fill={fillColor} opacity={1} />;
+                    })}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Legend */}
+            <div className="flex justify-center gap-6 mt-2 text-sm">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-green-500 rounded-sm"></div>
+                <span className="text-gray-500">Over</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-red-500 rounded-sm"></div>
+                <span className="text-gray-500">Under</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-0.5 bg-gray-400"></div>
+                <span className="text-gray-500">Media</span>
+              </div>
+              {lineValue != null && (
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-0.5 bg-blue-500"></div>
+                  <span className="text-gray-500">Line</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Sidebar Stats */}
+          <div className="w-full lg:w-64 space-y-4">
+            {/* Average Card */}
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+              <p className="text-xs text-gray-500 uppercase font-medium tracking-wider mb-1">Media {selectedStat.label}</p>
+              <p className="text-3xl font-bold text-gray-900">{avg.toFixed(1)}</p>
+              <div className="flex gap-4 mt-3 text-sm">
+                <div>
+                  <span className="text-gray-500">Max</span>
+                  <span className="ml-1 font-bold text-gray-800">{maxVal}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500">Min</span>
+                  <span className="ml-1 font-bold text-gray-800">{minVal}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Over/Under Hit Rate */}
+            {lineValue != null && (
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                <p className="text-xs text-gray-500 uppercase font-medium tracking-wider mb-3">Hit Rate (Line {lineValue})</p>
+
+                {/* Over */}
+                <div className="mb-4">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-sm font-medium text-green-600">Over</span>
+                    <span className="text-sm font-bold text-green-600">{overPct.toFixed(0)}%</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2.5">
+                    <div className="bg-green-500 h-2.5 rounded-full transition-all" style={{ width: `${overPct}%` }}></div>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1">{overCount}/{logs.length} jogos</p>
+                </div>
+
+                {/* Under */}
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-sm font-medium text-red-500">Under</span>
+                    <span className="text-sm font-bold text-red-500">{underPct.toFixed(0)}%</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2.5">
+                    <div className="bg-red-500 h-2.5 rounded-full transition-all" style={{ width: `${underPct}%` }}></div>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1">{underCount}/{logs.length} jogos</p>
+                </div>
+              </div>
+            )}
+
+            {/* Odds */}
+            {propLine && selectedStat.market_key && (
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                <p className="text-xs text-gray-500 uppercase font-medium tracking-wider mb-3">Odds</p>
+                <div className="flex justify-between mb-4">
+                  <div className="text-center">
+                    <p className="text-xs text-gray-500 mb-1">Over</p>
+                    <p className="text-xl font-bold text-green-600">{propLine.over_odds?.toFixed(2) ?? "-"}</p>
+                  </div>
+                  <div className="w-px bg-gray-200"></div>
+                  <div className="text-center">
+                    <p className="text-xs text-gray-500 mb-1">Under</p>
+                    <p className="text-xl font-bold text-red-500">{propLine.under_odds?.toFixed(2) ?? "-"}</p>
+                  </div>
+                </div>
+                {/* Bet Slip Buttons */}
+                <div className="flex gap-2">
+                  {propLine.over_odds && (() => {
+                    const overId = `${playerId}_${selectedStat.market_key}_over`;
+                    const inSlip = isInSlip(overId);
+                    return (
+                      <button
+                        onClick={() => {
+                          if (inSlip) {
+                            removeItem(overId);
+                          } else {
+                            addItem({
+                              id: overId,
+                              player_id: playerId,
+                              player_name: playerName || data?.player_name || "Jogador",
+                              player_image: playerImage ?? null,
+                              stat_label: selectedStat.label,
+                              market_key: selectedStat.market_key!,
+                              line: lineValue ?? propLine.line,
+                              selection: "over",
+                              odds: propLine.over_odds,
+                              opponent_team: data?.next_game?.opponent_team ?? null,
+                              opponent_team_id: data?.next_game?.opponent_team_id ?? null,
+                              opponent_image: data?.next_game?.opponent_image ?? null,
+                              game_date: data?.next_game?.game_date ?? null,
+                              game_id: data?.next_game?.game_id ?? null,
+                              is_home: data?.next_game?.is_home ?? null,
+                            });
+                          }
+                        }}
+                        className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-bold transition-all ${inSlip
+                          ? "bg-green-600 text-white shadow-sm"
+                          : "bg-green-50 text-green-700 border border-green-200 hover:bg-green-100"
+                          }`}
+                      >
+                        {inSlip ? <FiCheck className="w-4 h-4" /> : <FiPlus className="w-4 h-4" />}
+                        Over
+                      </button>
+                    );
+                  })()}
+                  {propLine.under_odds && (() => {
+                    const underId = `${playerId}_${selectedStat.market_key}_under`;
+                    const inSlip = isInSlip(underId);
+                    return (
+                      <button
+                        onClick={() => {
+                          if (inSlip) {
+                            removeItem(underId);
+                          } else {
+                            addItem({
+                              id: underId,
+                              player_id: playerId,
+                              player_name: playerName || data?.player_name || "Jogador",
+                              player_image: playerImage ?? null,
+                              stat_label: selectedStat.label,
+                              market_key: selectedStat.market_key!,
+                              line: lineValue ?? propLine.line,
+                              selection: "under",
+                              odds: propLine.under_odds,
+                              opponent_team: data?.next_game?.opponent_team ?? null,
+                              opponent_team_id: data?.next_game?.opponent_team_id ?? null,
+                              opponent_image: data?.next_game?.opponent_image ?? null,
+                              game_date: data?.next_game?.game_date ?? null,
+                              game_id: data?.next_game?.game_id ?? null,
+                              is_home: data?.next_game?.is_home ?? null,
+                            });
+                          }
+                        }}
+                        className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-bold transition-all ${inSlip
+                          ? "bg-red-600 text-white shadow-sm"
+                          : "bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"
+                          }`}
+                      >
+                        {inSlip ? <FiCheck className="w-4 h-4" /> : <FiPlus className="w-4 h-4" />}
+                        Under
+                      </button>
+                    );
+                  })()}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-red-500 rounded"></div>
-          <span className="text-gray-600">Under (Abaixo)</span>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

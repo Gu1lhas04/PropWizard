@@ -95,7 +95,12 @@ class PlayerGameLog(Base):
     stl = Column(Integer)
     blk = Column(Integer)
     tov = Column(Integer)
+    tov = Column(Integer)
+    min = Column(Float, nullable=True)  # Minutes played
+    fgm = Column(Integer)  # Added for Field Goals Actual
     fg3m = Column(Integer)
+    fg3a = Column(Integer) # Added for 3PM Chances
+    fga = Column(Integer)  # Added for Points Chances (Volume)
     
     # Combined stats
     pts_ast = Column(Integer)
@@ -107,3 +112,53 @@ class PlayerGameLog(Base):
     opponent_team_abbr = Column(String)
     
     player = relationship("Player")
+
+
+class Wallet(Base):
+    __tablename__ = "wallets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True)
+    balance = Column(Float, default=1000.0)
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    user = relationship("User")
+
+
+class Bet(Base):
+    __tablename__ = "bets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    wager_amount = Column(Float)
+    total_odds = Column(Float)
+    potential_payout = Column(Float)
+    status = Column(String, default="PENDING") # PENDING, WON, LOST
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+    items = relationship("BetItem", back_populates="bet", cascade="all, delete-orphan")
+
+
+class BetItem(Base):
+    __tablename__ = "bet_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    bet_id = Column(Integer, ForeignKey("bets.id"))
+    player_id = Column(Integer)
+    player_name = Column(String)
+    stat_key = Column(String) # pts, ast, etc
+    stat_label = Column(String) # Points, Assists
+    line = Column(Float)
+    selection = Column(String) # OVER, UNDER
+    odds = Column(Float)
+    game_date = Column(DateTime, nullable=True) # To help grading
+    
+    # New fields for opponent context
+    opponent_team_id = Column(Integer, nullable=True)
+    opponent_team_name = Column(String, nullable=True)
+    game_id = Column(String, nullable=True)
+    
+    result = Column(String, nullable=True)  # WON, LOST, None (pending)
+
+    bet = relationship("Bet", back_populates="items")

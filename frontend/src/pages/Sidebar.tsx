@@ -49,10 +49,18 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
       onMouseLeave={() => setHovered(false)}
       animate={{ width: hovered ? 320 : 80 }}
       transition={{ duration: 0.5, ease: "easeInOut" }}
-      className="fixed left-0 top-0 h-full flex flex-col bg-gray-800 text-white md:flex z-50 shadow-2xl"
+      className="fixed left-0 top-0 h-full flex flex-col md:flex z-50 shadow-2xl transition-colors duration-300"
+      style={{
+        backgroundColor: "var(--pw-sidebar-bg)",
+        color: "var(--pw-text)",
+        borderRight: "1px solid var(--pw-sidebar-border)",
+      }}
     >
       {/* Logo / Badge */}
-      <div className="h-32 flex items-center justify-center border-b border-gray-700">
+      <div
+        className="h-32 flex items-center justify-center"
+        style={{ borderBottom: "1px solid var(--pw-sidebar-border)" }}
+      >
         <motion.div
           className="flex items-center justify-center relative overflow-hidden"
           initial={{ width: 80, height: 76 }}
@@ -69,15 +77,17 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
       {/* Menu */}
       <nav className="flex-1 p-2 space-y-2">
         {menuItems.map((item, index) => (
-          <motion.div
+          <div
             key={item.label}
             onClick={() => navigate(item.path)}
-            className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer text-white hover:bg-gray-700"
+            className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer text-white transition-colors duration-150"
+            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--pw-sidebar-hover)")}
+            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
           >
-            {/* Ícone sempre visível */}
-            <span className="text-xl">{item.icon}</span>
+            {/* Icone sempre visivel */}
+            <span className="text-xl" style={{ color: "var(--pw-accent)" }}>{item.icon}</span>
 
-            {/* Label aparece só quando sidebar expandida */}
+            {/* Label aparece so quando sidebar expandida */}
             <AnimatePresence>
               {hovered && (
                 <motion.span
@@ -93,20 +103,23 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
                 </motion.span>
               )}
             </AnimatePresence>
-          </motion.div>
+          </div>
         ))}
       </nav>
 
       {/* Logout */}
       <div className="mt-auto px-2 py-3">
-        {/** Botão Logout com ícone sempre alinhado à esquerda **/}
-        <div onClick={handleLogout} className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer text-white hover:bg-gray-700 w-full">
-          {/* Ícone sempre visível */}
-          <span className="text-xl shrink-0">
+        <div
+          onClick={handleLogout}
+          className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer text-white w-full transition-colors duration-150"
+          style={{ }}
+          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--pw-sidebar-hover)")}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+        >
+          <span className="text-xl shrink-0" style={{ color: "var(--pw-danger)" }}>
             <FiLogOut />
           </span>
 
-          {/* Label animado igual aos outros itens do menu */}
           <AnimatePresence>
             {hovered && (
               <motion.span
@@ -123,9 +136,6 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
           </AnimatePresence>
         </div>
       </div>
-
-
-
     </motion.aside>
   );
 };

@@ -1,9 +1,173 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from typing import List, Optional
+from datetime import datetime
+from pydantic import BaseModel
 from database import get_db
-from models import Player, PlayerProp
+from models import Player, PlayerProp, PlayerGameLog, Game
 
 router = APIRouter(prefix="/props", tags=["props"])
+
+# Mapping of stat types to their keys in GameLog
+STAT_MAP = {
+    "player_points": {"key": "pts", "label": "PTS"},
+    "player_rebounds": {"key": "reb", "label": "REB"},
+    "player_assists": {"key": "ast", "label": "AST"},
+    "player_threes": {"key": "fg3m", "label": "3PM"},
+    "player_blocks": {"key": "blk", "label": "BLK"},
+    "player_steals": {"key": "stl", "label": "STL"},
+    "player_points_rebounds_assists": {"key": "pts_ast_reb", "label": "PTS+AST+REB"},
+    "player_points_assists": {"key": "pts_ast", "label": "PTS+AST"},
+    "player_points_rebounds": {"key": "pts_reb", "label": "PTS+REB"},
+    "player_rebounds_assists": {"key": "ast_reb", "label": "REB+AST"},
+}
+
+
+class PropAnalysis(BaseModel):
+    player_id: int
+    player_name: str
+    player_image: Optional[str]
+    team_id: Optional[int]
+    team_name: str
+    team_image: Optional[str]
+    market_key: str
+    stat_label: str
+    line: float
+    hit_rate: float
+    hits: int
+    under_hit_rate: float
+    under_hits: int
+    total_games: int
+    player_avg: float
+    over_odds: Optional[float]
+    under_odds: Optional[float]
+    opponent_team: Optional[str] = None
+    opponent_team_id: Optional[int] = None
+    opponent_image: Optional[str] = None
+    game_date: Optional[str] = None
+    game_id: Optional[str] = None
+    is_home: Optional[bool] = None
+
+    class Config:
+        from_attributes = True
+
+
+@router.get("/analysis", response_model=List[PropAnalysis])
+def get_props_analysis(
+    lookback: int = 10,
+    team_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+):
+    """
+    Retorna todas as props com hit rate calculado.
+    lookback: 10, 20, ou 0 (season inteira)
+    team_id: filtro opcional por equipa
+    """
+    results = []
+
+    query = db.query(PlayerProp).filter(PlayerProp.player_id.isnot(None))
+    active_props = query.all()
+
+    # Cache next game per team to avoid repeated queries
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    next_game_cache: dict[int, dict | None] = {}
+
+    def get_next_game_for_team(tid: int) -> dict | None:
+        if tid in next_game_cache:
+            return next_game_cache[tid]
+        ng = db.query(Game).filter(
+            or_(Game.home_team_id == tid, Game.visitor_team_id == tid),
+            Game.game_date >= today
+        ).order_by(Game.game_date.asc()).first()
+        if ng:
+            is_home = ng.home_team_id == tid
+            opp = ng.visitor_team if is_home else ng.home_team
+            next_game_cache[tid] = {
+                "opponent_team": opp.name if opp else None,
+                "opponent_team_id": opp.id if opp else None,
+                "opponent_image": opp.image if opp else None,
+                "game_date": ng.game_date.strftime("%Y-%m-%d") if ng.game_date else None,
+                "game_id": ng.nba_game_id or str(ng.id),
+                "is_home": is_home,
+            }
+        else:
+            next_game_cache[tid] = None
+        return next_game_cache[tid]
+
+    for prop in active_props:
+        market_key = prop.market_key
+        if market_key not in STAT_MAP:
+            continue
+
+        stat_info = STAT_MAP[market_key]
+        stat_key = stat_info["key"]
+        stat_label = stat_info["label"]
+
+        player = db.query(Player).filter(Player.id == prop.player_id).first()
+        if not player:
+            continue
+
+        if team_id is not None and player.team_id != team_id:
+            continue
+
+        logs_query = db.query(PlayerGameLog).filter(
+            PlayerGameLog.player_id == prop.player_id
+        ).order_by(PlayerGameLog.game_date.desc())
+
+        if lookback > 0:
+            logs_query = logs_query.limit(lookback)
+
+        game_logs = logs_query.all()
+
+        total_stat = 0
+        hits = 0
+        under_hits = 0
+        for log in game_logs:
+            stat_value = getattr(log, stat_key, None)
+            if stat_value is not None:
+                total_stat += stat_value
+                if stat_value >= prop.line:
+                    hits += 1
+                else:
+                    under_hits += 1
+
+        total_games = len(game_logs)
+        player_avg = total_stat / total_games if total_games > 0 else 0
+        hit_rate = hits / total_games if total_games > 0 else 0
+        under_hit_rate = under_hits / total_games if total_games > 0 else 0
+
+        # Next game info
+        ng_data = get_next_game_for_team(player.team_id) if player.team_id else None
+
+        results.append(PropAnalysis(
+            player_id=player.id,
+            player_name=player.name,
+            player_image=player.image,
+            team_id=player.team_id,
+            team_name=player.team.name if player.team else "Unknown",
+            team_image=player.team.image if player.team else None,
+            market_key=market_key,
+            stat_label=stat_label,
+            line=prop.line,
+            hit_rate=round(hit_rate, 3),
+            hits=hits,
+            under_hit_rate=round(under_hit_rate, 3),
+            under_hits=under_hits,
+            total_games=total_games,
+            player_avg=round(player_avg, 1),
+            over_odds=prop.over_odds,
+            under_odds=prop.under_odds,
+            opponent_team=ng_data["opponent_team"] if ng_data else None,
+            opponent_team_id=ng_data["opponent_team_id"] if ng_data else None,
+            opponent_image=ng_data["opponent_image"] if ng_data else None,
+            game_date=ng_data["game_date"] if ng_data else None,
+            game_id=ng_data["game_id"] if ng_data else None,
+            is_home=ng_data["is_home"] if ng_data else None,
+        ))
+
+    results.sort(key=lambda x: x.hit_rate, reverse=True)
+    return results
 
 
 @router.get("/player/{player_id}")
@@ -22,14 +186,124 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
 
     # Agrupar por mercado
     grouped_props = {}
+    
+    # Cache team next game
+    next_game = None
+    opponent_team = None
+    opponent_team_id = None
+    game_date = None
+    next_game_id = None
+
+    if player.team_id:
+        from sqlalchemy import or_
+        from models import Game
+        today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        ng = db.query(Game).filter(
+            or_(Game.home_team_id == player.team_id, Game.visitor_team_id == player.team_id),
+            Game.game_date >= today
+        ).order_by(Game.game_date.asc()).first()
+
+        if ng:
+            next_game = ng
+            next_game_id = ng.nba_game_id or str(ng.id)
+            is_home = ng.home_team_id == player.team_id
+            opp = ng.visitor_team if is_home else ng.home_team
+            opponent_team = opp.name if opp else None
+            opponent_team_id = opp.id if opp else None
+            game_date = ng.game_date.isoformat() if ng.game_date else None
+
     for prop in props:
         if prop.market_key not in grouped_props:
-            grouped_props[prop.market_key] = {
-                "line": prop.line,
-                "over_odds": prop.over_odds,
-                "under_odds": prop.under_odds,
-                "last_updated": prop.last_updated
-            }
+            grouped_props[prop.market_key] = []
+        
+        # Check if outcome already exists (avoid duplicates if any)
+        # Using a list of outcomes now instead of a dict?
+        # The previous code used a dict with keys?
+        # Original:
+        # if prop.market_key not in grouped_props:
+        #    grouped_props[prop.market_key] = { ... }
+        # This structure supports only ONE line/pair per market key.
+        # But `props` query returns all outcomes?
+        # Typically PlayerProps table has one row per player+market?
+        # Wait, primary key is player_name + market_key. So only ONE row per market per player.
+        # But `PlayerProp` has `point`, `price`... which implies a single outcome (e.g. Over).
+        # Where is Under?
+        # In `OddsAPIService`, we save `description=label` (Over/Under). 
+        # But PK is player_name + market_key. This means we can only save ONE outcome per market!
+        # THIS IS A BUG IN `models.py` or `OddsAPIService`.
+        # If I save Over, I overwrite Under? Or it fails?
+        # Actually `description` is not in PK.
+        # Only `player_name` and `market_key` are PKs.
+        # So we can only store one prop per player per market.
+        # Usually checking Over is enough for main lines.
+        # But the frontend expects Over AND Under?
+        # The frontend code I saw:
+        # `const overOutcome = outcomes.find(o => o.label === "Over");`
+        # `const underOutcome = outcomes.find(o => o.label === "Under");`
+        # It expects a list of outcomes.
+        
+        # But my `get_player_props` returns:
+        # grouped_props[prop.market_key] = { "line": ..., "over_odds": ..., "under_odds": ... }
+        # It seems `PlayerProp` model has `over_odds` and `under_odds` columns?
+        # Let's check `models.py` again.
+        
+        # YES. `PlayerProp` has `over_odds` and `under_odds`?
+        # Checking `models.py` view from earlier...
+        # I didn't see `over_odds` in lines 1-100 or 140-160.
+        # I checked `PlayerProp` lines 66+.
+        # I need to verify `PlayerProp` columns.
+        
+        # Assuming `PlayerProp` has `over_odds` and `under_odds` based on `get_player_props` code I see in `routers/props.py`:
+        # "over_odds": prop.over_odds,
+        # "under_odds": prop.under_odds,
+        
+        # So, the response is NOT a list of outcomes, but a summary object.
+        # BUT `PlayerProps.tsx` expects `Record<string, PropOutcome[]>`.
+        # `PropOutcome[]` is an array!
+        # `get_player_props` returns `grouped_props` where values are Objects, not Arrays.
+        # mismatch!
+        
+        # `PlayerProps.tsx` code:
+        # props: Record<string, PropOutcome[]>;
+        # ...
+        # Object.entries(data.props).map(([marketKey, outcomes]) => ...
+        # const overOutcome = outcomes.find(...)
+        
+        # `routers/props.py` code:
+        # grouped_props[prop.market_key] = { "line": ..., "over_odds": ... }
+        
+        # This confirms a mismatch between Frontend expectation and Backend response.
+        # Use needs to be fixed.
+        # I should change `get_player_props` to return the structure frontend expects:
+        # A list of outcomes for each market.
+        
+        outcomes = []
+        if prop.over_odds:
+            outcomes.append({
+                "bookmaker": "N/A",
+                "label": "Over",
+                "point": prop.line,
+                "price": prop.over_odds,
+                "last_updated": prop.last_updated.isoformat() if prop.last_updated else None,
+                "game_id": next_game_id,
+                "opponent_team": opponent_team,
+                "opponent_team_id": opponent_team_id,
+                "game_date": game_date
+            })
+        if prop.under_odds:
+            outcomes.append({
+                "bookmaker": "N/A",
+                "label": "Under",
+                "point": prop.line,
+                "price": prop.under_odds,
+                "last_updated": prop.last_updated.isoformat() if prop.last_updated else None,
+                "game_id": next_game_id,
+                "opponent_team": opponent_team,
+                "opponent_team_id": opponent_team_id,
+                "game_date": game_date
+            })
+        
+        grouped_props[prop.market_key] = outcomes
 
     return {
         "player_id": player.id,
@@ -89,3 +363,44 @@ def get_all_props(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)
         })
 
     return result
+
+
+@router.post("/refresh")
+def refresh_props(db: Session = Depends(get_db)):
+    """
+    Força a atualização das props (odds e linhas) chamando a API externa.
+    """
+    from services.odds_api import OddsAPIService
+    
+    service = OddsAPIService(db)
+    
+    # 1. Buscar eventos (jogos) de hoje/amanhã
+    events = service.get_upcoming_nba_events()
+    if not events:
+        return {"message": "No upcoming NBA events found or error fetching events."}
+    
+    updated_count = 0
+    games_updated = []
+    
+    # 2. Para cada jogo, buscar e salvar as props
+    for event in events:
+        game_id = event["id"]
+        home_team = event.get("home_team")
+        away_team = event.get("away_team")
+        
+        # Otimização: Se o jogo já começou ou terminou, talvez não queiramos atualizar? 
+        # Por enquanto atualizamos tudo.
+        
+        try:
+            service.fetch_and_cache_player_props(game_id)
+            updated_count += 1
+            games_updated.append(f"{away_team} @ {home_team}")
+        except Exception as e:
+            print(f"Error updating game {game_id}: {e}")
+            
+    return {
+        "message": "Props updated successfully",
+        "games_found": len(events),
+        "games_updated": updated_count,
+        "details": games_updated
+    }

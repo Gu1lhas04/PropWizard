@@ -74,7 +74,7 @@ const TeamPage: React.FC = () => {
   if (!team) return <div className="text-center">Equipa não encontrada</div>;
 
   return (
-    <div className="w-full min-h-screen bg-gray-100 p-8">
+    <div className="w-full min-h-screen p-8" style={{ backgroundColor: "var(--pw-bg)" }}>
       {/* Botão voltar */}
       <div className="mb-6">
         <BackButton />
