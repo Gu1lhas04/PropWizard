@@ -1,65 +1,82 @@
+import threading
 import requests
 from bs4 import BeautifulSoup
 from typing import Dict, List, Optional
 import logging
 import re
+from cache import cache_get, cache_set
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+LINEUPS_CACHE_TTL = 30 * 60  # 30 minutos
+_lineups_lock = threading.Lock()  # evita scraping duplicado em requests concorrentes
 
 
 def scrape_nba_lineups(date_str: Optional[str] = None) -> Dict[str, any]:
     """
     Scrape NBA lineups from Rotowire
-    
+
     Args:
         date_str: Optional date string in format 'YYYY-MM-DD'. If None, fetches today's lineups.
-    
+
     Returns:
         Dictionary with game lineups data
     """
-    url = "https://www.rotowire.com/basketball/nba-lineups.php"
-    
-    if date_str:
-        url += f"?date={date_str}"
-    
-    try:
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-        }
-        response = requests.get(url, headers=headers, timeout=10)
-        response.raise_for_status()
-        
-        soup = BeautifulSoup(response.content, 'html.parser')
-        
-        games_data = []
-        
-        # Find lineup boxes - Rotowire uses class "lineup__box"
-        game_containers = soup.find_all('div', class_='lineup__box')
-        
-        logger.info(f"Found {len(game_containers)} lineup boxes")
-        
-        for container in game_containers:
-            try:
-                game_data = parse_game_container(container)
-                if game_data and (game_data['away_players'] or game_data['home_players']):
-                    games_data.append(game_data)
-            except Exception as e:
-                logger.error(f"Error parsing game container: {e}")
-                continue
-        
-        return {
-            "date": date_str or "today",
-            "games": games_data,
-            "total_games": len(games_data)
-        }
-    
-    except requests.RequestException as e:
-        logger.error(f"Error fetching lineups: {e}")
-        return {"error": str(e), "games": []}
-    except Exception as e:
-        logger.error(f"Unexpected error: {e}")
-        return {"error": str(e), "games": []}
+    cache_key = f"lineups:{date_str or 'today'}"
+    cached = cache_get(cache_key)
+    if cached:
+        return cached
+
+    with _lineups_lock:
+        # Re-verificar depois de adquirir o lock — outra thread pode já ter populado
+        cached = cache_get(cache_key)
+        if cached:
+            return cached
+
+        url = "https://www.rotowire.com/basketball/nba-lineups.php"
+        if date_str:
+            url += f"?date={date_str}"
+
+        try:
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            }
+            response = requests.get(url, headers=headers, timeout=10)
+            response.raise_for_status()
+
+            soup = BeautifulSoup(response.content, 'html.parser')
+
+            games_data = []
+
+            # Find lineup boxes - Rotowire uses class "lineup__box"
+            game_containers = soup.find_all('div', class_='lineup__box')
+
+            logger.info(f"Found {len(game_containers)} lineup boxes")
+
+            for container in game_containers:
+                try:
+                    game_data = parse_game_container(container)
+                    if game_data and (game_data['away_players'] or game_data['home_players']):
+                        games_data.append(game_data)
+                except Exception as e:
+                    logger.error(f"Error parsing game container: {e}")
+                    continue
+
+            result = {
+                "date": date_str or "today",
+                "games": games_data,
+                "total_games": len(games_data)
+            }
+            cache_set(cache_key, result, LINEUPS_CACHE_TTL)
+            return result
+
+        except requests.RequestException as e:
+            logger.error(f"Error fetching lineups: {e}")
+            return {"error": str(e), "games": []}
+        except Exception as e:
+            logger.error(f"Unexpected error: {e}")
+            return {"error": str(e), "games": []}
 
 
 def parse_game_container(container) -> Optional[Dict]:

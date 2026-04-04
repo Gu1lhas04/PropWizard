@@ -14,6 +14,12 @@ class User(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
+    # Subscrição
+    subscription_tier = Column(String, default="free", nullable=False)  # "free" | "premium"
+    stripe_customer_id = Column(String, unique=True, nullable=True)
+    stripe_subscription_id = Column(String, unique=True, nullable=True)
+    subscription_expires_at = Column(DateTime(timezone=True), nullable=True)
+
 
 class Team(Base):
     __tablename__ = "teams"
@@ -53,8 +59,8 @@ class Game(Base):
     game_date = Column(DateTime(timezone=True))
     status = Column(String)  # Ex: "7:00 pm ET", "Final"
     
-    home_team_id = Column(Integer, ForeignKey("teams.id"))
-    visitor_team_id = Column(Integer, ForeignKey("teams.id"))
+    home_team_id = Column(Integer, ForeignKey("teams.id"), index=True)
+    visitor_team_id = Column(Integer, ForeignKey("teams.id"), index=True)
     
     home_score = Column(Integer, nullable=True)
     visitor_score = Column(Integer, nullable=True)
@@ -83,7 +89,7 @@ class PlayerGameLog(Base):
     __tablename__ = "player_game_logs"
 
     id = Column(Integer, primary_key=True, index=True)
-    player_id = Column(Integer, ForeignKey("players.id"))
+    player_id = Column(Integer, ForeignKey("players.id"), index=True)
     game_id = Column(String, index=True) # NBA Game ID
     game_date = Column(DateTime)
     matchup = Column(String) # ex: "LAL @ GSW"
@@ -94,7 +100,6 @@ class PlayerGameLog(Base):
     reb = Column(Integer)
     stl = Column(Integer)
     blk = Column(Integer)
-    tov = Column(Integer)
     tov = Column(Integer)
     min = Column(Float, nullable=True)  # Minutes played
     fgm = Column(Integer)  # Added for Field Goals Actual
@@ -129,7 +134,7 @@ class Bet(Base):
     __tablename__ = "bets"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
     wager_amount = Column(Float)
     total_odds = Column(Float)
     potential_payout = Column(Float)
@@ -144,8 +149,8 @@ class BetItem(Base):
     __tablename__ = "bet_items"
 
     id = Column(Integer, primary_key=True, index=True)
-    bet_id = Column(Integer, ForeignKey("bets.id"))
-    player_id = Column(Integer)
+    bet_id = Column(Integer, ForeignKey("bets.id"), index=True)
+    player_id = Column(Integer, index=True)
     player_name = Column(String)
     stat_key = Column(String) # pts, ast, etc
     stat_label = Column(String) # Points, Assists
@@ -153,12 +158,14 @@ class BetItem(Base):
     selection = Column(String) # OVER, UNDER
     odds = Column(Float)
     game_date = Column(DateTime, nullable=True) # To help grading
-    
+
     # New fields for opponent context
     opponent_team_id = Column(Integer, nullable=True)
     opponent_team_name = Column(String, nullable=True)
     game_id = Column(String, nullable=True)
-    
+
     result = Column(String, nullable=True)  # WON, LOST, None (pending)
 
     bet = relationship("Bet", back_populates="items")
+
+

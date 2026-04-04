@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format, addDays } from "date-fns";
 import { DateNavigator } from "@/components/games/DateNavigator";
@@ -18,76 +18,62 @@ interface Game {
     visitor_score: number | null;
 }
 
+/** Parse "YYYY-MM-DD" as a local date (avoids UTC off-by-one in UTC+ timezones). */
+function parseLocalDate(dateStr: string): Date {
+    const [year, month, day] = dateStr.split("-").map(Number);
+    return new Date(year, month - 1, day);
+}
+
 const GamesPage: React.FC = () => {
     const navigate = useNavigate();
     const [games, setGames] = useState<Game[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchParams] = useSearchParams();
-    const [selectedDate, setSelectedDate] = useState<Date>(() => {
-        const dateParam = searchParams.get("date");
-        return dateParam ? new Date(dateParam) : new Date();
-    });
+
+    // Derive selectedDate directly from URL — no separate state needed
+    const dateParam = searchParams.get("date");
+    const selectedDate = dateParam ? parseLocalDate(dateParam) : new Date();
+
+    const setSelectedDate = (date: Date) => {
+        navigate(`/games?date=${format(date, "yyyy-MM-dd")}`, { replace: true });
+    };
 
     useEffect(() => {
         fetchGames(selectedDate);
-    }, [selectedDate]);
+    }, [dateParam]);
+
+    /** Returns today's date string in Eastern Time (NBA schedule timezone, UTC-5). */
+    function getTodayET(): string {
+        const etMs = Date.now() - 5 * 60 * 60 * 1000;
+        const et = new Date(etMs);
+        return `${et.getUTCFullYear()}-${String(et.getUTCMonth() + 1).padStart(2, "0")}-${String(et.getUTCDate()).padStart(2, "0")}`;
+    }
 
     const fetchGames = async (targetDate: Date) => {
         setLoading(true);
         try {
-            // Check if targetDate is today
-            const today = new Date();
+            // Compare against ET date — NBA Live API uses ET, not local time
+            const isToday = format(targetDate, "yyyy-MM-dd") === getTodayET();
 
-            const prevDay = addDays(targetDate, -1);
-            const nextDay = addDays(targetDate, 1);
+            let games: Game[] = [];
 
-            const dates = [prevDay, targetDate, nextDay];
-            const allGames: Game[] = [];
-
-            for (const d of dates) {
-                const dateStr = format(d, "yyyy-MM-dd");
-
-                // If this date is TODAY, use the live scoreboard endpoint
-                const isDateToday = d.getDate() === today.getDate() &&
-                    d.getMonth() === today.getMonth() &&
-                    d.getFullYear() === today.getFullYear();
-
-                if (isDateToday) {
-                    try {
-                        const response = await fetch(`http://localhost:8082/live-scoreboard`);
-                        if (response.ok) {
-                            const data = await response.json();
-                            // data.games is the array
-                            if (data.games) {
-                                allGames.push(...data.games);
-                            }
-                        }
-                    } catch (e) {
-                        console.error("Error fetching live scoreboard:", e);
-                    }
-                } else {
-                    // Otherwise use the regular database endpoint
-                    const response = await fetch(`http://localhost:8082/games/?date_str=${dateStr}`);
-                    if (response.ok) {
-                        const data = await response.json();
-                        allGames.push(...data);
-                    }
+            if (isToday) {
+                // Use live scoreboard for today
+                const res = await fetch(`http://localhost:8082/live-scoreboard`);
+                if (res.ok) {
+                    const data = await res.json();
+                    games = data.games ?? [];
+                }
+            } else {
+                // Use DB endpoint — backend already filters by Lisbon date
+                const dateStr = format(targetDate, "yyyy-MM-dd");
+                const res = await fetch(`http://localhost:8082/games/?date_str=${dateStr}`);
+                if (res.ok) {
+                    games = await res.json();
                 }
             }
 
-            // Deduplicate games by nba_game_id just in case
-            const uniqueGames = Array.from(new Map(allGames.map(g => [g.nba_game_id, g])).values());
-
-            // Filter games to only include those on the selected day (local timezone)
-            const selectedDay = format(targetDate, "yyyy-MM-dd");
-
-            const filteredGames = uniqueGames.filter(game => {
-                const gameDate = new Date(game.game_date);
-                const gameDay = format(gameDate, "yyyy-MM-dd");
-                return gameDay === selectedDay;
-            });
-
-            setGames(filteredGames);
+            setGames(games);
         } catch (error) {
             console.error("Error fetching games:", error);
             setGames([]);
@@ -96,19 +82,20 @@ const GamesPage: React.FC = () => {
         }
     };
 
-    const dateInputRef = React.useRef<HTMLInputElement>(null);
+    const dateInputRef = useRef<HTMLInputElement>(null);
 
-    const handlePrevDay = () => setSelectedDate((prev) => addDays(prev, -1));
-    const handleNextDay = () => setSelectedDate((prev) => addDays(prev, 1));
+    const handlePrevDay = () => setSelectedDate(addDays(selectedDate, -1));
+    const handleNextDay = () => setSelectedDate(addDays(selectedDate, 1));
 
     const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.value) {
-            setSelectedDate(new Date(e.target.value));
+            setSelectedDate(parseLocalDate(e.target.value));
         }
     };
 
     const handleGameDetailsClick = (game: Game) => {
-        navigate(`/game/${game.id}`);
+        const params = game.game_status_id != null ? `?s=${game.game_status_id}` : "";
+        navigate(`/game/${game.id}${params}`);
     };
 
     return (

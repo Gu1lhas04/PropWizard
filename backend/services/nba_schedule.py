@@ -1,9 +1,31 @@
+import logging
 from sqlalchemy.orm import Session
 from models import Game, Team
 from nba_api.stats.endpoints import scoreboardv2
 from nba_api.stats.static import teams as nba_teams
+from nba_api.stats.library.http import NBAStatsHTTP
 from datetime import datetime, timedelta
 import time
+
+logger = logging.getLogger(__name__)
+
+# stats.nba.com requires browser-like headers or it blocks the request
+NBAStatsHTTP.headers = {
+    "Host": "stats.nba.com",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/120.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Referer": "https://www.nba.com/",
+    "Origin": "https://www.nba.com",
+    "x-nba-stats-origin": "stats",
+    "x-nba-stats-token": "true",
+    "Connection": "keep-alive",
+}
 
 class NBAScheduleService:
     def __init__(self, db: Session):
@@ -28,21 +50,22 @@ class NBAScheduleService:
 
         return None
 
-    def update_upcoming_games(self, days: int = 7):
+    def update_upcoming_games(self, days: int = 7, start_offset: int = 0):
         """
         Fetches games for the next 'days' days from NBA API and saves to DB.
+        start_offset=-1 includes yesterday so completed games get status "Final".
         """
         today = datetime.now()
-        
-        print(f"Updating schedule for next {days} days starting {today.strftime('%Y-%m-%d')}")
 
-        for i in range(days):
+        print(f"Updating schedule for {days} days (offset={start_offset}) starting {today.strftime('%Y-%m-%d')}")
+
+        for i in range(start_offset, days):
             date_obj = today + timedelta(days=i)
             date_str = date_obj.strftime('%Y-%m-%d')
             
             try:
                 # Fetch scoreboard for the date
-                board = scoreboardv2.ScoreboardV2(game_date=date_str)
+                board = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=10)
                 games_data = board.game_header.get_dict()['data']
                 
                 if not games_data:
@@ -76,8 +99,8 @@ class NBAScheduleService:
                                 status=status_text,
                                 home_team_id=home.id,
                                 visitor_team_id=visitor.id,
-                                home_score=0, # Default
-                                visitor_score=0 # Default
+                                home_score=None,
+                                visitor_score=None,
                             )
                             self.db.add(game)
                             print(f"Saved game: {visitor.name} @ {home.name} on {date_str}")
@@ -92,3 +115,164 @@ class NBAScheduleService:
             except Exception as e:
                 print(f"Error fetching schedule for {date_str}: {e}")
                 self.db.rollback()
+
+
+CDN_SCHEDULE_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json"
+
+
+def run_schedule_update_job():
+    """
+    Scheduled job (every 6h): updates game statuses and scores using the NBA CDN
+    schedule (no rate limits, no blocking). Marks completed games as 'Final' in
+    the DB and fills in scores for games played in the last 7 days.
+    Uses CDN instead of stats.nba.com to avoid timeout issues.
+    """
+    import requests
+    from database import SessionLocal
+
+    db: Session = SessionLocal()
+    try:
+        resp = requests.get(CDN_SCHEDULE_URL, timeout=30)
+        resp.raise_for_status()
+        data = resp.json()
+
+        today = datetime.now()
+        past_cutoff = today - timedelta(days=7)
+        future_cutoff = today + timedelta(days=8)
+
+        # Build map of all games in our window from CDN
+        cdn_games: dict = {}
+        for date_entry in data.get("leagueSchedule", {}).get("gameDates", []):
+            for g in date_entry.get("games", []):
+                gid = g.get("gameId")
+                if not gid:
+                    continue
+                raw_date = g.get("gameDateEst") or g.get("gameDateTimeEst") or ""
+                try:
+                    game_dt = datetime.fromisoformat(raw_date.replace("Z", ""))
+                except Exception:
+                    continue
+                if past_cutoff <= game_dt <= future_cutoff:
+                    cdn_games[gid] = {
+                        "home_score": g.get("homeTeam", {}).get("score"),
+                        "away_score": g.get("awayTeam", {}).get("score"),
+                        "status": g.get("gameStatusText", "").strip(),
+                        "is_final": g.get("gameStatus") == 3,
+                    }
+
+        if not cdn_games:
+            logger.info("Schedule update job: no games found in CDN window.")
+            return
+
+        # Update existing DB games that need their status/scores refreshed
+        games_in_window = (
+            db.query(Game)
+            .filter(
+                Game.game_date >= past_cutoff,
+                Game.game_date <= future_cutoff,
+            )
+            .all()
+        )
+
+        updated = 0
+        for game in games_in_window:
+            info = cdn_games.get(game.nba_game_id) or cdn_games.get((game.nba_game_id or "").zfill(10))
+            if not info or not info["is_final"]:
+                continue
+            changed = False
+            if info["status"] and not game.status.lower().startswith("final"):
+                game.status = info["status"]
+                changed = True
+            if info["home_score"] is not None and game.home_score != info["home_score"]:
+                game.home_score = info["home_score"]
+                game.visitor_score = info["away_score"]
+                changed = True
+            if changed:
+                updated += 1
+
+        db.commit()
+        logger.info("Schedule update job: updated %d game(s) to Final.", updated)
+
+    except Exception:
+        logger.exception("Schedule update job failed.")
+        db.rollback()
+    finally:
+        db.close()
+
+
+def run_scores_update_job():
+    """
+    Scheduled job (every hour): finds all past games with missing scores
+    and updates them from the NBA CDN schedule (cdn.nba.com — no rate limits).
+    One HTTP request covers the entire season.
+    """
+    import requests
+    from database import SessionLocal
+
+    db: Session = SessionLocal()
+    try:
+        today_midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+
+        games_missing = (
+            db.query(Game)
+            .filter(
+                Game.game_date < today_midnight,
+                ~Game.status.ilike("%final%"),
+            )
+            .all()
+        )
+
+        if not games_missing:
+            logger.info("Scores update job: no games with missing scores.")
+            return
+
+        logger.info("Scores update job: %d game(s) missing scores. Fetching CDN schedule...", len(games_missing))
+
+        resp = requests.get(CDN_SCHEDULE_URL, timeout=30)
+        resp.raise_for_status()
+        data = resp.json()
+
+        # Build gameId -> score info map
+        schedule: dict = {}
+        for game_date in data.get("leagueSchedule", {}).get("gameDates", []):
+            for g in game_date.get("games", []):
+                gid = g.get("gameId")
+                if not gid:
+                    continue
+                home = g.get("homeTeam", {})
+                away = g.get("awayTeam", {})
+                schedule[gid] = {
+                    "home_score": home.get("score"),
+                    "away_score": away.get("score"),
+                    "status": g.get("gameStatusText", ""),
+                    "is_final": g.get("gameStatus") == 3,
+                }
+
+        updated = 0
+        not_found = 0
+        for game in games_missing:
+            gid = game.nba_game_id
+            if not gid:
+                continue
+            info = schedule.get(gid) or schedule.get(gid.zfill(10))
+            if not info:
+                not_found += 1
+                continue
+            if not info["is_final"]:
+                continue
+            if info["home_score"] is not None:
+                game.home_score = info["home_score"]
+            if info["away_score"] is not None:
+                game.visitor_score = info["away_score"]
+            if info["status"]:
+                game.status = info["status"]
+            updated += 1
+
+        db.commit()
+        logger.info("Scores update job: updated %d game(s). Not in schedule: %d.", updated, not_found)
+
+    except Exception:
+        logger.exception("Scores update job: unexpected error.")
+        db.rollback()
+    finally:
+        db.close()

@@ -2,43 +2,51 @@ import time
 from nba_api.stats.endpoints import leaguedashptstats
 import pandas as pd
 
-# Simple in-memory cache to avoid spamming NBA API for league-wide data
-# Structure: { 'Passing': { 'timestamp': float, 'df': DataFrame }, ... }
+# Cache de dados válidos: { measure_type: { 'timestamp': float, 'df': DataFrame } }
 _CACHE = {}
-CACHE_DURATION = 3600 * 4 # 4 hours
+CACHE_DURATION = 3600 * 4  # 4 horas
+
+# Cache de falhas: { measure_type: float (timestamp) } — evita retry imediato
+_FAIL_CACHE = {}
+FAIL_RETRY_SECONDS = 15 * 60  # 15 minutos
 
 class TrackingStatsService:
     def __init__(self):
         pass
 
     def _get_league_dash(self, measure_type: str):
-        global _CACHE
+        global _CACHE, _FAIL_CACHE
         now = time.time()
-        
+
+        # Devolver dados em cache válidos
         if measure_type in _CACHE:
             entry = _CACHE[measure_type]
             if now - entry['timestamp'] < CACHE_DURATION:
                 return entry['df']
-        
+
+        # Se falhou recentemente, não tentar novamente
+        if measure_type in _FAIL_CACHE:
+            if now - _FAIL_CACHE[measure_type] < FAIL_RETRY_SECONDS:
+                return None
+
         try:
-            # Fetch for the whole league (Player mode)
             dash = leaguedashptstats.LeagueDashPtStats(
                 pt_measure_type=measure_type,
-                season="2025-26", 
+                season="2025-26",
                 season_type_all_star='Regular Season',
                 player_or_team='Player',
-                per_mode_simple='PerGame'
+                per_mode_simple='PerGame',
+                timeout=8,
             )
             dfs = dash.get_data_frames()
             if dfs:
                 df = dfs[0]
-                _CACHE[measure_type] = {
-                    'timestamp': now,
-                    'df': df
-                }
+                _CACHE[measure_type] = {'timestamp': now, 'df': df}
+                _FAIL_CACHE.pop(measure_type, None)
                 return df
         except Exception as e:
             print(f"Error fetching LeagueDashPtStats ({measure_type}): {e}")
+            _FAIL_CACHE[measure_type] = now
             return None
         return None
 

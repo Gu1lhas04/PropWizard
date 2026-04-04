@@ -5,7 +5,8 @@ import PlayerCard, { Player } from "@/components/PlayerCard";
 import { PlayerStatsGraph } from "@/components/PlayerStatsGraph";
 import DominoEffect from "@/components/DominoEffect";
 import RotationPredictor from "@/components/RotationPredictor";
-import BlowoutBench from "@/components/BlowoutBench";
+import { ShotZoneChart } from "@/components/ShotZoneChart";
+import { DefensiveZoneChart } from "@/components/DefensiveZoneChart";
 
 export default function PlayerPage() {
   const { id } = useParams();
@@ -13,6 +14,7 @@ export default function PlayerPage() {
   const initialStat = searchParams.get("stat") || undefined;
   const [player, setPlayer] = useState<Player | null>(null);
   const [loading, setLoading] = useState(true);
+  const numericId = id ? parseInt(id, 10) : null;
 
   // State for Sidebar
   const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -39,13 +41,7 @@ export default function PlayerPage() {
     }
   };
 
-  // Auto-refresh props on mount to ensure fresh lines
-  useEffect(() => {
-    handleRefresh();
-  }, []);
-
-  if (loading) return <div className="p-6 text-center text-gray-500">A carregar...</div>;
-  if (!player) return <div className="p-6 text-center text-red-500">Jogador não encontrado</div>;
+  if (!loading && !player) return <div className="p-6 text-center text-red-500">Jogador não encontrado</div>;
 
   return (
     <div className="p-6">
@@ -53,29 +49,32 @@ export default function PlayerPage() {
         <BackButton />
       </div>
 
-      <div className="flex flex-col xl:flex-row gap-6 mb-6 items-start">
-        <div className="flex-1">
-          <PlayerCard player={player} />
+      {/* Todos os cards na mesma linha */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-6 mb-6 items-start">
+        <div className="xl:col-span-2">
+          {player ? <PlayerCard player={player} /> : <div className="h-32 rounded-xl bg-gray-100 animate-pulse" />}
         </div>
-        {/* Next Man Up card — ao lado do PlayerCard */}
-        {player.id && (
-          <div className="flex flex-col gap-4 xl:w-80">
-            <DominoEffect playerId={player.id} playerName={player.name} />
-            <RotationPredictor playerId={player.id} />
-            <BlowoutBench playerId={player.id} />
-          </div>
-        )}
+        {player?.id && <RotationPredictor playerId={player.id} />}
+        {player?.id && <DominoEffect playerId={player.id} playerName={player.name} />}
       </div>
 
-      {player.id && (
-        <PlayerStatsGraph
-          playerId={player.id}
-          playerName={player.name}
-          playerImage={player.image}
-          refreshTrigger={refreshTrigger}
-          initialStat={initialStat}
-        />
-      )}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+        <div className="xl:col-span-2">
+          {numericId && (
+            <PlayerStatsGraph
+              playerId={numericId}
+              playerName={player?.name}
+              playerImage={player?.image}
+              refreshTrigger={refreshTrigger}
+              initialStat={initialStat}
+            />
+          )}
+        </div>
+        <div className="flex flex-col gap-6">
+          {numericId && <ShotZoneChart playerId={numericId} />}
+          {numericId && <DefensiveZoneChart playerId={numericId} />}
+        </div>
+      </div>
     </div>
   );
 }

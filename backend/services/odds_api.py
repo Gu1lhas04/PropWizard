@@ -1,3 +1,4 @@
+import logging
 import os
 import requests
 import unicodedata
@@ -5,6 +6,8 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from models import PlayerProp, Player
 from dotenv import load_dotenv
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -123,3 +126,33 @@ class OddsAPIService:
         except Exception as e:
             print(f"Error fetching events: {e}")
             return []
+
+
+def run_props_refresh_job():
+    """Scheduler job: atualiza as props de todos os jogos da NBA agendados.
+    Corre de 30 em 30 minutos.
+    """
+    from database import SessionLocal
+
+    db: Session = SessionLocal()
+    try:
+        service = OddsAPIService(db)
+        events = service.get_upcoming_nba_events()
+        if not events:
+            logger.info("Props refresh: sem eventos NBA disponíveis.")
+            return
+
+        logger.info("Props refresh: %d evento(s) encontrado(s).", len(events))
+        updated = 0
+        for event in events:
+            try:
+                service.fetch_and_cache_player_props(event["id"])
+                updated += 1
+            except Exception:
+                logger.warning("Props refresh: falha no evento %s", event.get("id"))
+
+        logger.info("Props refresh concluído: %d/%d eventos atualizados.", updated, len(events))
+    except Exception:
+        logger.exception("Erro no job de atualização de props.")
+    finally:
+        db.close()

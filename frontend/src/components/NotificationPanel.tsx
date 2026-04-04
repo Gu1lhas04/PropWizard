@@ -1,106 +1,121 @@
 import { motion, AnimatePresence, type PanInfo } from "framer-motion";
 import { useNotifications, type LiveNotification } from "@/context/NotificationContext";
-import { FiX, FiTrendingUp, FiTrendingDown } from "react-icons/fi";
+import { FiX, FiTrendingUp, FiTrendingDown, FiZap } from "react-icons/fi";
 
-// ── Stat icons / labels ──────────────────────────────────────────────
+// ── Stat meta ────────────────────────────────────────────────────────────────
 
-const STAT_EMOJI: Record<string, string> = {
-  player_points: "🏀",
-  player_rebounds: "📊",
-  player_assists: "🎯",
-  player_threes: "🔥",
-  player_blocks: "🛡️",
-  player_steals: "⚡",
-  player_points_rebounds_assists: "💎",
-  player_points_assists: "✨",
-  player_points_rebounds: "💪",
-  player_rebounds_assists: "🔄",
+const STAT_META: Record<string, { emoji: string; short: string; color: string }> = {
+  player_points:                    { emoji: "🏀", short: "PTS",   color: "#f97316" },
+  player_rebounds:                  { emoji: "💪", short: "REB",   color: "#06b6d4" },
+  player_assists:                   { emoji: "🎯", short: "AST",   color: "#a78bfa" },
+  player_threes:                    { emoji: "🔥", short: "3PM",   color: "#f59e0b" },
+  player_blocks:                    { emoji: "🛡️", short: "BLK",  color: "#10b981" },
+  player_steals:                    { emoji: "⚡", short: "STL",   color: "#ec4899" },
+  player_points_rebounds_assists:   { emoji: "💎", short: "P+R+A", color: "#7aa2f7" },
+  player_points_assists:            { emoji: "✨", short: "P+A",   color: "#818cf8" },
+  player_points_rebounds:           { emoji: "💪", short: "P+R",   color: "#fb923c" },
+  player_rebounds_assists:          { emoji: "🔄", short: "R+A",   color: "#34d399" },
 };
 
-const STAT_SHORT: Record<string, string> = {
-  player_points: "pts",
-  player_rebounds: "reb",
-  player_assists: "ast",
-  player_threes: "3pm",
-  player_blocks: "blk",
-  player_steals: "stl",
-  player_points_rebounds_assists: "p+r+a",
-  player_points_assists: "p+a",
-  player_points_rebounds: "p+r",
-  player_rebounds_assists: "r+a",
-};
+// ── Countdown bar ────────────────────────────────────────────────────────────
 
-// ── Progress Arc ─────────────────────────────────────────────────────
-
-function ProgressArc({ progress, hit }: { progress: number; hit: boolean }) {
-  const clamped = Math.min(progress, 1.2);
-  const radius = 18;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference * (1 - clamped);
-
+function CountdownBar({ ttl, accent }: { ttl: number; accent: string }) {
   return (
-    <svg width="48" height="48" viewBox="0 0 48 48" className="shrink-0">
-      {/* Background circle */}
-      <circle
-        cx="24"
-        cy="24"
-        r={radius}
-        fill="none"
-        stroke="var(--pw-border)"
-        strokeWidth="3"
-        opacity="0.3"
-      />
-      {/* Progress arc */}
-      <motion.circle
-        cx="24"
-        cy="24"
-        r={radius}
-        fill="none"
-        stroke={hit ? "var(--pw-success)" : "var(--pw-accent)"}
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        initial={{ strokeDashoffset: circumference }}
-        animate={{ strokeDashoffset }}
-        transition={{ duration: 0.8, ease: "easeOut" }}
-        transform="rotate(-90 24 24)"
-      />
-      {/* Percentage text */}
-      <text
-        x="24"
-        y="24"
-        textAnchor="middle"
-        dominantBaseline="central"
-        fill={hit ? "var(--pw-success)" : "var(--pw-text)"}
-        fontSize="10"
-        fontWeight="700"
-      >
-        {Math.round(clamped * 100)}%
-      </text>
-    </svg>
-  );
-}
-
-// ── Countdown bar ────────────────────────────────────────────────────
-
-function CountdownBar({ timestamp, ttl }: { timestamp: number; ttl: number }) {
-  return (
-    <div className="absolute bottom-0 left-0 right-0 h-[2px] overflow-hidden rounded-b-xl">
+    <div className="absolute top-0 left-0 right-0 h-[3px] overflow-hidden rounded-t-2xl">
       <motion.div
-        className="h-full"
-        style={{ backgroundColor: "var(--pw-accent)" }}
-        initial={{ width: "100%" }}
-        animate={{ width: "0%" }}
+        className="h-full origin-left"
+        style={{ backgroundColor: accent }}
+        initial={{ scaleX: 1 }}
+        animate={{ scaleX: 0 }}
         transition={{ duration: ttl / 1000, ease: "linear" }}
       />
     </div>
   );
 }
 
-// ── Single Notification Card ─────────────────────────────────────────
+// ── Circular progress ring around the photo ──────────────────────────────────
+
+function PhotoRing({
+  src,
+  name,
+  progress,
+  accent,
+  hit,
+}: {
+  src: string | null;
+  name: string;
+  progress: number;
+  accent: string;
+  hit: boolean;
+}) {
+  const size = 56;
+  const radius = 24;
+  const circ = 2 * Math.PI * radius;
+  const clamped = Math.min(progress, 1);
+
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="absolute inset-0"
+      >
+        {/* Track */}
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none"
+          stroke="rgba(255,255,255,0.08)" strokeWidth="3" />
+        {/* Progress */}
+        <motion.circle
+          cx={size / 2} cy={size / 2} r={radius}
+          fill="none"
+          stroke={hit ? "#22c55e" : accent}
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          initial={{ strokeDashoffset: circ }}
+          animate={{ strokeDashoffset: circ * (1 - clamped) }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </svg>
+
+      {/* Photo */}
+      <div
+        className="absolute inset-[5px] rounded-full overflow-hidden"
+        style={{ border: `1px solid ${hit ? "#22c55e40" : accent + "30"}` }}
+      >
+        {src ? (
+          <img src={src} alt={name} className="w-full h-full object-cover" />
+        ) : (
+          <div
+            className="w-full h-full flex items-center justify-center text-base font-black"
+            style={{ background: accent + "22", color: accent }}
+          >
+            {name.charAt(0)}
+          </div>
+        )}
+      </div>
+
+      {/* Hit checkmark */}
+      {hit && (
+        <motion.div
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ type: "spring", stiffness: 500, damping: 20, delay: 0.3 }}
+          className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-black"
+          style={{ background: "#22c55e", boxShadow: "0 0 8px #22c55e80" }}
+        >
+          ✓
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+// ── Single Notification Card ─────────────────────────────────────────────────
 
 function NotificationCard({
-  notification,
+  notification: n,
   index,
   onDismiss,
 }: {
@@ -108,213 +123,196 @@ function NotificationCard({
   index: number;
   onDismiss: (id: string) => void;
 }) {
-  const n = notification;
+  const meta = STAT_META[n.statKey] ?? { emoji: "📈", short: n.statLabel, color: "#7aa2f7" };
+  const isOver = n.selection === "OVER";
+  const pct = Math.round(Math.min(n.progress, 1.5) * 100);
   const isStacked = index > 0;
-  const emoji = STAT_EMOJI[n.statKey] || "📈";
-  const statShort = STAT_SHORT[n.statKey] || n.statLabel;
+
+  const accent = n.hitLine ? "#22c55e" : meta.color;
+  const bgGlow = n.hitLine
+    ? "rgba(34,197,94,0.07)"
+    : meta.color + "0a";
 
   const handleDragEnd = (_: any, info: PanInfo) => {
-    if (info.offset.x > 100) {
-      onDismiss(n.id);
-    }
+    if (info.offset.x > 90) onDismiss(n.id);
   };
 
   return (
     <motion.div
       layout
-      initial={{ x: 80, opacity: 0, scale: 0.9 }}
+      initial={{ x: 120, opacity: 0, scale: 0.92 }}
       animate={{
         x: 0,
-        opacity: isStacked ? 0.7 : 1,
-        scale: isStacked ? 0.95 : 1,
+        opacity: isStacked ? 0.65 : 1,
+        scale: isStacked ? 0.94 : 1,
+        y: isStacked ? -6 : 0,
       }}
-      exit={{ x: 200, opacity: 0, scale: 0.9 }}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+      exit={{ x: 200, opacity: 0, scale: 0.88, transition: { duration: 0.2 } }}
+      transition={{ type: "spring", stiffness: 380, damping: 32 }}
       drag="x"
       dragConstraints={{ left: 0, right: 0 }}
-      dragElastic={0.3}
+      dragElastic={0.25}
       onDragEnd={handleDragEnd}
-      className="relative rounded-xl overflow-hidden cursor-grab active:cursor-grabbing"
+      className="relative rounded-2xl overflow-hidden cursor-grab active:cursor-grabbing select-none"
       style={{
-        background: "var(--pw-surface)",
-        backdropFilter: "blur(20px)",
-        WebkitBackdropFilter: "blur(20px)",
-        border: n.hitLine
-          ? "1px solid var(--pw-success)"
-          : "1px solid var(--pw-border)",
+        background: `linear-gradient(135deg, var(--pw-surface) 60%, ${bgGlow} 100%)`,
+        border: `1px solid ${n.hitLine ? "#22c55e35" : "var(--pw-border)"}`,
         boxShadow: n.hitLine
-          ? "0 0 20px rgba(34, 197, 94, 0.2), var(--pw-glow)"
-          : "var(--pw-glow)",
+          ? `0 8px 32px rgba(34,197,94,0.18), 0 2px 8px rgba(0,0,0,0.3)`
+          : `0 4px 20px rgba(0,0,0,0.25)`,
       }}
     >
-      <div className="p-3 flex gap-3 items-start">
-        {/* Player image */}
-        <div
-          className="w-10 h-10 rounded-full overflow-hidden shrink-0 border-2"
-          style={{
-            borderColor: n.hitLine ? "var(--pw-success)" : "var(--pw-accent)",
-          }}
-        >
-          {n.playerImage ? (
-            <img
-              src={n.playerImage}
-              alt={n.playerName}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div
-              className="w-full h-full flex items-center justify-center text-xs font-bold"
-              style={{
-                backgroundColor: "var(--pw-accent-soft)",
-                color: "var(--pw-accent)",
-              }}
-            >
-              {n.playerName.charAt(0)}
-            </div>
-          )}
-        </div>
+      {/* Top countdown bar */}
+      <CountdownBar ttl={6000} accent={accent} />
 
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          {/* Header */}
-          <div className="flex items-center gap-2 mb-1">
-            <span
-              className="font-semibold text-sm truncate"
-              style={{ color: "var(--pw-text)" }}
-            >
-              {n.playerName}
-            </span>
-            <span
-              className="text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0"
-              style={{
-                backgroundColor: "var(--pw-accent-soft)",
-                color: "var(--pw-accent)",
-              }}
-            >
-              {n.teamAbbr}
-            </span>
-          </div>
-
-          {/* Stat update line */}
-          <div className="flex items-center gap-1.5 text-xs mb-1.5">
-            <span>{emoji}</span>
-            <span style={{ color: "var(--pw-text-secondary)" }}>
-              Agora com{" "}
-              <strong style={{ color: "var(--pw-text)" }}>
-                {n.currentValue} {statShort}
-              </strong>
-            </span>
-          </div>
-
-          {/* Line + selection */}
-          <div className="flex items-center gap-2 text-[11px]">
-            <span
-              className="px-1.5 py-0.5 rounded font-semibold"
-              style={{
-                backgroundColor:
-                  n.selection === "OVER"
-                    ? "rgba(34, 197, 94, 0.15)"
-                    : "rgba(239, 68, 68, 0.15)",
-                color:
-                  n.selection === "OVER"
-                    ? "var(--pw-success)"
-                    : "var(--pw-danger)",
-              }}
-            >
-              {n.selection === "OVER" ? (
-                <FiTrendingUp className="inline w-3 h-3 mr-0.5" />
-              ) : (
-                <FiTrendingDown className="inline w-3 h-3 mr-0.5" />
-              )}
-              {n.selection}
-            </span>
-            <span style={{ color: "var(--pw-text-secondary)" }}>
-              Linha: {n.line}
-            </span>
-            <span
-              className="ml-auto font-medium"
-              style={{ color: "var(--pw-accent)" }}
-            >
-              @{n.odds.toFixed(2)}
-            </span>
-          </div>
-
-          {/* Hit line indicator */}
-          {n.hitLine && (
-            <motion.div
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-1.5 text-[11px] font-bold flex items-center gap-1"
-              style={{ color: "var(--pw-success)" }}
-            >
-              <motion.span
-                animate={{ scale: [1, 1.2, 1] }}
-                transition={{ repeat: Infinity, duration: 1.5 }}
-              >
-                ✓
-              </motion.span>
-              Linha ultrapassada!
-            </motion.div>
-          )}
-        </div>
-
-        {/* Progress arc */}
-        <ProgressArc progress={n.progress} hit={n.hitLine} />
-
-        {/* Close button */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDismiss(n.id);
-          }}
-          className="absolute top-2 right-2 p-0.5 rounded-full transition-colors hover:opacity-80 cursor-pointer"
-          style={{ color: "var(--pw-text-secondary)" }}
-        >
-          <FiX className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {/* Linear progress bar at bottom */}
+      {/* Left accent strip */}
       <div
-        className="h-[3px] w-full"
-        style={{ backgroundColor: "var(--pw-border)", opacity: 0.3 }}
-      >
-        <motion.div
-          className="h-full"
-          style={{
-            backgroundColor: n.hitLine
-              ? "var(--pw-success)"
-              : "var(--pw-accent)",
-          }}
-          initial={{ width: 0 }}
-          animate={{
-            width: `${Math.min(n.progress * 100, 100)}%`,
-          }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-        />
-      </div>
+        className="absolute left-0 top-0 bottom-0 w-[3px]"
+        style={{ background: `linear-gradient(to bottom, ${accent}, ${accent}44)` }}
+      />
 
-      {/* Countdown timer bar */}
-      <CountdownBar timestamp={n.timestamp} ttl={6000} />
+      <div className="pl-4 pr-3 pt-4 pb-3">
+        {/* Row 1: photo + name + close */}
+        <div className="flex items-start gap-3">
+          <PhotoRing
+            src={n.playerImage}
+            name={n.playerName}
+            progress={n.progress}
+            accent={meta.color}
+            hit={n.hitLine}
+          />
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between gap-1">
+              <div className="min-w-0">
+                <p className="font-black text-sm leading-tight truncate" style={{ color: "var(--pw-text)" }}>
+                  {n.playerName}
+                </p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span
+                    className="text-[10px] font-bold px-1.5 py-0.5 rounded"
+                    style={{ background: meta.color + "22", color: meta.color }}
+                  >
+                    {n.teamAbbr}
+                  </span>
+                  <span className="text-[10px]" style={{ color: "var(--pw-text-muted)" }}>
+                    {meta.emoji} {meta.short}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={(e) => { e.stopPropagation(); onDismiss(n.id); }}
+                className="p-1 rounded-full cursor-pointer shrink-0 transition-opacity hover:opacity-60 mt-0.5"
+                style={{ color: "var(--pw-text-muted)" }}
+              >
+                <FiX className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Row 2: big stat value + selection */}
+            <div className="flex items-baseline gap-2 mt-2">
+              <motion.span
+                key={n.currentValue}
+                initial={{ y: -8, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                className="text-3xl font-black tabular-nums leading-none"
+                style={{ color: accent }}
+              >
+                {n.currentValue}
+              </motion.span>
+              <span className="text-sm font-bold" style={{ color: "var(--pw-text-muted)" }}>
+                / {n.line}
+              </span>
+              <span
+                className="ml-auto flex items-center gap-0.5 text-xs font-black px-2 py-1 rounded-lg"
+                style={{
+                  background: isOver ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)",
+                  color: isOver ? "#22c55e" : "#ef4444",
+                }}
+              >
+                {isOver ? <FiTrendingUp className="w-3 h-3" /> : <FiTrendingDown className="w-3 h-3" />}
+                {n.selection}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 3: progress bar + pct + hit label */}
+        <div className="mt-3">
+          <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center gap-1.5">
+              {n.hitLine ? (
+                <motion.span
+                  initial={{ opacity: 0, x: -4 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="text-xs font-black flex items-center gap-1"
+                  style={{ color: "#22c55e" }}
+                >
+                  <FiZap className="w-3 h-3" />
+                  Linha ultrapassada!
+                </motion.span>
+              ) : (
+                <span className="text-[11px]" style={{ color: "var(--pw-text-muted)" }}>
+                  Progresso
+                </span>
+              )}
+            </div>
+            <span className="text-xs font-black tabular-nums" style={{ color: accent }}>
+              {pct}%
+            </span>
+          </div>
+
+          {/* Bar */}
+          <div className="relative h-2 rounded-full overflow-hidden" style={{ background: "var(--pw-progress-bg)" }}>
+            <motion.div
+              className="absolute inset-y-0 left-0 rounded-full"
+              style={{
+                background: n.hitLine
+                  ? "linear-gradient(90deg, #16a34a, #22c55e)"
+                  : `linear-gradient(90deg, ${meta.color}aa, ${meta.color})`,
+              }}
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(n.progress * 100, 100)}%` }}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+            />
+            {/* Glow pulse when hit */}
+            {n.hitLine && (
+              <motion.div
+                className="absolute inset-0 rounded-full"
+                style={{ background: "linear-gradient(90deg, #16a34a, #22c55e)" }}
+                animate={{ opacity: [0.6, 1, 0.6] }}
+                transition={{ repeat: Infinity, duration: 1.2 }}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Row 4: odds */}
+        <div className="flex items-center justify-between mt-2">
+          <span className="text-[11px]" style={{ color: "var(--pw-text-muted)" }}>
+            odds
+          </span>
+          <span className="text-xs font-black" style={{ color: "var(--pw-accent)" }}>
+            @{n.odds.toFixed(2)}
+          </span>
+        </div>
+      </div>
     </motion.div>
   );
 }
 
-// ── Main Panel ───────────────────────────────────────────────────────
+// ── Main Panel ────────────────────────────────────────────────────────────────
 
 export default function NotificationPanel() {
   const { notifications, dismissNotification } = useNotifications();
 
   return (
-    <div className="fixed top-4 right-4 z-[60] w-[380px] flex flex-col gap-2 pointer-events-none max-md:w-[calc(100vw-2rem)] max-md:right-4">
+    <div className="fixed top-4 right-4 z-[60] w-[340px] flex flex-col gap-2 pointer-events-none max-md:w-[calc(100vw-2rem)]">
       <AnimatePresence mode="popLayout">
         {notifications.map((n, i) => (
           <div key={n.id} className="pointer-events-auto">
-            <NotificationCard
-              notification={n}
-              index={i}
-              onDismiss={dismissNotification}
-            />
+            <NotificationCard notification={n} index={i} onDismiss={dismissNotification} />
           </div>
         ))}
       </AnimatePresence>

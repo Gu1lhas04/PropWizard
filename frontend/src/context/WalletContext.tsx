@@ -31,6 +31,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         refreshBalance();
+        const interval = setInterval(refreshBalance, 60_000);
+        const onGraded = () => refreshBalance();
+        window.addEventListener("bets-graded", onGraded);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener("bets-graded", onGraded);
+        };
     }, []);
 
     const placeBet = async (wager: number, items: any[]) => {

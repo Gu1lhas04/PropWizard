@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { useUser } from "@/context/UserContext";
+import { FiLock } from "react-icons/fi";
 import {
-  BarChart,
+  ComposedChart,
   Bar,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -20,6 +24,7 @@ interface GameLog {
   game_date: string;
   matchup: string;
   wl: string;
+  min: number | null;
   pts: number;
   ast: number;
   reb: number;
@@ -54,6 +59,7 @@ interface StatsData {
   opponents?: string[];
   next_game?: any;
   tracking_stats?: any;
+  fetching?: boolean;
 }
 
 interface StatOption {
@@ -158,12 +164,18 @@ const CustomTooltip = ({ active, payload, selectedStat, propLineValue }: any) =>
       <p className="font-semibold text-sm mb-2" style={{ color: "var(--pw-text)" }}>
         {entry.matchup} — <span style={{ color: entry.wl === "W" ? "var(--pw-success-text)" : "var(--pw-danger-text)" }}>{entry.wl}</span>
       </p>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between mb-1">
         <span className="text-sm" style={{ color: "var(--pw-text-secondary)" }}>{selectedStat.label}</span>
         <span className="font-bold text-lg" style={{ color: isOver === null ? "var(--pw-accent)" : isOver ? "var(--pw-success-text)" : "var(--pw-danger-text)" }}>
           {value}
         </span>
       </div>
+      {entry.min != null && (
+        <div className="flex items-center justify-between pt-1 border-t" style={{ borderColor: "var(--pw-tooltip-border)" }}>
+          <span className="text-xs" style={{ color: "var(--pw-text-muted)" }}>MIN</span>
+          <span className="text-xs font-semibold" style={{ color: "#f59e0b" }}>{entry.min.toFixed(1)}</span>
+        </div>
+      )}
     </div>
   );
 };
@@ -177,6 +189,7 @@ interface PlayerStatsGraphProps {
 }
 
 export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTrigger = 0, initialStat }: PlayerStatsGraphProps) {
+  const { isPremium } = useUser();
   const [data, setData] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedStat, setSelectedStat] = useState<StatOption>(() => {
@@ -187,58 +200,89 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
     return STAT_OPTIONS[0];
   });
   const [customPropLine, setCustomPropLine] = useState<number | null>(null);
+  const [customOverOdds, setCustomOverOdds] = useState<number | null>(null);
+  const [customUnderOdds, setCustomUnderOdds] = useState<number | null>(null);
   const [lastGames, setLastGames] = useState(10);
   const [opponent, setOpponent] = useState("");
   const { addItem, removeItem, isInSlip } = useBetSlip();
+  const navigate = useNavigate();
   const [teammates, setTeammates] = useState<any[]>([]);
-  const [selectedTeammates, setSelectedTeammates] = useState<any[]>([]); // Store full objects
-  const [isTeammateDropdownOpen, setIsTeammateDropdownOpen] = useState(false);
+  const [withoutTeammates, setWithoutTeammates] = useState<any[]>([]);
+  const [withTeammates, setWithTeammates] = useState<any[]>([]);
+  const [isWithoutDropdownOpen, setIsWithoutDropdownOpen] = useState(false);
+  const [isWithDropdownOpen, setIsWithDropdownOpen] = useState(false);
+  const [fetchRetries, setFetchRetries] = useState(0);
+  // Keep old name as alias so nothing breaks below
+  const selectedTeammates = withoutTeammates;
+  const setSelectedTeammates = setWithoutTeammates;
+  const isTeammateDropdownOpen = isWithoutDropdownOpen;
+  const setIsTeammateDropdownOpen = setIsWithoutDropdownOpen;
 
   useEffect(() => {
-    // Fetch teammates
+    const controller = new AbortController();
     async function fetchTeammates() {
       try {
-        const res = await fetch(`http://localhost:8082/players/${playerId}/teammates`);
+        const res = await fetch(`http://localhost:8082/players/${playerId}/teammates`, { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
           setTeammates(data);
         }
       } catch (e) {
-        console.error("Error fetching teammates:", e);
+        if ((e as Error).name !== "AbortError") console.error("Error fetching teammates:", e);
       }
     }
     fetchTeammates();
+    return () => controller.abort();
   }, [playerId]);
 
-  // Reset selected teammates when player changes
+  // Reset selected teammates and data when player changes
   useEffect(() => {
-    setSelectedTeammates([]);
+    setWithoutTeammates([]);
+    setWithTeammates([]);
+    setData(null);
+    setLoading(true);
+    setFetchRetries(0);
   }, [playerId]);
 
+  const isFilterChange = useRef(false);
+
   useEffect(() => {
-    async function fetchData() {
+    isFilterChange.current = true;
+  }, [opponent, withoutTeammates, withTeammates]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // Debounce apenas quando filtros mudam; carregamento inicial é imediato
+    const debounceMs = isFilterChange.current ? 300 : 0;
+    isFilterChange.current = false;
+
+    const timer = setTimeout(async () => {
       setLoading(true);
       try {
         let url = `http://localhost:8082/stats/player/${playerId}/history?limit=${lastGames}`;
         if (opponent) url += `&opponent=${opponent}`;
-
-        // Append multiple teammate IDs
-        selectedTeammates.forEach(t => {
-          url += `&without_teammate_ids=${t.id}`;
-        });
-
-        const res = await fetch(url);
+        withoutTeammates.forEach(t => { url += `&without_teammate_ids=${t.id}`; });
+        withTeammates.forEach(t => { url += `&with_teammate_ids=${t.id}`; });
+        const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) throw new Error();
         const json = await res.json();
         setData(json);
+        // Se o backend ainda está a buscar dados (sem registo no DB), agenda retry
+        if (json.fetching && (!json.history || json.history.length === 0) && fetchRetries < 3) {
+          setFetchRetries(prev => prev + 1);
+        }
       } catch (err) {
-        console.error(err);
+        if ((err as Error).name !== "AbortError") console.error(err);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
-    }
-    fetchData();
-  }, [playerId, lastGames, opponent, selectedTeammates, refreshTrigger]);
+    }, debounceMs);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [playerId, lastGames, opponent, withoutTeammates, withTeammates, refreshTrigger, fetchRetries]);
 
 
 
@@ -300,6 +344,8 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                 if (selected) {
                   setSelectedStat(selected);
                   setCustomPropLine(null);
+                  setCustomOverOdds(null);
+                  setCustomUnderOdds(null);
                 }
               }}
               className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-gray-900 font-bold text-sm appearance-none cursor-pointer focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -326,36 +372,49 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
             ))}
           </div>
 
-          {/* Opponent Filter - Safe access to data.opponents */}
-          <select
-            value={opponent}
-            onChange={(e) => setOpponent(e.target.value)}
-            className="px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 cursor-pointer focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          >
-            <option value="">Todos os adversarios</option>
-            {(data?.opponents || []).map((opp) => (
-              <option key={opp} value={opp}>
-                vs {opp}
-              </option>
-            ))}
-          </select>
+          {/* H2H — next opponent toggle */}
+          {data?.next_game?.opponent_abbr && (
+            <button
+              onClick={() => setOpponent(prev =>
+                prev === data.next_game!.opponent_abbr ? "" : data.next_game!.opponent_abbr!
+              )}
+              className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
+                opponent === data.next_game.opponent_abbr
+                  ? "bg-blue-600 border-blue-600 text-white"
+                  : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              H2H
+            </button>
+          )}
 
-          {/* Multi-Select Teammate Filter (Impact) */}
-          <div className="flex items-center gap-4">
-            {/* Dropdown Button */}
+          {/* Teammate filters: SEM e COM */}
+          <div className="flex items-center gap-2">
+            {!isPremium ? (
+              <button
+                onClick={() => navigate("/premium")}
+                className="px-3 py-2 border rounded-lg text-sm font-medium flex items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity"
+                style={{ borderColor: "var(--pw-border)", color: "var(--pw-text-muted)" }}
+              >
+                <FiLock size={13} />
+                Filtro colegas
+              </button>
+            ) : (
+            <>
+            {/* SEM colega */}
             <div className="relative">
               <button
-                onClick={() => setIsTeammateDropdownOpen(!isTeammateDropdownOpen)}
-                className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${selectedTeammates.length > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+                onClick={() => { setIsWithoutDropdownOpen(!isWithoutDropdownOpen); setIsWithDropdownOpen(false); }}
+                className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${withoutTeammates.length > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
               >
-                {selectedTeammates.length > 0 ? 'Impact Mode' : 'Sem Colegas'}
+                {withoutTeammates.length > 0 ? `Sem (${withoutTeammates.length})` : 'Sem Colega'}
                 <span className="text-xs">▼</span>
               </button>
 
-              {isTeammateDropdownOpen && (
+              {isWithoutDropdownOpen && (
                 <div className="absolute top-full mt-2 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto left-0">
                   <div className="p-3 sticky top-0 bg-white border-b border-gray-100 mb-1 z-10">
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Filtrar jogos SEM:</p>
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Jogos SEM:</p>
                   </div>
                   {teammates.map(t => {
                     const isSelected = selectedTeammates.some(st => st.id === t.id);
@@ -413,33 +472,84 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                 </div>
               )}
             </div>
-            {selectedTeammates.length > 0 && isTeammateDropdownOpen && (
-              <div className="fixed inset-0 z-40" onClick={() => setIsTeammateDropdownOpen(false)}></div>
-            )}
 
-            {/* Selected Avatars (Right Side) */}
-            <div className="flex items-center -space-x-3 hover:space-x-1 transition-all">
-              {selectedTeammates.map(t => (
-                <div key={t.id} className="relative group w-12 h-12 rounded-full border-2 border-white bg-gray-200 shadow-md transition-transform hover:scale-110 z-0 hover:z-10">
-                  {/* Image */}
-                  <div className="w-full h-full rounded-full overflow-hidden">
-                    {t.image ? (
-                      <img src={t.image} alt={t.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs text-gray-500 font-bold">{t.name.substring(0, 2)}</div>
-                    )}
+            {/* COM colega */}
+            <div className="relative">
+              <button
+                onClick={() => { setIsWithDropdownOpen(!isWithDropdownOpen); setIsWithoutDropdownOpen(false); }}
+                className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${withTeammates.length > 0 ? 'bg-green-50 border-green-200 text-green-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+              >
+                {withTeammates.length > 0 ? `Com (${withTeammates.length})` : 'Com Colega'}
+                <span className="text-xs">▼</span>
+              </button>
+
+              {isWithDropdownOpen && (
+                <div className="absolute top-full mt-2 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto left-0">
+                  <div className="p-3 sticky top-0 bg-white border-b border-gray-100 mb-1 z-10">
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Jogos COM:</p>
                   </div>
+                  {teammates.map(t => {
+                    const isSelected = withTeammates.some(st => st.id === t.id);
+                    let statusColor = "bg-gray-400";
+                    if (t.status === "out") statusColor = "bg-red-500";
+                    else if (t.status === "questionable") statusColor = "bg-orange-500";
+                    else if (t.status === "confirmed" || t.is_starter) statusColor = "bg-green-500";
+                    return (
+                      <div
+                        key={t.id}
+                        onClick={() => {
+                          setWithTeammates(prev =>
+                            prev.find(x => x.id === t.id) ? prev.filter(x => x.id !== t.id) : [...prev, t]
+                          );
+                          setIsWithDropdownOpen(false);
+                        }}
+                        className={`flex items-center gap-3 p-3 cursor-pointer hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0 ${isSelected ? 'bg-green-50' : ''}`}
+                      >
+                        <div className="relative w-10 h-10 rounded-full bg-gray-200 overflow-hidden flex-shrink-0 border border-gray-100">
+                          {t.image
+                            ? <img src={t.image} alt={t.name} className="w-full h-full object-cover" />
+                            : <div className="w-full h-full flex items-center justify-center text-xs text-gray-500 font-bold">{t.name.substring(0, 2)}</div>}
+                        </div>
+                        <div className="flex-1">
+                          <p className={`text-sm font-bold ${isSelected ? 'text-green-700' : 'text-gray-900'}`}>{t.name}</p>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className={`w-2 h-2 rounded-full ${statusColor}`}></span>
+                            <span className="text-xs text-gray-500">{t.position || ""}</span>
+                          </div>
+                        </div>
+                        {isSelected && <span className="text-green-500 font-bold text-lg">✓</span>}
+                      </div>
+                    );
+                  })}
+                  {teammates.length === 0 && (
+                    <div className="p-4 text-center text-sm text-gray-500">Sem dados de colegas.</div>
+                  )}
+                </div>
+              )}
+            </div>
 
-                  {/* Remove Button (Top Right) */}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); removeTeammate(t.id); }}
-                    className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] font-bold shadow-sm opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 border border-white"
-                  >
-                    ✕
-                  </button>
+            {/* Avatar chips para "Sem" e "Com" */}
+            <div className="flex items-center gap-1">
+              {withoutTeammates.map(t => (
+                <div key={`wo-${t.id}`} className="relative group w-9 h-9 rounded-full border-2 border-red-300 bg-gray-200 overflow-hidden shadow-sm">
+                  {t.image ? <img src={t.image} alt={t.name} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-gray-500">{t.name.substring(0, 2)}</div>}
+                  <button onClick={() => setWithoutTeammates(prev => prev.filter(x => x.id !== t.id))} className="absolute inset-0 flex items-center justify-center bg-red-500/80 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity rounded-full">✕</button>
+                </div>
+              ))}
+              {withTeammates.map(t => (
+                <div key={`w-${t.id}`} className="relative group w-9 h-9 rounded-full border-2 border-green-400 bg-gray-200 overflow-hidden shadow-sm">
+                  {t.image ? <img src={t.image} alt={t.name} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-gray-500">{t.name.substring(0, 2)}</div>}
+                  <button onClick={() => setWithTeammates(prev => prev.filter(x => x.id !== t.id))} className="absolute inset-0 flex items-center justify-center bg-red-500/80 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity rounded-full">✕</button>
                 </div>
               ))}
             </div>
+
+            {/* Overlay to close dropdowns */}
+            {(isWithoutDropdownOpen || isWithDropdownOpen) && (
+              <div className="fixed inset-0 z-40" onClick={() => { setIsWithoutDropdownOpen(false); setIsWithDropdownOpen(false); }} />
+            )}
+            </>
+            )}
           </div>
 
           {/* Prop Line Controls */}
@@ -468,11 +578,31 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
 
       {(!data || !data.history || data.history.length === 0) ? (
         <div className="bg-white p-12 rounded-xl border border-gray-200 shadow-sm flex flex-col items-center justify-center text-center mt-6">
-          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-3xl">🤷‍♂️</div>
-          <h3 className="text-lg font-bold text-gray-900 mb-1">Sem dados disponíveis</h3>
-          <p className="text-gray-500 max-w-sm">
-            Não foram encontrados jogos para este jogador com os filtros selecionados. Tente remover alguns filtros.
-          </p>
+          {data?.fetching && fetchRetries < 3 ? (
+            <>
+              <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-4"></div>
+              <h3 className="text-lg font-bold text-gray-900 mb-1">A sincronizar dados...</h3>
+              <p className="text-gray-500 max-w-sm">
+                A carregar o histórico de jogos pela primeira vez. Aguarda um momento.
+              </p>
+            </>
+          ) : data?.fetching && fetchRetries >= 3 ? (
+            <>
+              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-3xl">⚠️</div>
+              <h3 className="text-lg font-bold text-gray-900 mb-1">Sem ligação à NBA API</h3>
+              <p className="text-gray-500 max-w-sm">
+                Não foi possível carregar os dados. Tenta novamente mais tarde.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-3xl">🤷‍♂️</div>
+              <h3 className="text-lg font-bold text-gray-900 mb-1">Sem dados disponíveis</h3>
+              <p className="text-gray-500 max-w-sm">
+                Não foram encontrados jogos para este jogador com os filtros selecionados. Tente remover alguns filtros.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         /* Main Content: Chart + Sidebar */
@@ -481,7 +611,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
           <div className="flex-1 bg-white rounded-xl border border-gray-200 shadow-sm p-6">
             <div className="h-[420px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={logs} margin={{ top: 20, right: 10, bottom: 60, left: 0 }}>
+                <ComposedChart data={logs} margin={{ top: 20, right: 40, bottom: 60, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--pw-chart-grid)" vertical={false} />
                   <XAxis
                     dataKey="_xKey"
@@ -492,21 +622,34 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                     axisLine={false}
                   />
                   <YAxis
+                    yAxisId="stat"
                     stroke="var(--pw-text-muted)"
                     tick={{ fill: 'var(--pw-text-muted)', fontSize: 12 }}
                     tickLine={false}
                     axisLine={false}
                     domain={[0, 'auto']}
                   />
+                  <YAxis
+                    yAxisId="min"
+                    orientation="right"
+                    stroke="#f59e0b"
+                    tick={{ fill: '#f59e0b', fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={false}
+                    domain={[0, 48]}
+                    tickCount={5}
+                    width={32}
+                  />
                   <Tooltip
-                    cursor={{ fill: 'var(--pw-hover)' }}
+                    cursor={{ fill: 'var(--pw-hover)', cursor: 'pointer' }}
                     content={<CustomTooltip selectedStat={selectedStat} propLineValue={lineValue} />}
                   />
 
-                  <ReferenceLine y={avg} stroke="#9ca3af" strokeDasharray="5 5" />
+                  <ReferenceLine yAxisId="stat" y={avg} stroke="#9ca3af" strokeDasharray="5 5" />
 
                   {lineValue != null && (
                     <ReferenceLine
+                      yAxisId="stat"
                       y={lineValue}
                       stroke="#3b82f6"
                       strokeWidth={2}
@@ -521,7 +664,17 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                     />
                   )}
 
-                  <Bar dataKey={selectedStat.key} radius={[6, 6, 6, 6]} barSize={50}>
+                  <Bar
+                    yAxisId="stat"
+                    dataKey={selectedStat.key}
+                    radius={[6, 6, 6, 6]}
+                    barSize={50}
+                    cursor="pointer"
+                    onClick={(data: any) => {
+                      const gameId = data?.game_id;
+                      if (gameId) navigate(`/game/${gameId}?s=3`);
+                    }}
+                  >
                     {logs.map((entry, index) => {
                       const value = entry[selectedStat.key] as number;
                       let fillColor;
@@ -533,12 +686,23 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                       return <Cell key={`cell-${index}`} fill={fillColor} opacity={1} />;
                     })}
                   </Bar>
-                </BarChart>
+
+                  <Line
+                    yAxisId="min"
+                    type="monotone"
+                    dataKey="min"
+                    stroke="#f59e0b"
+                    strokeWidth={2}
+                    dot={{ r: 3, fill: "#f59e0b", strokeWidth: 0 }}
+                    activeDot={{ r: 5, fill: "#f59e0b" }}
+                    connectNulls
+                  />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
 
             {/* Legend */}
-            <div className="flex justify-center gap-6 mt-2 text-sm">
+            <div className="flex justify-center gap-6 mt-2 text-sm flex-wrap">
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 bg-green-500 rounded-sm"></div>
                 <span className="text-gray-500">Over</span>
@@ -557,6 +721,10 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                   <span className="text-gray-500">Line</span>
                 </div>
               )}
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-0.5 bg-amber-400"></div>
+                <span className="text-gray-500">MIN</span>
+              </div>
             </div>
           </div>
 
@@ -616,19 +784,48 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                 <div className="flex justify-between mb-4">
                   <div className="text-center">
                     <p className="text-xs text-gray-500 mb-1">Over</p>
-                    <p className="text-xl font-bold text-green-600">{propLine.over_odds?.toFixed(2) ?? "-"}</p>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      value={customOverOdds ?? propLine.over_odds ?? ""}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        setCustomOverOdds(isNaN(val) ? null : val);
+                      }}
+                      className="text-xl font-bold text-green-600 w-20 text-center bg-transparent border-b-2 border-green-200 focus:border-green-500 focus:outline-none"
+                    />
                   </div>
                   <div className="w-px bg-gray-200"></div>
                   <div className="text-center">
                     <p className="text-xs text-gray-500 mb-1">Under</p>
-                    <p className="text-xl font-bold text-red-500">{propLine.under_odds?.toFixed(2) ?? "-"}</p>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      value={customUnderOdds ?? propLine.under_odds ?? ""}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        setCustomUnderOdds(isNaN(val) ? null : val);
+                      }}
+                      className="text-xl font-bold text-red-500 w-20 text-center bg-transparent border-b-2 border-red-200 focus:border-red-500 focus:outline-none"
+                    />
                   </div>
                 </div>
+                {(customOverOdds !== null || customUnderOdds !== null) && (
+                  <button
+                    onClick={() => { setCustomOverOdds(null); setCustomUnderOdds(null); }}
+                    className="w-full text-xs text-gray-400 hover:text-gray-600 mb-3 text-center"
+                  >
+                    ↺ Restaurar odds originais
+                  </button>
+                )}
                 {/* Bet Slip Buttons */}
                 <div className="flex gap-2">
                   {propLine.over_odds && (() => {
                     const overId = `${playerId}_${selectedStat.market_key}_over`;
                     const inSlip = isInSlip(overId);
+                    const effectiveOverOdds = customOverOdds ?? propLine.over_odds;
                     return (
                       <button
                         onClick={() => {
@@ -644,7 +841,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                               market_key: selectedStat.market_key!,
                               line: lineValue ?? propLine.line,
                               selection: "over",
-                              odds: propLine.over_odds,
+                              odds: effectiveOverOdds,
                               opponent_team: data?.next_game?.opponent_team ?? null,
                               opponent_team_id: data?.next_game?.opponent_team_id ?? null,
                               opponent_image: data?.next_game?.opponent_image ?? null,
@@ -667,6 +864,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                   {propLine.under_odds && (() => {
                     const underId = `${playerId}_${selectedStat.market_key}_under`;
                     const inSlip = isInSlip(underId);
+                    const effectiveUnderOdds = customUnderOdds ?? propLine.under_odds;
                     return (
                       <button
                         onClick={() => {
@@ -682,7 +880,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                               market_key: selectedStat.market_key!,
                               line: lineValue ?? propLine.line,
                               selection: "under",
-                              odds: propLine.under_odds,
+                              odds: effectiveUnderOdds,
                               opponent_team: data?.next_game?.opponent_team ?? null,
                               opponent_team_id: data?.next_game?.opponent_team_id ?? null,
                               opponent_image: data?.next_game?.opponent_image ?? null,

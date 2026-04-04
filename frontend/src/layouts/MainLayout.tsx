@@ -8,7 +8,7 @@ import { useBetSlip } from "@/context/BetSlipContext";
 import { useWallet } from "@/context/WalletContext";
 import { useTheme } from "@/context/ThemeContext";
 
-import { FiHome, FiUser, FiStar, FiCalendar, FiTrendingUp } from "react-icons/fi";
+import { FiHome, FiUser, FiStar, FiCalendar, FiTrendingUp, FiZap } from "react-icons/fi";
 import { FiFileText, FiActivity } from "react-icons/fi";
 import { FiSun, FiMoon } from "react-icons/fi";
 import { useSweatStation } from "@/context/SweatStationContext";
@@ -28,6 +28,7 @@ const menuItems: MenuItem[] = [
   { icon: <FiCalendar />, label: "Jogos", path: "/games" },
   { icon: <FiTrendingUp />, label: "Props", path: "/props-analysis" },
   { icon: <FiFileText />, label: "Historico", path: "/bet-history" },
+  { icon: <FiZap />, label: "Premium", path: "/premium" },
 ];
 
 interface MainLayoutProps {

@@ -130,7 +130,7 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
 
     token = create_access_token({"sub": str(db_user.id)})
 
-    response = JSONResponse(content={"message": "Login efetuado com sucesso"})
+    response = JSONResponse(content={"id": db_user.id, "email": db_user.email})
     response.set_cookie(
         key="token",
         value=token,
@@ -170,4 +170,9 @@ def get_me(request: Request, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=401, detail="Utilizador não encontrado")
 
-    return {"id": user.id, "email": user.email}
+    return {
+        "id": user.id,
+        "email": user.email,
+        "subscription_tier": user.subscription_tier,
+        "subscription_expires_at": user.subscription_expires_at.isoformat() if user.subscription_expires_at else None,
+    }

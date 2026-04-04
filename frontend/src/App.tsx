@@ -12,6 +12,8 @@ import GamesPage from "@/pages/GamesPage";
 import GamePage from "@/pages/GamePage";
 import PropsAnalysisPage from "@/pages/PropsAnalysisPage";
 import BetHistoryPage from "@/pages/BetHistoryPage";
+import PremiumPage from "@/pages/PremiumPage";
+import PremiumSuccessPage from "@/pages/PremiumSuccessPage";
 
 export default function AppRoutes() {
   return (
@@ -116,6 +118,26 @@ export default function AppRoutes() {
               <MainLayout>
                 <BetHistoryPage />
               </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/premium"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <PremiumPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/premium/sucesso"
+          element={
+            <ProtectedRoute>
+              <PremiumSuccessPage />
             </ProtectedRoute>
           }
         />

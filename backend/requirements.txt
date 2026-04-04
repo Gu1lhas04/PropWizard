@@ -3,9 +3,7 @@ uvicorn[standard]
 nba_api
 pydantic[email]
 redis
-pymongo
 psycopg2-binary
-kafka-python
 google-auth
 google-auth-oauthlib
 google-api-python-client
@@ -15,5 +13,7 @@ sqlalchemy
 PyJWT
 beautifulsoup4
 requests
+curl-cffi
 python-dotenv
 apscheduler
+stripe

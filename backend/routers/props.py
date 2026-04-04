@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
+from collections import defaultdict
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import List, Optional
@@ -6,6 +7,10 @@ from datetime import datetime
 from pydantic import BaseModel
 from database import get_db
 from models import Player, PlayerProp, PlayerGameLog, Game
+from cache import cache_get, cache_set, cache_delete_pattern
+from dependencies import get_current_user
+
+ANALYSIS_CACHE_TTL = 2 * 3600  # 2 horas (fallback — normalmente invalidado pelo scheduler)
 
 router = APIRouter(prefix="/props", tags=["props"])
 
@@ -46,6 +51,7 @@ class PropAnalysis(BaseModel):
     opponent_team_id: Optional[int] = None
     opponent_image: Optional[str] = None
     game_date: Optional[str] = None
+    game_datetime: Optional[str] = None  # full ISO timestamp for timezone-correct filtering
     game_id: Optional[str] = None
     is_home: Optional[bool] = None
 
@@ -58,42 +64,87 @@ def get_props_analysis(
     lookback: int = 10,
     team_id: Optional[int] = None,
     db: Session = Depends(get_db),
+    request: Request = None,
 ):
     """
     Retorna todas as props com hit rate calculado.
     lookback: 10, 20, ou 0 (season inteira)
     team_id: filtro opcional por equipa
     """
+    # Props analysis é premium
+    try:
+        user = get_current_user(request, db)
+        if user.subscription_tier != "premium":
+            raise HTTPException(status_code=403, detail="Props Analysis requer plano Premium")
+    except HTTPException as e:
+        if e.status_code == 403:
+            raise
+        raise HTTPException(status_code=401, detail="Autenticação necessária")
+
+    cache_key = f"analysis:{lookback}:{team_id}"
+    cached = cache_get(cache_key)
+    if cached:
+        return [PropAnalysis(**item) for item in cached]
+
     results = []
 
-    query = db.query(PlayerProp).filter(PlayerProp.player_id.isnot(None))
-    active_props = query.all()
+    active_props = db.query(PlayerProp).filter(PlayerProp.player_id.isnot(None)).all()
+    if not active_props:
+        return results
 
-    # Cache next game per team to avoid repeated queries
-    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    next_game_cache: dict[int, dict | None] = {}
+    # Carregar todos os jogadores relevantes de uma vez (evita N queries)
+    prop_player_ids = {p.player_id for p in active_props}
+    players = db.query(Player).filter(Player.id.in_(prop_player_ids)).all()
+    player_map = {p.id: p for p in players}
 
-    def get_next_game_for_team(tid: int) -> dict | None:
-        if tid in next_game_cache:
-            return next_game_cache[tid]
-        ng = db.query(Game).filter(
-            or_(Game.home_team_id == tid, Game.visitor_team_id == tid),
-            Game.game_date >= today
-        ).order_by(Game.game_date.asc()).first()
-        if ng:
-            is_home = ng.home_team_id == tid
-            opp = ng.visitor_team if is_home else ng.home_team
-            next_game_cache[tid] = {
-                "opponent_team": opp.name if opp else None,
-                "opponent_team_id": opp.id if opp else None,
-                "opponent_image": opp.image if opp else None,
-                "game_date": ng.game_date.strftime("%Y-%m-%d") if ng.game_date else None,
-                "game_id": ng.nba_game_id or str(ng.id),
-                "is_home": is_home,
-            }
-        else:
-            next_game_cache[tid] = None
-        return next_game_cache[tid]
+    # Filtrar por equipa antes de carregar logs
+    if team_id is not None:
+        active_props = [p for p in active_props if player_map.get(p.player_id) and player_map[p.player_id].team_id == team_id]
+    if not active_props:
+        return results
+
+    filtered_player_ids = {p.player_id for p in active_props}
+
+    # Carregar todos os game logs relevantes de uma vez (evita N queries)
+    logs_query = db.query(PlayerGameLog).filter(
+        PlayerGameLog.player_id.in_(filtered_player_ids)
+    ).order_by(PlayerGameLog.player_id, PlayerGameLog.game_date.desc())
+    all_logs = logs_query.all()
+
+    # Agrupar logs por jogador (já ordenados desc por data)
+    logs_by_player: dict[int, list] = defaultdict(list)
+    for log in all_logs:
+        logs_by_player[log.player_id].append(log)
+
+    # Aplicar lookback por jogador em Python (evita subquery complexa)
+    if lookback > 0:
+        logs_by_player = {pid: logs[:lookback] for pid, logs in logs_by_player.items()}
+
+    # Carregar próximos jogos de todas as equipas de uma vez
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    team_ids = {player_map[pid].team_id for pid in filtered_player_ids if player_map.get(pid) and player_map[pid].team_id}
+    upcoming_games = db.query(Game).filter(
+        or_(Game.home_team_id.in_(team_ids), Game.visitor_team_id.in_(team_ids)),
+        Game.game_date >= today_start,
+        ~Game.status.ilike("%final%"),
+    ).order_by(Game.game_date.asc()).all()
+
+    # Próximo jogo por equipa (já ordenado por data asc, primeiro é o próximo)
+    next_game_by_team: dict[int, dict | None] = {}
+    for ng in upcoming_games:
+        for tid in (ng.home_team_id, ng.visitor_team_id):
+            if tid and tid not in next_game_by_team:
+                is_home = ng.home_team_id == tid
+                opp = ng.visitor_team if is_home else ng.home_team
+                next_game_by_team[tid] = {
+                    "opponent_team": opp.name if opp else None,
+                    "opponent_team_id": opp.id if opp else None,
+                    "opponent_image": opp.image if opp else None,
+                    "game_date": ng.game_date.strftime("%Y-%m-%d") if ng.game_date else None,
+                    "game_datetime": ng.game_date.isoformat() if ng.game_date else None,
+                    "game_id": ng.nba_game_id or str(ng.id),
+                    "is_home": is_home,
+                }
 
     for prop in active_props:
         market_key = prop.market_key
@@ -104,21 +155,11 @@ def get_props_analysis(
         stat_key = stat_info["key"]
         stat_label = stat_info["label"]
 
-        player = db.query(Player).filter(Player.id == prop.player_id).first()
+        player = player_map.get(prop.player_id)
         if not player:
             continue
 
-        if team_id is not None and player.team_id != team_id:
-            continue
-
-        logs_query = db.query(PlayerGameLog).filter(
-            PlayerGameLog.player_id == prop.player_id
-        ).order_by(PlayerGameLog.game_date.desc())
-
-        if lookback > 0:
-            logs_query = logs_query.limit(lookback)
-
-        game_logs = logs_query.all()
+        game_logs = logs_by_player.get(prop.player_id, [])
 
         total_stat = 0
         hits = 0
@@ -137,8 +178,7 @@ def get_props_analysis(
         hit_rate = hits / total_games if total_games > 0 else 0
         under_hit_rate = under_hits / total_games if total_games > 0 else 0
 
-        # Next game info
-        ng_data = get_next_game_for_team(player.team_id) if player.team_id else None
+        ng_data = next_game_by_team.get(player.team_id) if player.team_id else None
 
         results.append(PropAnalysis(
             player_id=player.id,
@@ -162,11 +202,13 @@ def get_props_analysis(
             opponent_team_id=ng_data["opponent_team_id"] if ng_data else None,
             opponent_image=ng_data["opponent_image"] if ng_data else None,
             game_date=ng_data["game_date"] if ng_data else None,
+            game_datetime=ng_data["game_datetime"] if ng_data else None,
             game_id=ng_data["game_id"] if ng_data else None,
             is_home=ng_data["is_home"] if ng_data else None,
         ))
 
     results.sort(key=lambda x: x.hit_rate, reverse=True)
+    cache_set(cache_key, [r.model_dump() for r in results], ANALYSIS_CACHE_TTL)
     return results
 
 
@@ -197,10 +239,11 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
     if player.team_id:
         from sqlalchemy import or_
         from models import Game
-        today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        now = datetime.now()
         ng = db.query(Game).filter(
             or_(Game.home_team_id == player.team_id, Game.visitor_team_id == player.team_id),
-            Game.game_date >= today
+            Game.game_date > now,
+            ~Game.status.ilike("%final%"),
         ).order_by(Game.game_date.asc()).first()
 
         if ng:
@@ -367,6 +410,7 @@ def get_all_props(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)
 
 @router.post("/refresh")
 def refresh_props(db: Session = Depends(get_db)):
+    cache_delete_pattern("analysis:*")
     """
     Força a atualização das props (odds e linhas) chamando a API externa.
     """

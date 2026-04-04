@@ -7,6 +7,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
+import { useNotifications } from "./NotificationContext";
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -123,12 +124,17 @@ function calculateProjection(currentValue: number, period: number, clock: string
   return Math.round(rate * TOTAL_GAME_MINUTES * 10) / 10;
 }
 
+
 export function SweatStationProvider({ children }: { children: ReactNode }) {
   const [activeBets, setActiveBets] = useState<SweatBet[]>([]);
   const [isSweatOpen, setSweatOpen] = useState(false);
   const [hasLiveGames, setHasLiveGames] = useState(false);
   const pendingBetsRef = useRef<BetHistory[]>([]);
   const liveIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Tracks previous live state per prop: key = `${betId}_${playerId}_${statKey}`
+  const prevLiveRef = useRef<Record<string, { value: number; gameStatus: number; result: string | null }>>({});
+  const { addNotification } = useNotifications();
+
 
   const toggleSweat = useCallback(() => setSweatOpen((p) => !p), []);
 
@@ -229,7 +235,73 @@ export function SweatStationProvider({ children }: { children: ReactNode }) {
       const liveData: Record<string, any> = await res.json();
 
       let anyLive = false;
+      let anyNewlyFinished = false;
 
+      // ── Pass 1: compute notifications using pendingBetsRef (always current) ──
+      // Uses raw BetHistory items which have player info for notification display.
+      const notifsToSend: import("./NotificationContext").LiveNotification[] = [];
+
+      for (const bet of pendingBetsRef.current) {
+        for (const item of bet.items) {
+          const stats = liveData[String(item.player_id)];
+          if (!stats) continue;
+
+          const gameStatus: number = stats.game_status ?? 1;
+          const liveKey = STAT_KEY_MAP[item.stat_key];
+          const currentValue: number = liveKey ? (stats[liveKey] ?? 0) : 0;
+          const minutesPlayed: number = stats.minutes_played ?? 0;
+          const progress = item.line > 0 ? currentValue / item.line : 0;
+
+          if (gameStatus === 2) anyLive = true;
+
+          let result: string | null = item.result ?? null;
+          if (gameStatus === 3 && !result) {
+            if (minutesPlayed === 0) {
+              result = "VOID";
+            } else {
+              anyNewlyFinished = true;
+              result = item.selection === "OVER"
+                ? (currentValue > item.line ? "WON" : "LOST")
+                : (currentValue < item.line ? "WON" : "LOST");
+            }
+          }
+
+          const prevKey = `${bet.id}_${item.player_id}_${item.stat_key}`;
+          const prev = prevLiveRef.current[prevKey];
+
+          if (prev) {
+            const base: import("./NotificationContext").LiveNotification = {
+              id: `sweat-${bet.id}-${item.player_id}-${item.stat_key}-${Date.now()}`,
+              playerName: item.player_name,
+              playerImage: item.player_image,
+              teamAbbr: item.team_abbr,
+              statLabel: item.stat,
+              statKey: item.stat_key,
+              currentValue,
+              line: item.line,
+              selection: item.selection,
+              odds: item.odds,
+              progress,
+              hitLine: item.selection === "OVER" ? currentValue > item.line : currentValue < item.line,
+              timestamp: Date.now(),
+            };
+
+            if (prev.gameStatus === 1 && gameStatus === 2) {
+              notifsToSend.push({ ...base, currentValue: 0, progress: 0, hitLine: false });
+            }
+            if (gameStatus === 2 && currentValue > prev.value) {
+              notifsToSend.push(base);
+            }
+            if (!prev.result && (result === "WON" || result === "LOST")) {
+              notifsToSend.push({ ...base, hitLine: result === "WON" });
+            }
+          }
+
+          prevLiveRef.current[prevKey] = { value: currentValue, gameStatus, result };
+        }
+      }
+
+      // ── Pass 2: update activeBets state with functional updater ──────────────
       setActiveBets((prev) =>
         prev.map((bet) => ({
           ...bet,
@@ -240,53 +312,43 @@ export function SweatStationProvider({ children }: { children: ReactNode }) {
             const gameStatus: number = stats.game_status ?? prop.gameStatus;
             const period: number = stats.period ?? 0;
             const clock: string = stats.clock ?? "";
-
-            if (gameStatus === 2) anyLive = true;
-
             const liveKey = STAT_KEY_MAP[prop.statKey];
             const currentValue: number = liveKey ? (stats[liveKey] ?? 0) : 0;
             const progress = prop.line > 0 ? currentValue / prop.line : 0;
 
             let projectedValue = 0;
             let onPace = false;
-
             if (gameStatus === 2 && period > 0) {
               projectedValue = calculateProjection(currentValue, period, clock);
-              onPace =
-                prop.selection === "OVER"
-                  ? projectedValue >= prop.line
-                  : projectedValue <= prop.line;
+              onPace = prop.selection === "OVER"
+                ? projectedValue >= prop.line
+                : projectedValue <= prop.line;
             }
 
-            let result = prop.result;
-            if (gameStatus === 3 && !result) {
-              if (prop.selection === "OVER") {
-                result = currentValue > prop.line ? "WON" : "LOST";
-              } else {
-                result = currentValue < prop.line ? "WON" : "LOST";
-              }
-            }
+            // Use result already computed and stored in prevLiveRef in pass 1
+            const prevKey = `${bet.betId}_${prop.playerId}_${prop.statKey}`;
+            const result = prevLiveRef.current[prevKey]?.result ?? prop.result;
 
-            return {
-              ...prop,
-              currentValue,
-              progress,
-              onPace,
-              projectedValue,
-              gameStatus,
-              period,
-              clock,
-              result,
-            };
+            return { ...prop, currentValue, progress, onPace, projectedValue, gameStatus, period, clock, result };
           }),
         }))
       );
 
+      notifsToSend.forEach(addNotification);
       setHasLiveGames(anyLive);
+
+      if (anyNewlyFinished) {
+        fetch(`${API_BASE}/bets/grade`, { method: "POST" })
+          .then(() => {
+            fetchPendingBets();
+            window.dispatchEvent(new CustomEvent("bets-graded"));
+          })
+          .catch(() => {/* silent */});
+      }
     } catch {
       // silent
     }
-  }, []);
+  }, [fetchPendingBets]);
 
   // ── Polling lifecycle ─────────────────────────────────────────────
   useEffect(() => {

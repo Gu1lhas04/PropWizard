@@ -1,5 +1,8 @@
 FROM node:22
 
 WORKDIR /app
-# não copiar nada — vai tudo vir do volume do docker-compose
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
 CMD ["npm", "run", "dev"]

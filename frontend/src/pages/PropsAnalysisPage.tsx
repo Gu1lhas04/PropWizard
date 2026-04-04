@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FiChevronDown, FiChevronUp, FiPlus, FiCheck } from "react-icons/fi";
+import { useUser } from "@/context/UserContext";
+import { FiChevronDown, FiChevronUp, FiPlus, FiCheck, FiLock } from "react-icons/fi";
 import { useBetSlip, type BetSlipItem } from "@/context/BetSlipContext";
 
 interface PropAnalysis {
@@ -36,56 +37,46 @@ interface Team {
     image: string | null;
 }
 
-type SortKey = "hit_rate" | "player_avg" | "line";
 
 export default function PropsAnalysisPage() {
-    const [props, setProps] = useState<PropAnalysis[]>([]);
+    const [propsList, setPropsList] = useState<PropAnalysis[]>([]);
     const [teams, setTeams] = useState<Team[]>([]);
     const [loading, setLoading] = useState(true);
     const [lookback, setLookback] = useState(10);
+    const { isPremium, loading: userLoading } = useUser();
     const [selectedTeamId, setSelectedTeamId] = useState<string>("");
     const [selectedStat, setSelectedStat] = useState<string>("all");
-    const [sortBy, setSortBy] = useState<SortKey>("hit_rate");
     const [collapsedTeams, setCollapsedTeams] = useState<Set<string>>(new Set());
-    const [minHitRate, setMinHitRate] = useState<number>(80);
+    const [minOdds, setMinOdds] = useState<number>(0);
     const navigate = useNavigate();
 
     useEffect(() => {
-        fetchTeams();
+        const controller = new AbortController();
+        fetch("http://localhost:8082/teams/", { signal: controller.signal })
+            .then((r) => r.json())
+            .then(setTeams)
+            .catch(() => {});
+        return () => controller.abort();
     }, []);
 
     useEffect(() => {
-        fetchProps();
-    }, [lookback, selectedTeamId]);
-
-    const fetchTeams = async () => {
-        try {
-            const res = await fetch("http://localhost:8082/teams/");
-            if (!res.ok) throw new Error();
-            const data = await res.json();
-            setTeams(data);
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
-    const fetchProps = async () => {
+        if (!isPremium) return;
+        const controller = new AbortController();
         setLoading(true);
-        try {
-            let url = `http://localhost:8082/props/analysis?lookback=${lookback}`;
-            if (selectedTeamId) {
-                url += `&team_id=${selectedTeamId}`;
-            }
-            const res = await fetch(url);
-            if (!res.ok) throw new Error();
-            const data = await res.json();
-            setProps(data);
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
-        }
-    };
+        let url = `http://localhost:8082/props/analysis?lookback=${lookback}`;
+        if (selectedTeamId) url += `&team_id=${selectedTeamId}`;
+        fetch(url, { signal: controller.signal, credentials: "include" })
+            .then((r) => {
+                if (!r.ok) throw new Error();
+                return r.json();
+            })
+            .then((data) => Array.isArray(data) && setPropsList(data))
+            .catch(() => {})
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [lookback, selectedTeamId, isPremium]);
 
     const formatOdds = (odds: number | null): string => {
         if (!odds) return "-";
@@ -116,20 +107,17 @@ export default function PropsAnalysisPage() {
         });
     };
 
-    const filtered = props.filter((p) => {
+    const filtered = propsList.filter((p) => {
         if (selectedStat !== "all" && p.stat_label !== selectedStat) return false;
-        if (minHitRate > 0) {
-            const bestRate = Math.max(p.hit_rate, p.under_hit_rate);
-            if (bestRate < minHitRate / 100) return false;
+        if (Math.max(p.hit_rate, p.under_hit_rate) < 0.8) return false;
+        if (minOdds > 0) {
+            const bestOdds = Math.max(p.over_odds ?? 0, p.under_odds ?? 0);
+            if (bestOdds < minOdds) return false;
         }
         return true;
     });
 
-    const sorted = [...filtered].sort((a, b) => {
-        if (sortBy === "hit_rate") return b.hit_rate - a.hit_rate;
-        if (sortBy === "player_avg") return b.player_avg - a.player_avg;
-        return b.line - a.line;
-    });
+    const sorted = [...filtered].sort((a, b) => b.hit_rate - a.hit_rate);
 
     const grouped: Record<string, { team_image: string | null; props: PropAnalysis[] }> = {};
     for (const p of sorted) {
@@ -176,7 +164,39 @@ export default function PropsAnalysisPage() {
         }
     };
 
-    const statTypes = Array.from(new Set(props.map((p) => p.stat_label))).sort();
+    const statTypes = Array.from(new Set(propsList.map((p) => p.stat_label))).sort();
+
+    if (userLoading) {
+        return (
+            <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: "var(--pw-bg)" }}>
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: "var(--pw-accent)" }} />
+            </div>
+        );
+    }
+
+    if (!isPremium) {
+        return (
+            <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-6"
+                style={{ backgroundColor: "var(--pw-bg)" }}>
+                <div className="rounded-full p-4" style={{ backgroundColor: "var(--pw-accent-subtle)" }}>
+                    <FiLock size={32} style={{ color: "var(--pw-accent)" }} />
+                </div>
+                <h2 className="text-2xl font-bold text-center" style={{ color: "var(--pw-text)" }}>
+                    Props Analysis é Premium
+                </h2>
+                <p className="text-sm text-center max-w-sm" style={{ color: "var(--pw-text-muted)" }}>
+                    Acede à análise completa de props com hit rates, médias e filtros avançados.
+                </p>
+                <button
+                    onClick={() => navigate("/premium")}
+                    className="px-6 py-2.5 rounded-lg font-semibold hover:opacity-80 transition-opacity"
+                    style={{ backgroundColor: "var(--pw-accent)", color: "#fff" }}
+                >
+                    Ver planos
+                </button>
+            </div>
+        );
+    }
 
     return (
         <div className="p-6 max-w-7xl mx-auto">
@@ -195,7 +215,7 @@ export default function PropsAnalysisPage() {
                 className="rounded-xl border p-6 mb-6"
                 style={{ backgroundColor: "var(--pw-surface)", borderColor: "var(--pw-border)" }}
             >
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* Period Selector */}
                     <div>
                         <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
@@ -274,45 +294,25 @@ export default function PropsAnalysisPage() {
                         </select>
                     </div>
 
-                    {/* Sort */}
+                    {/* Min Odds Filter */}
                     <div>
                         <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
-                            Ordenar por
-                        </label>
-                        <select
-                            value={sortBy}
-                            onChange={(e) => setSortBy(e.target.value as SortKey)}
-                            className="w-full px-4 py-2 rounded-lg focus:outline-none"
-                            style={{
-                                backgroundColor: "var(--pw-input-bg)",
-                                border: "1px solid var(--pw-input-border)",
-                                color: "var(--pw-text)",
-                            }}
-                        >
-                            <option value="hit_rate">Hit Rate</option>
-                            <option value="player_avg">Media</option>
-                            <option value="line">Line</option>
-                        </select>
-                    </div>
-
-                    {/* Min Hit Rate Filter */}
-                    <div>
-                        <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
-                            Hit Rate Minimo
+                            Odd Minima
                         </label>
                         <div className="flex rounded-lg overflow-hidden border" style={{ borderColor: "var(--pw-border)" }}>
                             {[
-                                { value: 0, label: "Todos" },
-                                { value: 50, label: ">50%" },
-                                { value: 70, label: ">70%" },
-                                { value: 80, label: ">80%" },
+                                { value: 0, label: "Todas" },
+                                { value: 1.5, label: "1.5+" },
+                                { value: 1.8, label: "1.8+" },
+                                { value: 2.0, label: "2.0+" },
+                                { value: 2.5, label: "2.5+" },
                             ].map((opt) => (
                                 <motion.button
                                     key={opt.value}
-                                    onClick={() => setMinHitRate(opt.value)}
+                                    onClick={() => setMinOdds(opt.value)}
                                     className="flex-1 py-2 text-sm font-medium cursor-pointer"
                                     style={
-                                        minHitRate === opt.value
+                                        minOdds === opt.value
                                             ? { backgroundColor: "var(--pw-accent)", color: "var(--pw-accent-text)" }
                                             : { backgroundColor: "var(--pw-surface)", color: "var(--pw-text-secondary)" }
                                     }

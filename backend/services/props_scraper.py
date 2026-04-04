@@ -1,5 +1,4 @@
 import time
-from playwright.sync_api import sync_playwright
 from bs4 import BeautifulSoup
 
 URL_PRINCIPAL = "https://www.covers.com/sport/basketball/nba/odds"
@@ -58,8 +57,9 @@ def preparar_pagina_do_jogo(page):
 # 2. RADAR (Corrigido para manter o link /odds)
 # ==============================================================================
 def buscar_jogos_validos():
+    from playwright.sync_api import sync_playwright
     links_jogos = []
-    
+
     with sync_playwright() as p:
         print(f"📡 Acedendo à lista: {URL_PRINCIPAL}")
         browser = p.chromium.launch(headless=True)
@@ -120,8 +120,9 @@ def buscar_jogos_validos():
 # ==============================================================================
 def extrair_props_do_jogo(url):
     dados = []
+    from playwright.sync_api import sync_playwright
     print(f"\n🚀 A processar: {url}") # Confirma no terminal se termina em /odds
-    
+
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page(viewport={'width': 1920, 'height': 1080})

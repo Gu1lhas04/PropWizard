@@ -14,6 +14,9 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# instalar playwright e browsers necessários
+RUN pip install playwright && playwright install chromium --with-deps
+
 # copiar o código
 COPY . .
 

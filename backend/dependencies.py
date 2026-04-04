@@ -24,3 +24,9 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
         raise HTTPException(status_code=401, detail="Utilizador não encontrado")
 
     return user
+
+
+def require_premium(user: User = Depends(get_current_user)) -> User:
+    if user.subscription_tier != "premium":
+        raise HTTPException(status_code=403, detail="Esta funcionalidade requer plano Premium")
+    return user

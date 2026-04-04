@@ -189,7 +189,6 @@ def save_props_to_db(props_data: list[dict]):
         for (player_name, market_key), data in props_map.items():
             player_id = find_player_id(db, player_name)
 
-            # UPSERT: procura existente ou cria novo
             existing = db.query(PlayerProp).filter(
                 PlayerProp.player_name == player_name,
                 PlayerProp.market_key == market_key
@@ -256,6 +255,20 @@ def main():
     print("\n" + "="*60)
     print("✅ CONCLUÍDO!")
     print("="*60)
+
+
+def run_props_scrape_job():
+    """Scheduler job: chama o main() do fetch_props. Corre de 30 em 30 minutos."""
+    import logging
+    logging.getLogger(__name__).info("Props scrape job: a iniciar...")
+    try:
+        main()
+        # Invalidar cache da análise após atualizar props
+        from cache import cache_delete_pattern
+        cache_delete_pattern("analysis:*")
+        logging.getLogger(__name__).info("Props scrape job: cache de análise invalidada.")
+    except Exception:
+        logging.getLogger(__name__).exception("Props scrape job: erro inesperado.")
 
 
 if __name__ == "__main__":

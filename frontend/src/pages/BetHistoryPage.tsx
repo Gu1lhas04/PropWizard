@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -24,6 +24,7 @@ interface BetItem {
     selection: string;
     odds: number;
     game_date?: string;
+    result?: string | null;
 }
 
 interface Bet {
@@ -60,7 +61,7 @@ export default function BetHistoryPage() {
         fetchHistory();
     }, []);
 
-    const chartData = (() => {
+    const chartData = useMemo(() => {
         let balance = 0;
         const sortedBets = [...bets].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
@@ -71,27 +72,27 @@ export default function BetHistoryPage() {
 
             balance += change;
             return {
-                date: format(new Date(bet.created_at), "dd/MM"),
+                key: bet.created_at,
+                label: format(new Date(bet.created_at), "dd/MM HH:mm"),
                 balance: balance,
-                fullDate: bet.created_at
             };
         });
 
         if (data.length > 0) {
-            return [{ date: 'Start', balance: 0 }, ...data];
+            return [{ key: 'start', label: 'Start', balance: 0 }, ...data];
         }
         return [];
-    })();
+    }, [bets]);
 
     const totalProfit = chartData.length > 0 ? chartData[chartData.length - 1].balance : 0;
 
-    const totalWon = bets.filter(b => b.status === "WON").length;
-    const totalLost = bets.filter(b => b.status === "LOST").length;
-    const totalPending = bets.filter(b => b.status === "PENDING").length;
-    const winRate = (totalWon + totalLost) > 0 ? (totalWon / (totalWon + totalLost)) * 100 : 0;
-    const totalWagered = bets.reduce((acc, b) => acc + b.wager, 0);
+    const totalWon = useMemo(() => bets.filter(b => b.status === "WON").length, [bets]);
+    const totalLost = useMemo(() => bets.filter(b => b.status === "LOST").length, [bets]);
+    const totalPending = useMemo(() => bets.filter(b => b.status === "PENDING").length, [bets]);
+    const winRate = useMemo(() => (totalWon + totalLost) > 0 ? (totalWon / (totalWon + totalLost)) * 100 : 0, [totalWon, totalLost]);
+    const totalWagered = useMemo(() => bets.reduce((acc, b) => acc + b.wager, 0), [bets]);
 
-    const filteredBets = statusFilter === "ALL" ? bets : bets.filter(b => b.status === statusFilter);
+    const filteredBets = useMemo(() => statusFilter === "ALL" ? bets : bets.filter(b => b.status === statusFilter), [bets, statusFilter]);
 
     const filterButtons: { key: StatusFilter; label: string; color: string; count: number }[] = [
         { key: "ALL", label: "Todas", color: "blue", count: bets.length },
@@ -212,7 +213,7 @@ export default function BetHistoryPage() {
                                         </linearGradient>
                                     </defs>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--pw-chart-grid)" />
-                                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--pw-text-muted)' }} />
+                                    <XAxis dataKey="key" tickFormatter={(v) => v === 'start' ? 'Start' : format(new Date(v), "dd/MM")} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--pw-text-muted)' }} />
                                     <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--pw-text-muted)' }} tickFormatter={(v) => `€${v}`} />
                                     <Tooltip
                                         contentStyle={{
@@ -222,6 +223,7 @@ export default function BetHistoryPage() {
                                             backgroundColor: 'var(--pw-tooltip-bg)',
                                             color: 'var(--pw-text)',
                                         }}
+                                        labelFormatter={(key) => key === 'start' ? 'Start' : format(new Date(key), "dd MMM HH:mm", { locale: ptBR })}
                                         formatter={(val: number) => [`€${val.toFixed(2)}`, 'Lucro Acumulado']}
                                     />
                                     <Area
@@ -320,10 +322,12 @@ export default function BetHistoryPage() {
                                                     ? { backgroundColor: "var(--pw-green-soft)", color: "var(--pw-green-text)", boxShadow: "inset 0 0 0 1px var(--pw-green-text)" }
                                                     : bet.status === "LOST"
                                                     ? { backgroundColor: "var(--pw-red-soft)", color: "var(--pw-red-text)", boxShadow: "inset 0 0 0 1px var(--pw-red-text)" }
+                                                    : bet.status === "CANCELLED"
+                                                    ? { backgroundColor: "var(--pw-surface-alt)", color: "var(--pw-text-muted)", boxShadow: "inset 0 0 0 1px var(--pw-text-muted)" }
                                                     : { backgroundColor: "var(--pw-yellow-soft)", color: "var(--pw-yellow-text)", boxShadow: "inset 0 0 0 1px var(--pw-yellow-text)" }
                                             }
                                         >
-                                            {bet.status === "WON" ? "Ganha" : bet.status === "LOST" ? "Perdida" : "Pendente"}
+                                            {bet.status === "WON" ? "Ganha" : bet.status === "LOST" ? "Perdida" : bet.status === "CANCELLED" ? "Cancelada" : "Pendente"}
                                         </span>
                                         <span className="text-xs flex items-center gap-1" style={{ color: "var(--pw-text-muted)" }}>
                                             <FiClock className="w-3 h-3" />
@@ -399,16 +403,25 @@ export default function BetHistoryPage() {
                                             <div className="text-right shrink-0">
                                                 <div className="text-[10px] uppercase font-bold mb-0.5" style={{ color: "var(--pw-text-muted)" }}>{item.stat}</div>
                                                 <div className="flex items-center justify-end gap-2">
-                                                    <span
-                                                        className="text-xs font-bold px-2 py-0.5 rounded border"
-                                                        style={
-                                                            item.selection === "OVER"
-                                                                ? { backgroundColor: "var(--pw-green-soft)", color: "var(--pw-green-text)", borderColor: "var(--pw-green-text)" }
-                                                                : { backgroundColor: "var(--pw-red-soft)", color: "var(--pw-red-text)", borderColor: "var(--pw-red-text)" }
-                                                        }
-                                                    >
-                                                        {item.selection === "OVER" ? "Over" : "Under"} {item.line}
-                                                    </span>
+                                                    {item.result === "VOID" ? (
+                                                        <span
+                                                            className="text-xs font-bold px-2 py-0.5 rounded border"
+                                                            style={{ backgroundColor: "var(--pw-surface-alt)", color: "var(--pw-text-muted)", borderColor: "var(--pw-text-muted)" }}
+                                                        >
+                                                            DNP — Void
+                                                        </span>
+                                                    ) : (
+                                                        <span
+                                                            className="text-xs font-bold px-2 py-0.5 rounded border"
+                                                            style={
+                                                                item.selection === "OVER"
+                                                                    ? { backgroundColor: "var(--pw-green-soft)", color: "var(--pw-green-text)", borderColor: "var(--pw-green-text)" }
+                                                                    : { backgroundColor: "var(--pw-red-soft)", color: "var(--pw-red-text)", borderColor: "var(--pw-red-text)" }
+                                                            }
+                                                        >
+                                                            {item.selection === "OVER" ? "Over" : "Under"} {item.line}
+                                                        </span>
+                                                    )}
                                                     <span className="text-xs font-mono" style={{ color: "var(--pw-text-muted)" }}>@{item.odds.toFixed(2)}</span>
                                                 </div>
                                             </div>
