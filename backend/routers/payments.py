@@ -1,3 +1,4 @@
+import logging
 import os
 import stripe
 from datetime import datetime, timezone
@@ -21,7 +22,21 @@ PRICE_IDS = {
     "yearly":  os.getenv("STRIPE_PRICE_ID_YEARLY"),
 }
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/payments", tags=["Payments"])
+
+
+def _require_stripe() -> None:
+    """Sem chave do Stripe (ou com a de exemplo do .env.example) o checkout não pode funcionar."""
+    key = stripe.api_key or ""
+    if not key.startswith(("sk_test_", "sk_live_", "rk_")) or key.endswith("..."):
+        raise HTTPException(status_code=503, detail="Pagamentos não configurados (STRIPE_SECRET_KEY)")
+
+
+def _stripe_error(e: Exception) -> HTTPException:
+    logger.warning("Erro do Stripe: %s", e)
+    return HTTPException(status_code=502, detail="Não foi possível contactar o serviço de pagamentos")
 
 
 class CheckoutRequest(BaseModel):
@@ -34,25 +49,29 @@ def create_checkout(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    _require_stripe()
     price_id = PRICE_IDS.get(body.plan)
     if not price_id:
         raise HTTPException(status_code=400, detail="Plano inválido")
 
-    # Criar ou reutilizar customer no Stripe
-    if not user.stripe_customer_id:
-        customer = stripe.Customer.create(email=user.email, metadata={"user_id": user.id})
-        user.stripe_customer_id = customer.id
-        db.commit()
+    try:
+        # Criar ou reutilizar customer no Stripe
+        if not user.stripe_customer_id:
+            customer = stripe.Customer.create(email=user.email, metadata={"user_id": user.id})
+            user.stripe_customer_id = customer.id
+            db.commit()
 
-    session = stripe.checkout.Session.create(
-        customer=user.stripe_customer_id,
-        payment_method_types=["card"],
-        line_items=[{"price": price_id, "quantity": 1}],
-        mode="subscription",
-        success_url=f"{FRONTEND_URL}/premium/sucesso",
-        cancel_url=f"{FRONTEND_URL}/premium",
-        metadata={"user_id": str(user.id)},
-    )
+        session = stripe.checkout.Session.create(
+            customer=user.stripe_customer_id,
+            payment_method_types=["card"],
+            line_items=[{"price": price_id, "quantity": 1}],
+            mode="subscription",
+            success_url=f"{FRONTEND_URL}/premium/sucesso",
+            cancel_url=f"{FRONTEND_URL}/premium",
+            metadata={"user_id": str(user.id)},
+        )
+    except stripe.error.StripeError as e:
+        raise _stripe_error(e)
     return {"url": session.url}
 
 
@@ -63,10 +82,14 @@ def create_portal(
     if not user.stripe_customer_id:
         raise HTTPException(status_code=400, detail="Sem subscrição activa")
 
-    session = stripe.billing_portal.Session.create(
-        customer=user.stripe_customer_id,
-        return_url=f"{FRONTEND_URL}/perfil",
-    )
+    _require_stripe()
+    try:
+        session = stripe.billing_portal.Session.create(
+            customer=user.stripe_customer_id,
+            return_url=f"{FRONTEND_URL}/perfil",
+        )
+    except stripe.error.StripeError as e:
+        raise _stripe_error(e)
     return {"url": session.url}
 
 
