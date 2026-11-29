@@ -5,9 +5,14 @@ from database import get_db
 from models import Game, Team
 from datetime import date, datetime
 from services.lineups_scraper import get_lineups_for_teams
+from clients import nba_live
+from cache import run_once_per
 from nba_api.stats.endpoints import boxscoretraditionalv2, scoreboardv2
 import json
 import time
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/games", tags=["Games"])
 
@@ -150,9 +155,9 @@ def _update_scores_for_date(db: Session, target_date: date):
                 db_game.status = "Final"
 
         db.commit()
-        print(f"Updated scores for {target_date}")
+        logger.info(f"Updated scores for {target_date}")
     except Exception as e:
-        print(f"Error updating scores for {target_date}: {e}")
+        logger.warning(f"Error updating scores for {target_date}: {e}")
         db.rollback()
 
 
@@ -204,8 +209,10 @@ def get_games(date_str: str = None, db: Session = Depends(get_db)):
             query = query.filter(Game.game_date >= start_dt, Game.game_date <= end_dt)
 
             # Auto-update scores for past dates
+            # (no máximo uma vez a cada 30 min por data, entre todos os processos;
+            #  as datas recentes são mantidas pelo worker)
             today = datetime.now().date()
-            if target_date < today:
+            if target_date < today and run_once_per(f"scores_check:{target_date}", 30 * 60):
                 _update_scores_for_date(db, target_date)
         except ValueError:
             raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
@@ -216,7 +223,7 @@ def get_games(date_str: str = None, db: Session = Depends(get_db)):
         
         # Check if we have games for the next few days
         upcoming_count = query.count()
-        if upcoming_count < 5: 
+        if upcoming_count < 5 and run_once_per("schedule_check:upcoming", 60 * 60):
             from services.nba_schedule import NBAScheduleService
             service = NBAScheduleService(db)
             service.update_upcoming_games(days=7)
@@ -557,8 +564,6 @@ def get_game_top_props(game_id: int, lookback: int = 10, db: Session = Depends(g
     return results[:20]
 
 
-from nba_api.live.nba.endpoints import boxscore
-
 @router.get("/{game_id}/boxscore")
 def get_game_boxscore(game_id: int, db: Session = Depends(get_db)):
     """
@@ -572,8 +577,7 @@ def get_game_boxscore(game_id: int, db: Session = Depends(get_db)):
     
     try:
         # Fetch boxscore from NBA Live API
-        box = boxscore.BoxScore(game_id=nba_game_id)
-        data = box.get_dict()
+        data = nba_live.get_boxscore(nba_game_id)  # cache Redis
         
         game_info = data.get("game", {})
         
@@ -652,7 +656,7 @@ def get_game_boxscore(game_id: int, db: Session = Depends(get_db)):
             }
         }
     except Exception as e:
-        print(f"Error fetching boxscore: {e}")
+        logger.warning(f"Error fetching boxscore: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/{game_id}/shots")
@@ -667,12 +671,9 @@ def get_game_shots(game_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="NBA Game ID not available")
     
     try:
-        from nba_api.live.nba.endpoints import playbyplay
-        pbp = playbyplay.PlayByPlay(game_id=nba_game_id)
-        data = pbp.get_dict()
-        
+        data = nba_live.get_playbyplay(nba_game_id)  # cache Redis
         actions = data.get('game', {}).get('actions', [])
-        
+
         shots = []
         for action in actions:
             if action.get('isFieldGoal') == 1 and action.get('x') is not None:
@@ -693,7 +694,7 @@ def get_game_shots(game_id: int, db: Session = Depends(get_db)):
         return shots
         
     except Exception as e:
-        print(f"Error fetching shots: {e}")
+        logger.warning(f"Error fetching shots: {e}")
         raise HTTPException(status_code=500, detail=f"Error fetching boxscore: {str(e)}")
 
 @router.get("/{game_id}/playbyplay")
@@ -712,11 +713,9 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
     try:
         # Try fetching from live endpoint first (for live/recent games)
         try:
-            from nba_api.live.nba.endpoints import playbyplay
-            pbp = playbyplay.PlayByPlay(game_id=nba_game_id)
-            data = pbp.get_dict()
+            data = nba_live.get_playbyplay(nba_game_id)  # cache Redis
             actions = data.get('game', {}).get('actions', [])
-            
+
             plays = []
             for action in actions:
                 # Extract basic info for all plays
@@ -814,11 +813,9 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
             }
 
         except Exception as e:
-            print(f"Live endpoint failed, trying playbyplayv2: {e}")
+            logger.warning(f"Live endpoint failed, trying playbyplayv2: {e}")
             # Fallback to playbyplayv2 (for past games)
-            from nba_api.stats.endpoints import playbyplayv2
-            pbp = playbyplayv2.PlayByPlayV2(game_id=nba_game_id)
-            data = pbp.get_dict()
+            data = nba_live.get_playbyplay_v2(nba_game_id)  # cache Redis
             
             result_sets = data.get('resultSets', [])
             if not result_sets:
@@ -936,7 +933,7 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
             }
 
     except Exception as e:
-        print(f"Error fetching play-by-play: {e}")
+        logger.warning(f"Error fetching play-by-play: {e}")
         raise HTTPException(status_code=500, detail=f"Error fetching play-by-play: {str(e)}")
 
 

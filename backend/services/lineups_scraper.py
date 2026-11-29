@@ -422,8 +422,8 @@ def get_lineups_for_teams(away_team: str, home_team: str, date_str: Optional[str
 if __name__ == "__main__":
     # Test the scraper
     result = scrape_nba_lineups()
-    print(f"Found {result.get('total_games', 0)} games")
+    logger.info(f"Found {result.get('total_games', 0)} games")
     for game in result.get("games", [])[:2]:  # Print first 2 games
-        print(f"\n{game['away_team']} @ {game['home_team']}")
-        print(f"Away players ({len(game['away_players'])}): {[p['name'] for p in game['away_players'][:5]]}")
-        print(f"Home players ({len(game['home_players'])}): {[p['name'] for p in game['home_players'][:5]]}")
+        logger.info(f"\n{game['away_team']} @ {game['home_team']}")
+        logger.info(f"Away players ({len(game['away_players'])}): {[p['name'] for p in game['away_players'][:5]]}")
+        logger.info(f"Home players ({len(game['home_players'])}): {[p['name'] for p in game['home_players'][:5]]}")

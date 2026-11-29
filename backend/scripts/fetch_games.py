@@ -13,7 +13,7 @@ load_dotenv()
 from nba_api.stats.endpoints import scoreboardv2, boxscoresummaryv2
 from nba_api.stats.static import teams as nba_teams
 from sqlalchemy.orm import Session
-from database import SessionLocal, init_db
+from database import SessionLocal
 from models import Game, Team
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -239,7 +239,6 @@ def _fill_score_for_game(db, db_game):
 def fetch_and_save_games():
     """Fetch games from MIN_DATE onwards (schedule + future games)."""
     db = SessionLocal()
-    init_db()
 
     season_start, season_end = get_current_season_dates()
 
@@ -287,7 +286,6 @@ def fetch_and_save_games():
 def backfill_old_games():
     """Fetch old games from season start up to MIN_DATE (with scores)."""
     db = SessionLocal()
-    init_db()
 
     season_start, _ = get_current_season_dates()
     today = datetime.now()
@@ -369,7 +367,6 @@ def backfill_old_games():
 def backfill_scores():
     """Backfill scores for all games missing home_score, using BoxScoreSummaryV2 per game."""
     db = SessionLocal()
-    init_db()
 
     today = datetime.now()
 

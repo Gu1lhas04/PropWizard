@@ -1,3 +1,4 @@
+import logging
 """
 Script para buscar props de jogadores via scraping e guardar na base de dados.
 Uso: python scripts/fetch_props.py
@@ -167,7 +168,7 @@ def save_props_to_db(props_data: list[dict]):
         line = over_line or under_line
 
         if line is None:
-            print(f"   ⚠️ Não consegui parsear: {player_name} - {market} | Over: '{over_str}' | Under: '{under_str}'")
+            logger.warning(f"   ⚠️ Não consegui parsear: {player_name} - {market} | Over: '{over_str}' | Under: '{under_str}'")
             continue
 
         # Chave única
@@ -178,12 +179,12 @@ def save_props_to_db(props_data: list[dict]):
             'under_odds': under_odds
         }
 
-    print(f"   -> {len(props_map)} props únicas (removidos {len(props_data) - len(props_map)} duplicados)")
+    logger.info(f"   -> {len(props_map)} props únicas (removidos {len(props_data) - len(props_map)} duplicados)")
 
     # Debug: mostrar mercados encontrados e seus mapeamentos
-    print("\n📋 Mercados encontrados:")
+    logger.info("\n📋 Mercados encontrados:")
     for market in sorted(markets_found):
-        print(f"   '{market}' -> '{normalize_market_name(market)}'")
+        logger.info(f"   '{market}' -> '{normalize_market_name(market)}'")
 
     try:
         for (player_name, market_key), data in props_map.items():
@@ -210,51 +211,51 @@ def save_props_to_db(props_data: list[dict]):
                 ))
 
         db.commit()
-        print(f"\n✅ Guardados {len(props_map)} registos")
+        logger.info(f"\n✅ Guardados {len(props_map)} registos")
 
     except Exception as e:
         db.rollback()
-        print(f"❌ Erro ao guardar: {e}")
+        logger.warning(f"❌ Erro ao guardar: {e}")
         raise
     finally:
         db.close()
 
 
 def main():
-    print("="*60)
-    print("🏀 FETCH PLAYER PROPS")
-    print("="*60)
+    logger.info("="*60)
+    logger.info("🏀 FETCH PLAYER PROPS")
+    logger.info("="*60)
 
     # 1. Buscar jogos válidos
-    print("\n📡 A buscar jogos disponíveis...")
+    logger.info("\n📡 A buscar jogos disponíveis...")
     links = buscar_jogos_validos()
 
     if not links:
-        print("❌ Nenhum jogo válido encontrado.")
+        logger.warning("❌ Nenhum jogo válido encontrado.")
         return
 
-    print(f"\n🎯 Encontrados {len(links)} jogos. A extrair props...")
+    logger.info(f"\n🎯 Encontrados {len(links)} jogos. A extrair props...")
 
     # 2. Extrair props de cada jogo
     all_props = []
     for link in links:
         props = extrair_props_do_jogo(link)
         all_props.extend(props)
-        print(f"   -> Extraídas {len(props)} props")
+        logger.info(f"   -> Extraídas {len(props)} props")
 
     if not all_props:
-        print("❌ Nenhuma prop encontrada.")
+        logger.warning("❌ Nenhuma prop encontrada.")
         return
 
-    print(f"\n📊 Total: {len(all_props)} props extraídas")
+    logger.info(f"\n📊 Total: {len(all_props)} props extraídas")
 
     # 3. Guardar na base de dados
-    print("\n💾 A guardar na base de dados...")
+    logger.info("\n💾 A guardar na base de dados...")
     save_props_to_db(all_props)
 
-    print("\n" + "="*60)
-    print("✅ CONCLUÍDO!")
-    print("="*60)
+    logger.info("\n" + "="*60)
+    logger.info("✅ CONCLUÍDO!")
+    logger.info("="*60)
 
 
 def run_props_scrape_job():

@@ -27,7 +27,7 @@ class OddsAPIService:
         team_abbr: Abreviação do time (ex: 'LAL') - opcional, não usado atualmente
         """
         if not self.api_key:
-            print("THE_ODDS_API_KEY not found")
+            logger.info("THE_ODDS_API_KEY not found")
             return
 
         try:
@@ -105,10 +105,10 @@ class OddsAPIService:
             if props_to_add:
                 self.db.add_all(props_to_add)
                 self.db.commit()
-                print(f"Saved {len(props_to_add)} props for game {sport_event_id}")
+                logger.info(f"Saved {len(props_to_add)} props for game {sport_event_id}")
             
         except Exception as e:
-            print(f"Error fetching odds: {e}")
+            logger.warning(f"Error fetching odds: {e}")
             self.db.rollback()
 
     def get_upcoming_nba_events(self):
@@ -124,7 +124,7 @@ class OddsAPIService:
             response.raise_for_status()
             return response.json()
         except Exception as e:
-            print(f"Error fetching events: {e}")
+            logger.warning(f"Error fetching events: {e}")
             return []
 
 

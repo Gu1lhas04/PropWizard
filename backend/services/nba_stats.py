@@ -46,7 +46,7 @@ class NBAStatsService:
             data_frames = gamelog.get_data_frames()
             
             if not data_frames or data_frames[0].empty:
-                print(f"No logs found for player {player_id} in season {season}")
+                logger.info(f"No logs found for player {player_id} in season {season}")
                 return
 
             df = data_frames[0]
@@ -120,10 +120,10 @@ class NBAStatsService:
             
             self.db.commit()
             cache_set(f"gamelog_updated:{player_id}", 1, CACHE_TTL_SECONDS)
-            print(f"Updated gamelogs for player {player_id}")
+            logger.info(f"Updated gamelogs for player {player_id}")
 
         except Exception as e:
-            print(f"Error updating gamelog: {e}")
+            logger.warning(f"Error updating gamelog: {e}")
             self.db.rollback()
 
     def get_player_history(self, player_id: int, limit: int = 10, opponent: str = None,

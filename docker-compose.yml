@@ -50,6 +50,36 @@ services:
       - 8.8.4.4
     ports:
       - "8082:8082"
+    depends_on:
+      - postgres
+      - redis
+
+  ##############################
+  # WORKER (tarefas agendadas: NBA, props, avaliação de apostas)
+  ##############################
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: worker
+    restart: always
+    command: python worker.py
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/appdb
+      REDIS_URL: ${REDIS_URL}
+    volumes:
+      - ./backend:/app
+    networks:
+      - internal
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    depends_on:
+      - postgres
+      - redis
+      - backend
 
   ##############################
   # FLAGSMITH (Self-hosted)

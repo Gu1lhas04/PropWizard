@@ -64,24 +64,81 @@ cd backend
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Install dependencies
-pip install -r requirements.txt
+# Install dependencies (requirements-dev.txt inclui pytest)
+pip install -r requirements-dev.txt
+playwright install chromium   # usado pelo scraper de props
 
 # Set up environment variables
-cp .env.example .env
-# Edit .env and update DATABASE_URL with your PostgreSQL credentials
+cp ../.env.example ../.env
+# Edit .env: DATABASE_URL e JWT_SECRET são obrigatórios
 
-# Set up database
-# 1. Create a PostgreSQL database named 'appdb'
-# 2. Update DATABASE_URL in .env if needed
-# 3. Run the data population script (optional)
-cd data
-python player_info_data.py  # Populates teams and players
+# Criar / atualizar o esquema da base de dados (Alembic)
+python db_migrate.py
+
+# Populate teams and players (optional)
+python -m scripts.player_info_data
 
 # Run the server
-cd ..
 uvicorn main:app --reload --port 8082
 ```
+
+The backend API will be available at `http://localhost:8082`
+
+### Worker (tarefas agendadas)
+
+As tarefas periódicas correm num processo separado, **não** dentro da API:
+
+```bash
+cd backend
+python worker.py
+```
+
+| Tarefa | Intervalo | O que faz |
+|---|---|---|
+| `refresh_live` | 10 s | placar ao vivo + boxscore/play-by-play dos jogos a decorrer → Redis |
+| `grade_bets` | 5 min | avalia apostas pendentes |
+| `refresh_gamelogs` | 1 h | gamelogs das equipas que jogaram |
+| `update_scores` | 1 h | resultados em falta |
+| `update_schedule` | 6 h | calendário (ontem + 7 dias) |
+| `refresh_props` | 30 min | scraping das props |
+
+- No Docker é o serviço `worker` do `docker-compose.yml`.
+- A API lê os dados ao vivo do Redis (`clients/nba_live.py`): só um pedido de cada vez vai à
+  NBA por chave, e se a NBA falhar é devolvida a última cópia boa.
+- Cada tarefa tem um lock no Redis, por isso é seguro correr a API com vários workers
+  (`uvicorn --workers N`) e nunca há duas avaliações de apostas ao mesmo tempo.
+- Estado: `GET /admin/jobs` (header `X-Admin-Key`). Correr uma tarefa já:
+  `POST /admin/jobs/{id}/run`.
+
+### Base de dados e migrações (Alembic)
+
+O esquema é gerido pelo Alembic (`backend/migrations/`). Depois de alterar o `models.py`:
+
+```bash
+cd backend
+alembic revision --autogenerate -m "descrição da alteração"   # gera a migração
+# rever o ficheiro gerado em migrations/versions/
+python db_migrate.py                                           # aplica
+```
+
+O `db_migrate.py` corre automaticamente no arranque do container do backend. Bases de dados
+antigas (sem Alembic) são detetadas, completadas e marcadas na migração inicial.
+
+### Testes
+
+```bash
+cd backend
+pytest                                    # usa SQLite
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/appdb_test pytest   # Postgres
+```
+
+O CI (GitHub Actions) corre os testes contra Postgres e confirma que os models e as migrações
+estão sincronizados (`alembic check`).
+
+### Dependências
+
+As versões estão fixas em `requirements.txt`. Para atualizar uma biblioteca, muda a versão,
+corre os testes e faz commit. Não usar versões sem `==`.
 
 The backend API will be available at `http://localhost:8082`
 

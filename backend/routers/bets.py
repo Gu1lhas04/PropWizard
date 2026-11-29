@@ -388,11 +388,10 @@ def grade_pending_bets(db: Session) -> dict:
 
     if games_needing_live:
         try:
-            from nba_api.live.nba.endpoints import boxscore as live_boxscore
+            from clients import nba_live
             for game_id in games_needing_live:
                 try:
-                    box = live_boxscore.BoxScore(game_id=game_id)
-                    data = box.get_dict()
+                    data = nba_live.get_boxscore(game_id)  # cache Redis
                     game_info = data.get("game", {})
                     game_status = game_info.get("gameStatus", 1)
                     # Grade on Final (3) OR on live games (2) where an OVER can already
@@ -636,6 +635,9 @@ def run_grading_job():
 # Live stats for pending bets (notification polling)
 # ---------------------------------------------------------------------------
 
+MAX_LIVE_GAMES = 15
+MAX_LIVE_PLAYERS = 60
+
 # Map stat_key (market_key) to the live boxscore field names
 LIVE_STAT_FIELDS = {
     "player_points": "points",
@@ -683,17 +685,23 @@ def get_live_stats(
     game_ids: str = Query(..., description="Comma-separated NBA game IDs"),
 ):
     """Return live boxscore stats for given players in given games."""
-    from nba_api.live.nba.endpoints import boxscore
+    from clients import nba_live
 
-    pid_set = {int(p) for p in player_ids.split(",") if p.strip()}
+    try:
+        pid_set = {int(p) for p in player_ids.split(",") if p.strip()}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="player_ids inválidos")
     gid_list = [g.strip() for g in game_ids.split(",") if g.strip()]
+    if any(not nba_live.is_valid_game_id(g) for g in gid_list):
+        raise HTTPException(status_code=400, detail="game_ids inválidos")
+    if len(set(gid_list)) > MAX_LIVE_GAMES or len(pid_set) > MAX_LIVE_PLAYERS:
+        raise HTTPException(status_code=400, detail="Demasiados jogos ou jogadores no pedido")
 
     result: dict = {}
 
     for gid in set(gid_list):
         try:
-            box = boxscore.BoxScore(game_id=gid)
-            data = box.get_dict()
+            data = nba_live.get_boxscore(gid)  # cache Redis
             game_info = data.get("game", {})
             game_status = game_info.get("gameStatus", 1)
 
