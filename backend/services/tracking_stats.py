@@ -2,7 +2,7 @@ from services.season import current_season
 from nba_api.stats.endpoints import leaguedashptstats
 
 from cache import cache_get, cache_set
-from clients.nba_proxy import nba_api_kwargs
+from clients.nba_proxy import nba_api_kwargs, reset_stats_session
 import pandas as pd
 import logging
 
@@ -40,6 +40,7 @@ class TrackingStatsService:
                     cache_set(_cache_key(measure_type), dfs[0].to_dict("records"), TRACKING_TTL)
             except Exception as e:
                 logger.warning(f"Error fetching LeagueDashPtStats ({measure_type}): {e}")
+                reset_stats_session()
 
     def _get_league_dash(self, measure_type: str):
         records = cache_get(_cache_key(measure_type))

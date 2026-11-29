@@ -51,7 +51,8 @@ def test_worker_trata_os_pedidos(client, mundo_stats, stats_nba_calls):
     for url in URLS:
         client.get(url)
     from cache import cache_get
-    worker.process_nba_requests()
+    while worker.process_nba_requests() or nba_requests.pending():
+        pass
     called = {name for name, _ in stats_nba_calls}
     assert {"scoreboardv2", "shotchartdetail"} <= called
     assert cache_get(f"nba:pbpv2:{OLD_GAME}") is not None   # o worker guardou o play-by-play antigo

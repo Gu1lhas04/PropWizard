@@ -57,3 +57,18 @@ def test_admin_jobs_mostra_worker(client):
 
 def test_props_refresh_exige_admin(client):
     assert client.post("/props/refresh").status_code == 403
+
+
+def test_parar_o_worker_liberta_os_locks(monkeypatch, fake_redis):
+    """Um restart a meio de uma tarefa não pode deixar o lock preso."""
+    seen = {}
+
+    def slow_job():
+        seen["lock_during"] = fake_redis.exists("lock:job:grade_bets")
+        worker.release_held_locks()   # o que o sinal de paragem faz
+        seen["lock_after_stop"] = fake_redis.exists("lock:job:grade_bets")
+
+    monkeypatch.setitem(worker.JOBS, "grade_bets", (slow_job, 300, False, 60))
+    worker.run_job("grade_bets")
+    assert seen == {"lock_during": 1, "lock_after_stop": 0}
+    assert worker._held_locks == set()

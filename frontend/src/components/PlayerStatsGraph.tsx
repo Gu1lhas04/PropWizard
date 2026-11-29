@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePlayerHistory, useTeammates } from "../api/queries";
 import type { Teammate } from "../api/types";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
@@ -53,6 +54,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
   const [withTeammates, setWithTeammates] = useState<Teammate[]>([]);
 
   const { data: teammates = [] } = useTeammates(playerId);
+  const qc = useQueryClient();
 
   // Filtros de adversário/colegas com debounce de 300ms; o nº de jogos é imediato
   const filters = useDebouncedValue(
@@ -203,10 +205,16 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
           ) : data?.fetching && syncGaveUp ? (
             <>
               <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-3xl">⚠️</div>
-              <h3 className="text-lg font-bold text-gray-900 mb-1">Sem ligação à NBA API</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-1">A NBA está a demorar a responder</h3>
               <p className="text-gray-500 max-w-sm">
-                Não foi possível carregar os dados. Tenta novamente mais tarde.
+                Ainda não foi possível carregar o histórico deste jogador.
               </p>
+              <button
+                onClick={() => qc.resetQueries({ queryKey: ["player", String(playerId), "history"] })}
+                className="mt-4 px-4 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+              >
+                Tentar novamente
+              </button>
             </>
           ) : (
             <>

@@ -21,3 +21,20 @@ def requests_proxies() -> dict | None:
     """Formato `proxies` do requests / curl_cffi."""
     proxy = stats_proxy()
     return {"http": proxy, "https": proxy} if proxy else None
+
+
+def reset_stats_session() -> None:
+    """Deita fora a sessão HTTP partilhada do nba_api (stats.nba.com).
+
+    O nba_api usa UMA requests.Session por processo (keep-alive). Depois de uma
+    falha, a próxima tentativa começa com uma ligação nova.
+    """
+    try:
+        from nba_api.stats.library.http import NBAStatsHTTP
+        session = NBAStatsHTTP._session
+        NBAStatsHTTP.set_session(None)
+        if session is not None:
+            session.close()
+    except Exception:
+        pass
+

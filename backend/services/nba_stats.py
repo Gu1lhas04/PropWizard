@@ -1,4 +1,4 @@
-from clients.nba_proxy import nba_api_kwargs
+from clients.nba_proxy import nba_api_kwargs, reset_stats_session
 from services.season import current_season
 import re
 import logging
@@ -8,7 +8,7 @@ from models import PlayerGameLog, Player, Game
 from nba_api.stats.endpoints import playergamelog
 from datetime import datetime, timedelta
 import time
-from cache import cache_get, cache_set
+from cache import cache_delete, cache_get, cache_set
 from clients.nba_cdn import fetch_cdn_schedule
 
 logger = logging.getLogger(__name__)
@@ -32,9 +32,9 @@ class NBAStatsService:
 
         if not force:
             if cache_get(f"gamelog_updated:{player_id}"):
-                return
+                return True
             if cache_get(f"gamelog_attempted:{player_id}"):
-                return
+                return False
 
         cache_set(f"gamelog_attempted:{player_id}", 1, RETRY_TTL_SECONDS)
 
@@ -44,12 +44,13 @@ class NBAStatsService:
             # Delay para não estourar rate limit da NBA API
             time.sleep(0.6)
 
-            gamelog = playergamelog.PlayerGameLog(player_id=player_id, season=season, timeout=30, **nba_api_kwargs())
+            gamelog = playergamelog.PlayerGameLog(player_id=player_id, season=season, timeout=20, **nba_api_kwargs())
             data_frames = gamelog.get_data_frames()
             
             if not data_frames or data_frames[0].empty:
                 logger.info(f"No logs found for player {player_id} in season {season}")
-                return
+                cache_set(f"gamelog_updated:{player_id}", 1, CACHE_TTL_SECONDS)
+                return True
 
             df = data_frames[0]
             
@@ -123,10 +124,15 @@ class NBAStatsService:
             self.db.commit()
             cache_set(f"gamelog_updated:{player_id}", 1, CACHE_TTL_SECONDS)
             logger.info(f"Updated gamelogs for player {player_id}")
+            return True
 
         except Exception as e:
-            logger.warning(f"Error updating gamelog: {e}")
+            logger.warning(f"Error updating gamelog for player {player_id}: {e}")
             self.db.rollback()
+            # deixar voltar a tentar já, com uma ligação nova (o stats.nba.com falha de forma intermitente)
+            cache_delete(f"gamelog_attempted:{player_id}")
+            reset_stats_session()
+            return False
 
     def get_player_history(self, player_id: int, limit: int = 10, opponent: str = None,
                            without_teammate_ids: list[int] = None,

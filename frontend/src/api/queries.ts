@@ -203,8 +203,8 @@ interface HistoryFilters {
   refreshTrigger?: number;
 }
 
-// O worker vai buscar os gamelogs (fila a cada 3s) — esperar até ~30s
-export const MAX_HISTORY_RETRIES = 10;
+// O worker vai buscar os gamelogs (fila a cada 3s, até 3 tentativas) — esperar até ~45s
+export const MAX_HISTORY_RETRIES = 15;
 
 /** Histórico de jogos do jogador com filtros (filtros por colegas são premium).
  *  syncGaveUp: o backend continuou sem gamelogs depois das tentativas. */
@@ -225,12 +225,10 @@ export function usePlayerHistory(playerId: Id, f: HistoryFilters) {
       }),
     // ao mudar filtros, manter os dados anteriores do MESMO jogador enquanto carrega
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === String(playerId) ? prev : undefined),
-    // o worker ainda está a buscar os gamelogs → voltar a pedir (de 3 em 3s, até MAX_HISTORY_RETRIES)
-    refetchInterval: (query) => {
-      const d = query.state.data;
-      const waiting = d?.fetching && (!d.history || d.history.length === 0);
-      return waiting && query.state.dataUpdateCount <= MAX_HISTORY_RETRIES ? 3000 : false;
-    },
+    // o worker ainda não trouxe a época completa → voltar a pedir de 3 em 3s
+    // (mostra-se o que já há entretanto; até MAX_HISTORY_RETRIES)
+    refetchInterval: (query) =>
+      query.state.data?.fetching && query.state.dataUpdateCount <= MAX_HISTORY_RETRIES ? 3000 : false,
   });
   const updates = qc.getQueryState(queryKey)?.dataUpdateCount ?? 0;
   return { ...result, syncGaveUp: updates > MAX_HISTORY_RETRIES };
