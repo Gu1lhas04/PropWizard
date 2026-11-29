@@ -67,7 +67,7 @@ class NBAScheduleService:
             
             try:
                 # Fetch scoreboard for the date
-                board = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=10, **nba_api_kwargs())
+                board = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=30, **nba_api_kwargs())
                 games_data = board.game_header.get_dict()['data']
                 
                 if not games_data:
