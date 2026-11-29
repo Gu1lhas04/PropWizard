@@ -8,6 +8,7 @@ from sqlalchemy import func
 from database import get_db, SessionLocal
 from models import Bet, BetItem, Game, Wallet, Player, Team, PlayerGameLog, User
 from dependencies import get_current_user
+from cache import run_once_per
 from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from datetime import datetime, date
@@ -561,22 +562,41 @@ def grade_pending_bets(db: Session) -> dict:
     return {"graded": graded, "won": won, "lost": lost, "still_pending": len(pending_bets) - graded}
 
 
+GRADE_THROTTLE_SECONDS = 30
+
+
 @router.post("/grade")
-def grade_bets(db: Session = Depends(get_db)):
-    """Manually trigger grading of all PENDING bets (also refreshes game logs)."""
-    _refresh_gamelogs_for_pending_bets(db)
+def grade_bets(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Avalia já as apostas pendentes (o frontend chama isto quando um jogo acaba).
+
+    Não vai buscar gamelogs à NBA aqui — isso é do worker. Usa os gamelogs da BD e a
+    cache do boxscore ao vivo. No máximo uma vez a cada 30s (entre todos os processos).
+    """
+    if not run_once_per("bets:grade", GRADE_THROTTLE_SECONDS):
+        return {"message": "Grading already ran recently", "graded": 0, "won": 0, "lost": 0, "still_pending": None}
     summary = grade_pending_bets(db)
     return {"message": "Grading complete", **summary}
 
 
 @router.post("/{bet_id}/cancel")
-def cancel_bet(bet_id: int, db: Session = Depends(get_db)):
-    """Cancel a PENDING bet and refund the wager to the user's wallet."""
-    bet = db.query(Bet).filter(Bet.id == bet_id).first()
+def cancel_bet(bet_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Cancela uma aposta PENDING do próprio utilizador e devolve o valor.
+
+    Só é possível antes de qualquer um dos jogos da aposta começar.
+    """
+    bet = db.query(Bet).filter(Bet.id == bet_id, Bet.user_id == user.id).first()
     if not bet:
         raise HTTPException(status_code=404, detail="Bet not found")
     if bet.status != "PENDING":
         raise HTTPException(status_code=400, detail=f"Cannot cancel a bet with status {bet.status}")
+
+    game_ids = {item.game_id for item in bet.items if item.game_id}
+    games = {g.nba_game_id: g for g in db.query(Game).filter(Game.nba_game_id.in_(game_ids)).all()} if game_ids else {}
+    now_et = datetime.now(NBA_TZ)
+    for item in bet.items:
+        game = games.get(item.game_id) if item.game_id else None
+        if _game_has_started(game, item.game_date, now_et):
+            raise HTTPException(status_code=400, detail="Não é possível cancelar: um dos jogos já começou")
 
     # Refund wager
     wallet = db.query(Wallet).filter(Wallet.user_id == bet.user_id).first()

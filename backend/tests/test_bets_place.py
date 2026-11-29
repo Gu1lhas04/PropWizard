@@ -82,3 +82,48 @@ def test_jogo_ja_comecou(authed, db, status, dias):
 
 def test_sem_login(client, player, future_game):
     assert client.post("/bets/place", json={"wager": 10, "items": [_item()]}).status_code == 401
+
+
+def _placed_bet(client):
+    r = client.post("/bets/place", json={"wager": 100, "items": [_item()]})
+    assert r.status_code == 200
+    return r.json()["bet_id"]
+
+
+def test_cancelar_antes_do_jogo_devolve(authed):
+    client, _ = authed
+    bet_id = _placed_bet(client)
+    r = client.post(f"/bets/{bet_id}/cancel")
+    assert r.status_code == 200
+    assert r.json()["new_balance"] == 1000.0
+
+
+def test_cancelar_exige_login_e_dono(authed, make_user, login):
+    client, _ = authed
+    bet_id = _placed_bet(client)
+    client.cookies.clear()
+    assert client.post(f"/bets/{bet_id}/cancel").status_code == 401
+    login(make_user())  # outro utilizador
+    assert client.post(f"/bets/{bet_id}/cancel").status_code == 404
+
+
+def test_cancelar_depois_do_jogo_comecar(authed, db, future_game):
+    client, _ = authed
+    bet_id = _placed_bet(client)
+    future_game.status = "Final"
+    db.commit()
+    r = client.post(f"/bets/{bet_id}/cancel")
+    assert r.status_code == 400
+    assert "começou" in r.json()["detail"]
+
+
+def test_grade_exige_login_e_limita(client, authed):
+    authed_client, _ = authed
+    authed_client.cookies.clear()
+    assert authed_client.post("/bets/grade").status_code == 401
+
+
+def test_grade_no_maximo_de_30_em_30s(authed):
+    client, _ = authed
+    assert client.post("/bets/grade").json()["message"] == "Grading complete"
+    assert client.post("/bets/grade").json()["message"] == "Grading already ran recently"
