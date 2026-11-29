@@ -1,0 +1,32 @@
+{
+ "bench_beneficiaries": [
+  {
+   "blowout_min": 30.5,
+   "delta": 8.2,
+   "id": 1630559,
+   "image": "1630559.png",
+   "name": "Austin Reaves",
+   "normal_min": 22.3
+  },
+  {
+   "blowout_min": 35.5,
+   "delta": 5.5,
+   "id": 203076,
+   "image": "203076.png",
+   "name": "Anthony Davis",
+   "normal_min": 30.0
+  }
+ ],
+ "blowout_games": {
+  "avg_min": 29.0,
+  "count": 2
+ },
+ "min_delta": -8.0,
+ "normal_games": {
+  "avg_min": 37.0,
+  "count": 3
+ },
+ "player_id": 2544,
+ "player_name": "LeBron James",
+ "risk_label": "ALTO"
+}

@@ -1,0 +1,54 @@
+{
+ "player_id": 2544,
+ "zones": [
+  {
+   "attempts": 3,
+   "fg_pct": 0.667,
+   "made": 2,
+   "points": 4,
+   "zone": "Restricted Area"
+  },
+  {
+   "attempts": 1,
+   "fg_pct": 0.0,
+   "made": 0,
+   "points": 0,
+   "zone": "In The Paint (Non-RA)"
+  },
+  {
+   "attempts": 1,
+   "fg_pct": 1.0,
+   "made": 1,
+   "points": 2,
+   "zone": "Mid-Range"
+  },
+  {
+   "attempts": 1,
+   "fg_pct": 1.0,
+   "made": 1,
+   "points": 3,
+   "zone": "Left Corner 3"
+  },
+  {
+   "attempts": 1,
+   "fg_pct": 1.0,
+   "made": 1,
+   "points": 3,
+   "zone": "Left Above Break 3"
+  },
+  {
+   "attempts": 2,
+   "fg_pct": 0.5,
+   "made": 1,
+   "points": 3,
+   "zone": "Right Above Break 3"
+  },
+  {
+   "attempts": 1,
+   "fg_pct": 0.0,
+   "made": 0,
+   "points": 0,
+   "zone": "Backcourt"
+  }
+ ]
+}

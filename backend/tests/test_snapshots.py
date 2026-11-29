@@ -193,11 +193,11 @@ def mundo(db, monkeypatch):
                                  over_odds=over, under_odds=under))
     pts = {2544: [30, 22, 28, 25, 19, 31], 1628369: [27, 26, 35, 20, 29, 31], 1627759: [6, 4, 8, 7, 3, 9]}
     ast = {2544: [8, 9, 5, 7, 10, 6], 1628369: [4] * 6, 1627759: [2] * 6}
-    for pid in pts:
+    for n, pid in enumerate(pts):
         for i in range(6):
             p, a, r = pts[pid][i], ast[pid][i], (pts[pid][i] // 3)
             db.add(models.PlayerGameLog(
-                player_id=pid, game_id=f"00225009{i}{pid % 10}", game_date=datetime(2025, 12, 1 + i),
+                id=1000 + n * 10 + i, player_id=pid, game_id=f"00225009{i}{pid % 10}", game_date=datetime(2025, 12, 1 + i),
                 pts=p, ast=a, reb=r, stl=1, blk=0, tov=2, min=34.0, fg3m=2, fgm=9, fga=18, fg3a=6,
                 pts_ast=p + a, pts_reb=p + r, ast_reb=a + r, pts_ast_reb=p + a + r, opponent_team_abbr="BOS"))
     db.commit()
@@ -266,3 +266,109 @@ def test_snapshot_historico_apostas(client, mundo, make_user, login):
                              game_date=datetime(2025, 12, 3)))  # sem adversário → vem do gamelog
     mundo.commit()
     check("bets_history", login(user).get("/bets/history"))
+
+
+def test_erros_mantem_formato(client, mundo):
+    r = client.get("/games/999999/info")
+    assert r.status_code == 404 and r.json() == {"detail": "Game not found"}
+    r = client.get("/games/?date_str=05-01-2026")
+    assert r.status_code == 400 and r.json() == {"detail": "Invalid date format. Use YYYY-MM-DD"}
+
+
+# --- stats -------------------------------------------------------------------
+
+SHOTCHART_ROWS = {
+    "headers": ["SHOT_ZONE_BASIC", "SHOT_MADE_FLAG", "SHOT_TYPE", "LOC_X"],
+    "rows": [
+        ["Restricted Area", 1, "2PT Field Goal", 5], ["Restricted Area", 1, "2PT Field Goal", -3],
+        ["Restricted Area", 0, "2PT Field Goal", 0], ["In The Paint (Non-RA)", 0, "2PT Field Goal", 40],
+        ["Mid-Range", 1, "2PT Field Goal", -120], ["Left Corner 3", 1, "3PT Field Goal", -230],
+        ["Above the Break 3", 1, "3PT Field Goal", -100], ["Above the Break 3", 0, "3PT Field Goal", 150],
+        ["Above the Break 3", 1, "3PT Field Goal", 0], ["Backcourt", 0, "3PT Field Goal", 10],
+    ],
+}
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.payload
+
+
+@pytest.fixture
+def mundo_stats(mundo, monkeypatch):
+    """Acrescenta jogos da equipa (com e sem a estrela, alguns blowouts) e a NBA stats simulada."""
+    db = mundo
+    db.add(models.Player(id=1630559, name="Austin Reaves", team_id=LAL, image="1630559.png", position="G"))
+    # 8 jogos terminados dos Lakers: margens 20, 16 (blowouts) e o resto renhidos
+    margins = [20, 16, 3, 5, 2, 18, 4, 1]
+    for i, m in enumerate(margins):
+        db.add(models.Game(id=101 + i, nba_game_id=f"00225002{i:02d}", game_date=datetime(2025, 10, 22 + i),
+                           status="Final", home_team_id=LAL, visitor_team_id=GSW, home_score=100 + m, visitor_score=100))
+    db.add(models.Game(id=200, nba_game_id="0022699999", game_date=datetime(2099, 1, 1), status="8:00 pm ET",
+                       home_team_id=BOS, visitor_team_id=LAL))
+
+    def log(pid, i, minutes, pts, opp="GSW"):
+        db.add(models.PlayerGameLog(
+            id=2000 + (pid % 1000) * 10 + i, player_id=pid, game_id=f"00225002{i:02d}", game_date=datetime(2025, 10, 22 + i), pts=pts, ast=4, reb=6,
+            stl=1, blk=0, tov=1, min=minutes, fg3m=1, fgm=7, fga=15 + i, fg3a=4,
+            pts_ast=pts + 4, pts_reb=pts + 6, ast_reb=10, pts_ast_reb=pts + 10, opponent_team_abbr=opp))
+
+    for i, mins in enumerate([28, 30, 37, 38, 36]):            # LeBron só nos jogos 0-4
+        log(2544, i, mins, 20 + i, opp="BOS" if i % 2 else "GSW")
+    for i in range(8):
+        log(203076, i, [36, 35, 30, 31, 29, 36, 38, 37][i], 18 + i)   # Davis: mais minutos sem LeBron
+        log(1630559, i, [30, 31, 22, 24, 21, 33, 30, 29][i], 12 + i)  # Reaves: mais minutos nos blowouts
+    db.commit()
+
+    from services.nba_stats import NBAStatsService
+    from services.tracking_stats import TrackingStatsService
+    monkeypatch.setattr(NBAStatsService, "update_player_gamelog", lambda self, pid, force=False: None)
+    monkeypatch.setattr(TrackingStatsService, "get_player_tracking_stats",
+                        lambda self, pid: {"drives": 12.5, "touches": 70.1})
+
+    import curl_cffi.requests
+    calls = []
+
+    def fake_get(url, params=None, **kw):
+        calls.append(params)
+        return FakeResponse({"resultSets": [{"headers": SHOTCHART_ROWS["headers"], "rowSet": SHOTCHART_ROWS["rows"]}]})
+
+    monkeypatch.setattr(curl_cffi.requests, "get", fake_get)
+    return calls
+
+
+@pytest.mark.parametrize("name,url", [
+    ("stats_history", "/stats/player/2544/history?limit=20"),
+    ("stats_history_opp", "/stats/player/2544/history?opponent=BOS"),
+    ("domino_effect", "/stats/player/2544/domino-effect"),
+    ("rotation_predictor", "/stats/player/2544/rotation-predictor"),
+    ("blowout_bench", "/stats/player/2544/blowout-bench"),
+    ("shot_zones", "/stats/player/2544/shot-zones"),
+    ("defensive_zones", "/stats/player/2544/opponent-defensive-zones"),
+])
+def test_snapshot_stats(client, mundo_stats, name, url):
+    check(name, client.get(url))
+
+
+def test_snapshot_history_premium(client, mundo_stats, make_user, login):
+    login(make_user(tier="premium"))
+    check("stats_history_sem_davis", client.get("/stats/player/2544/history?without_teammate_ids=203076"))
+    check("stats_history_com_reaves", client.get("/stats/player/2544/history?with_teammate_ids=1630559&limit=3"))
+
+
+def test_shot_zones_usam_cache(client, mundo_stats):
+    client.get("/stats/player/2544/shot-zones")
+    client.get("/stats/player/2544/shot-zones")
+    assert len(mundo_stats) == 1
+
+
+def test_stats_erros(client, mundo_stats):
+    assert client.get("/stats/player/1/domino-effect").json() == {"detail": "Player not found"}
+    assert client.get("/stats/player/201939/rotation-predictor").json() == {"detail": "Not enough game data"}
+    assert client.get("/stats/player/2544/history?without_teammate_ids=1").status_code == 401
