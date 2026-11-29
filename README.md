@@ -121,6 +121,7 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | `STRIPE_*` | Stripe keys, webhook secret and price IDs |
 | `NBA_SEASON` | Optional override (e.g. `2025-26`); by default computed from the date |
 | `LOG_LEVEL` | Logging level (default `INFO`) |
+| `NBA_PROXY_URL` | Optional residential proxy for stats.nba.com (worker in the cloud) |
 | `VITE_API_URL` | Frontend → API base URL (`frontend/.env`) |
 
 ## ⏱️ Worker jobs
@@ -133,8 +134,52 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | `update_scores` | 1 h | Fills in missing final scores |
 | `update_schedule` | 6 h | Schedule for yesterday + next 7 days |
 | `refresh_props` | 30 min | Scrapes current prop lines |
+| `nba_requests` | 3 s | Handles on-demand NBA requests queued by the API |
+| `refresh_tracking` | 4 h | League tracking stats (passing, rebounding) → Redis |
 
 Status: `GET /admin/jobs`. Run one now: `POST /admin/jobs/{id}/run` (both need `X-Admin-Key`).
+
+## 🌍 Deploying publicly
+
+**`stats.nba.com` blocks datacenter IPs** (AWS, GCP, Azure, Render, Railway, Heroku…).
+Requests from a cloud server just time out. The live endpoints on `cdn.nba.com` are not
+blocked.
+
+PropWizard is built around this:
+
+- **The API never calls `stats.nba.com`.** When it needs something it doesn't have yet
+  (a player's game logs, shot zones, scores of an old date…) it queues a request in Redis
+  and answers with what it has (the frontend shows "loading" and retries).
+- **Only the worker talks to `stats.nba.com`**, so only the worker needs a "residential"
+  connection. Pick one:
+
+| Option | Cost | How |
+|---|---|---|
+| **Worker at home** (recommended) | free | Site, API, Postgres and Redis in the cloud; the worker on any always-on machine at home (PC, Raspberry Pi). |
+| Worker in the cloud + residential proxy | ~€5–15/month | Run the worker with `NBA_PROXY_URL=http://user:pass@host:port`. |
+
+**Worker at home**
+
+1. Use a Postgres and a Redis reachable from the internet with TLS (e.g. Neon/Supabase
+   for Postgres, Upstash for Redis).
+2. In the cloud, run the frontend and the API (`backend` service) — **not** the worker.
+3. At home:
+
+   ```bash
+   cp .env.worker.example .env.worker   # cloud DATABASE_URL and REDIS_URL
+   docker compose -f docker-compose.worker.yml up -d --build
+   ```
+
+4. Check it's alive: `GET /admin/jobs` → `"worker_alive": true`.
+
+If the home machine is off, the site keeps working with the data it has; live scores still
+work (the API reads `cdn.nba.com` directly when the cache is cold), but new game logs,
+grading and props stop until the worker is back.
+
+Also set in production: `APP_ENV=production`, `FRONTEND_URL`, `CORS_ORIGINS`,
+`GOOGLE_REDIRECT_URI` and, in the frontend build, `VITE_API_URL`. If the site and the API
+are on different domains, put them under the same parent domain (e.g. `propwizard.com` and
+`api.propwizard.com`) so the session cookie is sent.
 
 ## 🗄️ Database migrations (Alembic)
 

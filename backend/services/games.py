@@ -4,10 +4,9 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from cache import run_once_per
+import nba_requests
 from models import Game
 from services.errors import NotFoundError, ServiceError
-from services.game_scores import update_scores_for_date
 
 ET = ZoneInfo("America/New_York")
 LISBON = ZoneInfo("Europe/Lisbon")
@@ -96,19 +95,16 @@ def list_games(db: Session, date_str: str | None = None) -> list[dict]:
         end_dt = datetime.combine(target_date, datetime.max.time()).replace(tzinfo=LISBON)
         query = query.filter(Game.game_date >= start_dt, Game.game_date <= end_dt)
 
-        # Datas passadas: preencher resultados em falta — no máximo uma vez a cada
-        # 30 min por data, entre todos os processos (as recentes são do worker)
+        # Datas passadas: o worker preenche resultados em falta (no máx. 1 pedido / 30 min por data)
         today = datetime.now().date()
-        if target_date < today and run_once_per(f"scores_check:{target_date}", 30 * 60):
-            update_scores_for_date(db, target_date)
+        if target_date < today:
+            nba_requests.request("scores_for_date", dedupe_seconds=30 * 60, date=target_date.isoformat())
     else:
         today = datetime.now().date()
         query = query.filter(Game.game_date >= today)
 
-        # Poucos jogos futuros na BD: ir buscar o calendário (no máximo 1x por hora)
-        if query.count() < 5 and run_once_per("schedule_check:upcoming", 60 * 60):
-            from services.nba_schedule import NBAScheduleService
-            NBAScheduleService(db).update_upcoming_games(days=7)
-            query = db.query(Game).filter(Game.game_date >= today)
+        # Poucos jogos futuros na BD: o worker vai buscar o calendário (no máx. 1x por hora)
+        if query.count() < 5:
+            nba_requests.request("schedule_upcoming", dedupe_seconds=60 * 60)
 
     return [serialize_game(g) for g in query.order_by(Game.game_date.asc()).all()]

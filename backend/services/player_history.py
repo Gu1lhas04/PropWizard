@@ -1,33 +1,18 @@
 """Histórico de jogos de um jogador + contexto (props, próximo jogo, tracking)."""
-import concurrent.futures
 from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from database import SessionLocal
+import nba_requests
 from models import Game, Player, PlayerGameLog, PlayerProp
 from services.nba_stats import NBAStatsService
 from services.tracking_stats import TrackingStatsService
 
-# Conjunto de player_ids com update em curso neste processo — evita tasks duplicadas
-_fetching_in_progress: set[int] = set()
-
-
-def update_gamelog_background(player_id: int):
-    """Runs update_player_gamelog in a background task with its own DB session.
-    Ignora se já houver um task em curso para este jogador.
-    """
-    if player_id in _fetching_in_progress:
-        return
-    _fetching_in_progress.add(player_id)
-    db = SessionLocal()
-    try:
-        NBAStatsService(db).update_player_gamelog(player_id)
-    finally:
-        db.close()
-        _fetching_in_progress.discard(player_id)
+def request_gamelog_update(player_id: int) -> None:
+    """Pede ao worker para atualizar os gamelogs do jogador (a API não vai à NBA)."""
+    nba_requests.request("player_gamelog", player_id=player_id)
 
 
 def player_history(
@@ -109,16 +94,11 @@ def player_history(
                 "is_home": is_home,
             }
 
-    # Fetch Tracking Stats com timeout de 1s — não bloqueia se a NBA API estiver lenta
-    tracking_stats = {}
-    executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    # Tracking stats: lidas do Redis (o worker atualiza-as a cada 4h)
     try:
-        future = executor.submit(TrackingStatsService().get_player_tracking_stats, player_id)
-        tracking_stats = future.result(timeout=1)
+        tracking_stats = TrackingStatsService().get_player_tracking_stats(player_id)
     except Exception:
-        future.cancel()
-    finally:
-        executor.shutdown(wait=False)
+        tracking_stats = {}
 
     return {
         "player_name": player.name,

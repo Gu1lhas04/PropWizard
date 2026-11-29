@@ -3,6 +3,7 @@
 O stats.nba.com está atrás do Cloudflare e verifica a impressão digital TLS;
 o curl_cffi imita o handshake do Chrome.
 """
+from clients.nba_proxy import requests_proxies
 from services.season import current_season
 
 SHOTCHART_URL = "https://stats.nba.com/stats/shotchartdetail"
@@ -39,6 +40,7 @@ def fetch_shotchart(player_id: int = 0, opponent_team_id: int = 0) -> dict:
         "StartRange": 0,
         "EndRange": 0,
     }
-    resp = http.get(SHOTCHART_URL, params=params, headers=HEADERS, impersonate="chrome110", timeout=20)
+    resp = http.get(SHOTCHART_URL, params=params, headers=HEADERS, impersonate="chrome110", timeout=20,
+                    proxies=requests_proxies())
     resp.raise_for_status()
     return resp.json()

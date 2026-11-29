@@ -1,0 +1,22 @@
+##############################
+# Worker "em casa"
+#
+# O stats.nba.com bloqueia servidores na cloud. Este ficheiro corre só o
+# worker num computador com IP residencial (PC, Raspberry Pi...), ligado à
+# base de dados e ao Redis da cloud. O site e a API ficam na cloud.
+#
+#   cp .env.worker.example .env.worker     # preencher DATABASE_URL e REDIS_URL
+#   docker compose -f docker-compose.worker.yml up -d --build
+#
+# Não corras outro worker na cloud ao mesmo tempo (a não ser com NBA_PROXY_URL).
+##############################
+services:
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: propwizard-worker
+    command: python worker.py
+    restart: unless-stopped
+    env_file:
+      - .env.worker

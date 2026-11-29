@@ -1,58 +1,49 @@
 from services.season import current_season
-import time
 from nba_api.stats.endpoints import leaguedashptstats
+
+from cache import cache_get, cache_set
+from clients.nba_proxy import nba_api_kwargs
 import pandas as pd
 import logging
 
 logger = logging.getLogger(__name__)
 
-# Cache de dados válidos: { measure_type: { 'timestamp': float, 'df': DataFrame } }
-_CACHE = {}
-CACHE_DURATION = 3600 * 4  # 4 horas
+TRACKING_TTL = 12 * 3600          # o worker atualiza a cada 4h
+MEASURES = ("Passing", "Rebounding")
 
-# Cache de falhas: { measure_type: float (timestamp) } — evita retry imediato
-_FAIL_CACHE = {}
-FAIL_RETRY_SECONDS = 15 * 60  # 15 minutos
+
+def _cache_key(measure_type: str) -> str:
+    return f"nba:tracking:{measure_type}"
+
 
 class TrackingStatsService:
-    def __init__(self):
-        pass
+    """Tracking stats da liga (LeagueDashPtStats).
+
+    - refresh(): vai à NBA (stats.nba.com) — só no worker
+    - get_player_tracking_stats(): lê do Redis — seguro na API
+    """
+
+    def refresh(self) -> None:
+        for measure_type in MEASURES:
+            try:
+                dash = leaguedashptstats.LeagueDashPtStats(
+                    pt_measure_type=measure_type,
+                    season=current_season(),
+                    season_type_all_star='Regular Season',
+                    player_or_team='Player',
+                    per_mode_simple='PerGame',
+                    timeout=30,
+                    **nba_api_kwargs(),
+                )
+                dfs = dash.get_data_frames()
+                if dfs and not dfs[0].empty:
+                    cache_set(_cache_key(measure_type), dfs[0].to_dict("records"), TRACKING_TTL)
+            except Exception as e:
+                logger.warning(f"Error fetching LeagueDashPtStats ({measure_type}): {e}")
 
     def _get_league_dash(self, measure_type: str):
-        global _CACHE, _FAIL_CACHE
-        now = time.time()
-
-        # Devolver dados em cache válidos
-        if measure_type in _CACHE:
-            entry = _CACHE[measure_type]
-            if now - entry['timestamp'] < CACHE_DURATION:
-                return entry['df']
-
-        # Se falhou recentemente, não tentar novamente
-        if measure_type in _FAIL_CACHE:
-            if now - _FAIL_CACHE[measure_type] < FAIL_RETRY_SECONDS:
-                return None
-
-        try:
-            dash = leaguedashptstats.LeagueDashPtStats(
-                pt_measure_type=measure_type,
-                season=current_season(),
-                season_type_all_star='Regular Season',
-                player_or_team='Player',
-                per_mode_simple='PerGame',
-                timeout=8,
-            )
-            dfs = dash.get_data_frames()
-            if dfs:
-                df = dfs[0]
-                _CACHE[measure_type] = {'timestamp': now, 'df': df}
-                _FAIL_CACHE.pop(measure_type, None)
-                return df
-        except Exception as e:
-            logger.warning(f"Error fetching LeagueDashPtStats ({measure_type}): {e}")
-            _FAIL_CACHE[measure_type] = now
-            return None
-        return None
+        records = cache_get(_cache_key(measure_type))
+        return pd.DataFrame(records) if records else None
 
     def get_player_tracking_stats(self, player_id: int):
         stats = {}

@@ -17,6 +17,8 @@ JOB_IDS = (
     "update_scores",
     "update_schedule",
     "refresh_props",
+    "nba_requests",
+    "refresh_tracking",
 )
 
 

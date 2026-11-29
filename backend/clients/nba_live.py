@@ -7,7 +7,8 @@ jogos, por isso os pedidos dos utilizadores quase nunca vão à NBA.
 import logging
 import re
 
-from cache import get_or_fetch, refresh
+from cache import cache_get, get_or_fetch, refresh
+from clients.nba_proxy import nba_api_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ def _fetch_playbyplay(game_id: str) -> dict:
 
 def _fetch_playbyplay_v2(game_id: str) -> dict:
     from nba_api.stats.endpoints import playbyplayv2
-    return playbyplayv2.PlayByPlayV2(game_id=game_id, timeout=15).get_dict()
+    return playbyplayv2.PlayByPlayV2(game_id=game_id, timeout=15, **nba_api_kwargs()).get_dict()
 
 
 # --- API pública -------------------------------------------------------------
@@ -88,7 +89,17 @@ def get_playbyplay(game_id: str) -> dict:
 
 
 def get_playbyplay_v2(game_id: str) -> dict:
-    return get_or_fetch(f"nba:pbpv2:{game_id}", lambda: _fetch_playbyplay_v2(game_id), HISTORIC_TTL)
+    """Jogos antigos (stats.nba.com): só da cache; se faltar, pede ao worker."""
+    data = cache_get(f"nba:pbpv2:{game_id}")
+    if data is None:
+        import nba_requests
+        nba_requests.request("pbp_v2", game_id=game_id)
+        raise LiveDataUnavailable(f"Play-by-play do jogo {game_id} a carregar")
+    return data
+
+
+def refresh_playbyplay_v2(game_id: str) -> dict:
+    return refresh(f"nba:pbpv2:{game_id}", lambda: _fetch_playbyplay_v2(game_id), HISTORIC_TTL)
 
 
 # --- usado pelo worker -------------------------------------------------------

@@ -1,3 +1,4 @@
+from clients.nba_proxy import nba_api_kwargs
 import logging
 from sqlalchemy.orm import Session
 from models import Game, Team
@@ -65,7 +66,7 @@ class NBAScheduleService:
             
             try:
                 # Fetch scoreboard for the date
-                board = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=10)
+                board = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=10, **nba_api_kwargs())
                 games_data = board.game_header.get_dict()['data']
                 
                 if not games_data:

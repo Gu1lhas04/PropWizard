@@ -64,6 +64,80 @@ def refresh_props() -> None:
     run_props_scrape_job()
 
 
+def refresh_tracking() -> None:
+    from services.tracking_stats import TrackingStatsService
+    TrackingStatsService().refresh()
+
+
+# --- pedidos da API (fila no Redis) -------------------------------------------
+
+def _with_db(fn):
+    from database import SessionLocal
+    db = SessionLocal()
+    try:
+        return fn(db)
+    finally:
+        db.close()
+
+
+def _handle_player_gamelog(player_id: int) -> None:
+    from services.nba_stats import NBAStatsService
+    _with_db(lambda db: NBAStatsService(db).update_player_gamelog(int(player_id)))
+
+
+def _handle_shot_zones(player_id: int) -> None:
+    from services.shot_zones import refresh_player_zones
+    refresh_player_zones(int(player_id))
+
+
+def _handle_def_zones(nba_team_id: int, team_name: str) -> None:
+    from services.shot_zones import refresh_team_def_zones
+    refresh_team_def_zones(int(nba_team_id), team_name)
+
+
+def _handle_scores_for_date(date: str) -> None:
+    from datetime import date as date_cls
+    from services.game_scores import update_scores_for_date
+    _with_db(lambda db: update_scores_for_date(db, date_cls.fromisoformat(date)))
+
+
+def _handle_schedule_upcoming() -> None:
+    from services.nba_schedule import NBAScheduleService
+    _with_db(lambda db: NBAScheduleService(db).update_upcoming_games(days=7))
+
+
+def _handle_pbp_v2(game_id: str) -> None:
+    from clients import nba_live
+    nba_live.refresh_playbyplay_v2(game_id)
+
+
+REQUEST_HANDLERS = {
+    "player_gamelog": _handle_player_gamelog,
+    "shot_zones": _handle_shot_zones,
+    "def_zones": _handle_def_zones,
+    "scores_for_date": _handle_scores_for_date,
+    "schedule_upcoming": _handle_schedule_upcoming,
+    "pbp_v2": _handle_pbp_v2,
+}
+
+
+def process_nba_requests(max_items: int = 20) -> int:
+    """Processa os pedidos da API à NBA. Devolve quantos tratou."""
+    import nba_requests
+    done = 0
+    for item in nba_requests.pop(max_items):
+        handler = REQUEST_HANDLERS.get(item.get("kind"))
+        if handler is None:
+            logger.warning("Pedido desconhecido na fila: %s", item)
+            continue
+        try:
+            handler(**item.get("params", {}))
+            done += 1
+        except Exception:
+            logger.warning("Pedido %s falhou", item, exc_info=True)
+    return done
+
+
 # id -> (função, intervalo em segundos, correr logo ao arrancar, lock em segundos)
 JOBS = {
     "refresh_live":     (refresh_live_games, 10,        True,  60),
@@ -72,6 +146,8 @@ JOBS = {
     "update_scores":    (update_scores,      60 * 60,   True,  50 * 60),
     "update_schedule":  (update_schedule,    6 * 3600,  True,  60 * 60),
     "refresh_props":    (refresh_props,      30 * 60,   False, 25 * 60),
+    "nba_requests":     (process_nba_requests, 3,       True,  5 * 60),
+    "refresh_tracking": (refresh_tracking,   4 * 3600,  True,  30 * 60),
 }
 assert set(JOBS) == set(jobs.JOB_IDS)
 

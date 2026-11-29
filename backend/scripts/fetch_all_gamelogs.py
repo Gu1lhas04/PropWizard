@@ -19,6 +19,7 @@ from models import Player, PlayerGameLog
 from nba_api.stats.endpoints import playergamelog
 
 from services.season import current_season  # noqa: E402
+from clients.nba_proxy import nba_api_kwargs  # noqa: E402
 SEASON = current_season()
 
 
@@ -29,7 +30,7 @@ def fetch_gamelog_for_player(db, player_id: int, player_name: str):
     try:
         time.sleep(1.5)
 
-        gamelog = playergamelog.PlayerGameLog(player_id=player_id, season=SEASON)
+        gamelog = playergamelog.PlayerGameLog(player_id=player_id, season=SEASON, **nba_api_kwargs())
         data_frames = gamelog.get_data_frames()
 
         if not data_frames or data_frames[0].empty:

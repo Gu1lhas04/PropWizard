@@ -6,7 +6,8 @@ import pandas as pd
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from cache import get_or_fetch
+import nba_requests
+from cache import STALE_PREFIX, cache_get, refresh
 from clients import nba_stats
 from models import Game, Player
 from services.errors import NotFoundError, ServiceError
@@ -57,28 +58,48 @@ def _shots_dataframe(data: dict) -> pd.DataFrame:
     return pd.DataFrame(result_set["rowSet"], columns=result_set["headers"])
 
 
-def _cached(key: str, compute, ttl: int, error_context: str):
-    try:
-        return get_or_fetch(key, compute, ttl)
-    except Exception as e:
-        logger.warning(f"{error_context}: {e}")
-        raise ServiceError(f"NBA API error: {e}", 503)
+ZONES_STALE_TTL = 7 * 24 * 3600
+LOADING_MESSAGE = "Dados da NBA a carregar — tenta daqui a alguns segundos"
 
+
+def _cached_or_request(key: str, kind: str, **params):
+    """Devolve a cache (ou a cópia antiga) e, se for preciso, pede ao worker para atualizar."""
+    value = cache_get(key)
+    if value is not None:
+        return value
+    nba_requests.request(kind, **params)
+    stale = cache_get(STALE_PREFIX + key)
+    if stale is not None:
+        return stale
+    raise ServiceError(LOADING_MESSAGE, 503)
+
+
+# --- worker: vai à NBA e guarda em cache ------------------------------------
+
+def refresh_player_zones(player_id: int) -> dict:
+    def compute():
+        shots_df = _shots_dataframe(nba_stats.fetch_shotchart(player_id=player_id))
+        zones = [] if shots_df.empty else aggregate_zones(shots_df, include_unordered=True)
+        return {"player_id": player_id, "zones": zones}
+    return refresh(f"shot_zones:{player_id}", compute, SHOT_ZONE_CACHE_TTL, stale_ttl=ZONES_STALE_TTL)
+
+
+def refresh_team_def_zones(nba_team_id: int, team_name: str) -> dict:
+    def compute():
+        shots_df = _shots_dataframe(nba_stats.fetch_shotchart(opponent_team_id=nba_team_id))
+        zones = [] if shots_df.empty else aggregate_zones(shots_df)
+        return {"team_id": nba_team_id, "team_name": team_name, "zones": zones}
+    return refresh(f"def_zones:{nba_team_id}", compute, DEF_ZONE_CACHE_TTL, stale_ttl=ZONES_STALE_TTL)
+
+
+# --- API: só cache -----------------------------------------------------------
 
 def shot_zones(db: Session, player_id: int) -> dict:
     """Zonas de lançamento do jogador na época (ShotChartDetail, cache 6h)."""
     player = db.query(Player).filter(Player.id == player_id).first()
     if not player:
         raise NotFoundError("Player not found")
-
-    def compute():
-        shots_df = _shots_dataframe(nba_stats.fetch_shotchart(player_id=player_id))
-        if shots_df.empty:
-            return {"player_id": player_id, "zones": []}
-        return {"player_id": player_id, "zones": aggregate_zones(shots_df, include_unordered=True)}
-
-    return _cached(f"shot_zones:{player_id}", compute, SHOT_ZONE_CACHE_TTL,
-                   f"ShotChartDetail error for player {player_id}")
+    return _cached_or_request(f"shot_zones:{player_id}", "shot_zones", player_id=player_id)
 
 
 def _nba_team_id(team_name: str) -> int | None:
@@ -115,10 +136,5 @@ def opponent_defensive_zones(db: Session, player_id: int) -> dict:
     if not nba_team_id:
         raise NotFoundError(f"Could not map team '{opp_team.name}' to NBA ID")
 
-    def compute():
-        shots_df = _shots_dataframe(nba_stats.fetch_shotchart(opponent_team_id=nba_team_id))
-        zones = [] if shots_df.empty else aggregate_zones(shots_df)
-        return {"team_id": nba_team_id, "team_name": opp_team.name, "zones": zones}
-
-    return _cached(f"def_zones:{nba_team_id}", compute, DEF_ZONE_CACHE_TTL,
-                   f"Defensive zones error for team {opp_team.name}")
+    return _cached_or_request(f"def_zones:{nba_team_id}", "def_zones",
+                              nba_team_id=nba_team_id, team_name=opp_team.name)

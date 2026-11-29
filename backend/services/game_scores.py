@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from nba_api.stats.endpoints import scoreboardv2
 from sqlalchemy.orm import Session
 
+from clients.nba_proxy import nba_api_kwargs
 from models import Game
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ def update_scores_for_date(db: Session, target_date: date):
     try:
         date_str = target_date.strftime("%m/%d/%Y")
         time.sleep(0.6)
-        sb = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=10)
+        sb = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=10, **nba_api_kwargs())
         data = sb.get_dict()
 
         result_sets = data.get("resultSets", [])
