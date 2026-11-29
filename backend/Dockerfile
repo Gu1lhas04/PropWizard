@@ -14,8 +14,8 @@ RUN apt-get update && apt-get install -y \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# instalar playwright e browsers necessários
-RUN pip install playwright && playwright install chromium --with-deps
+# browser do playwright (a lib vem no requirements.txt)
+RUN playwright install chromium --with-deps
 
 # copiar o código
 COPY . .
@@ -23,5 +23,6 @@ COPY . .
 # expor a porta que o uvicorn usa
 EXPOSE 8082
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8082"]
+# aplica as migrações e arranca a API
+CMD ["sh", "-c", "python db_migrate.py && uvicorn main:app --host 0.0.0.0 --port 8082"]
 

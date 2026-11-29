@@ -7,7 +7,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.events import EVENT_JOB_EXECUTED, EVENT_JOB_ERROR
 
 import config
-from database import init_db
+from logging_setup import setup_logging
 from dependencies import require_admin
 
 # Routers
@@ -23,6 +23,7 @@ from routers import bets
 from routers import payments
 from api.search import router as search_router
 
+setup_logging()
 logger = logging.getLogger(__name__)
 
 scheduler = BackgroundScheduler()
@@ -37,8 +38,7 @@ def _job_listener(event):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: criar tabelas
-    init_db()
+    # O esquema da BD é gerido pelo Alembic (python db_migrate.py), não aqui.
 
     # Grading job — every 5 minutes
     from routers.bets import run_grading_job

@@ -64,24 +64,55 @@ cd backend
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Install dependencies
-pip install -r requirements.txt
+# Install dependencies (requirements-dev.txt inclui pytest)
+pip install -r requirements-dev.txt
+playwright install chromium   # usado pelo scraper de props
 
 # Set up environment variables
-cp .env.example .env
-# Edit .env and update DATABASE_URL with your PostgreSQL credentials
+cp ../.env.example ../.env
+# Edit .env: DATABASE_URL e JWT_SECRET são obrigatórios
 
-# Set up database
-# 1. Create a PostgreSQL database named 'appdb'
-# 2. Update DATABASE_URL in .env if needed
-# 3. Run the data population script (optional)
-cd data
-python player_info_data.py  # Populates teams and players
+# Criar / atualizar o esquema da base de dados (Alembic)
+python db_migrate.py
+
+# Populate teams and players (optional)
+python -m scripts.player_info_data
 
 # Run the server
-cd ..
 uvicorn main:app --reload --port 8082
 ```
+
+The backend API will be available at `http://localhost:8082`
+
+### Base de dados e migrações (Alembic)
+
+O esquema é gerido pelo Alembic (`backend/migrations/`). Depois de alterar o `models.py`:
+
+```bash
+cd backend
+alembic revision --autogenerate -m "descrição da alteração"   # gera a migração
+# rever o ficheiro gerado em migrations/versions/
+python db_migrate.py                                           # aplica
+```
+
+O `db_migrate.py` corre automaticamente no arranque do container do backend. Bases de dados
+antigas (sem Alembic) são detetadas, completadas e marcadas na migração inicial.
+
+### Testes
+
+```bash
+cd backend
+pytest                                    # usa SQLite
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/appdb_test pytest   # Postgres
+```
+
+O CI (GitHub Actions) corre os testes contra Postgres e confirma que os models e as migrações
+estão sincronizados (`alembic check`).
+
+### Dependências
+
+As versões estão fixas em `requirements.txt`. Para atualizar uma biblioteca, muda a versão,
+corre os testes e faz commit. Não usar versões sem `==`.
 
 The backend API will be available at `http://localhost:8082`
 
