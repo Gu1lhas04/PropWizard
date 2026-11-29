@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 from database import SessionLocal
 from models import Game
+from clients.nba_cdn import fetch_cdn_schedule
 
 CDN_SCHEDULE_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json"
 
@@ -31,9 +32,7 @@ CDN_SCHEDULE_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_
 def fetch_nba_schedule() -> dict:
     """Download the full season schedule from NBA CDN. Returns gameId -> score info."""
     logger.info("Downloading NBA schedule from cdn.nba.com...")
-    resp = requests.get(CDN_SCHEDULE_URL, timeout=30)
-    resp.raise_for_status()
-    data = resp.json()
+    data = fetch_cdn_schedule()
 
     scores: dict = {}
     for game_date in data.get("leagueSchedule", {}).get("gameDates", []):

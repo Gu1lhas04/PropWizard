@@ -9,6 +9,7 @@ from nba_api.stats.endpoints import playergamelog
 from datetime import datetime, timedelta
 import time
 from cache import cache_get, cache_set
+from clients.nba_cdn import fetch_cdn_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -189,9 +190,7 @@ def run_gamelog_refresh_job():
 
     # --- 1. Fetch CDN schedule --------------------------------------------------
     try:
-        resp = requests.get(CDN_SCHEDULE_URL, timeout=30)
-        resp.raise_for_status()
-        cdn_data = resp.json()
+        cdn_data = fetch_cdn_schedule()
     except Exception:
         logger.exception("Gamelog refresh: failed to download CDN schedule.")
         return

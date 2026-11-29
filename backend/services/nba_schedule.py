@@ -7,6 +7,7 @@ from nba_api.stats.static import teams as nba_teams
 from nba_api.stats.library.http import NBAStatsHTTP
 from datetime import datetime, timedelta
 import time
+from clients.nba_cdn import fetch_cdn_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -133,9 +134,7 @@ def run_schedule_update_job():
 
     db: Session = SessionLocal()
     try:
-        resp = requests.get(CDN_SCHEDULE_URL, timeout=30)
-        resp.raise_for_status()
-        data = resp.json()
+        data = fetch_cdn_schedule()
 
         today = datetime.now()
         past_cutoff = today - timedelta(days=7)
@@ -229,9 +228,7 @@ def run_scores_update_job():
 
         logger.info("Scores update job: %d game(s) missing scores. Fetching CDN schedule...", len(games_missing))
 
-        resp = requests.get(CDN_SCHEDULE_URL, timeout=30)
-        resp.raise_for_status()
-        data = resp.json()
+        data = fetch_cdn_schedule()
 
         # Build gameId -> score info map
         schedule: dict = {}
