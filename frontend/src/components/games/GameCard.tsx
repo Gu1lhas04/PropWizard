@@ -38,6 +38,12 @@ export const GameCard: React.FC<GameCardProps> = ({ game, onClick, compact = fal
             } catch { /* fallback */ }
         }
         if (game.status.includes("ET") || game.status.includes("PM") || game.status.includes("AM")) {
+            // A BD guarda a hora de início em UTC (ex: 2026-11-29T20:30:00+00:00): usar diretamente.
+            // Só jogos antigos guardados à meia-noite precisam de converter o texto "7:30 pm ET".
+            const tipoff = new Date(game.game_date);
+            if (!isNaN(tipoff.getTime()) && (tipoff.getUTCHours() !== 0 || tipoff.getUTCMinutes() !== 0)) {
+                return tipoff.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', hour12: false });
+            }
             try {
                 const datePart = game.game_date.split('T')[0];
                 const timePart = game.status.replace(" ET", "");
