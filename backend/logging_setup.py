@@ -13,3 +13,7 @@ def setup_logging() -> None:
     # Bibliotecas muito faladoras
     for noisy in ("urllib3", "apscheduler.executors.default", "httpx"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+    # "skipped: maximum number of running instances reached" é esperado na fila de
+    # pedidos à NBA (job de 3s) quando um pedido demora; as falhas reais são
+    # registadas pelo próprio worker
+    logging.getLogger("apscheduler.scheduler").setLevel(logging.ERROR)

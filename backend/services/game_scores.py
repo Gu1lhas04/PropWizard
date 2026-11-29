@@ -40,7 +40,7 @@ def update_scores_for_date(db: Session, target_date: date):
     try:
         date_str = target_date.strftime("%m/%d/%Y")
         time.sleep(0.6)
-        sb = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=10, **nba_api_kwargs())
+        sb = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=30, **nba_api_kwargs())
         data = sb.get_dict()
 
         result_sets = data.get("resultSets", [])

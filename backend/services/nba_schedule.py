@@ -1,5 +1,6 @@
 from clients.nba_proxy import nba_api_kwargs
 import logging
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from models import Game, Team
 from nba_api.stats.endpoints import scoreboardv2
@@ -7,6 +8,7 @@ from nba_api.stats.static import teams as nba_teams
 from nba_api.stats.library.http import NBAStatsHTTP
 from datetime import datetime, timedelta
 import time
+from clients.nba_cdn import fetch_cdn_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +68,7 @@ class NBAScheduleService:
             
             try:
                 # Fetch scoreboard for the date
-                board = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=10, **nba_api_kwargs())
+                board = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=30, **nba_api_kwargs())
                 games_data = board.game_header.get_dict()['data']
                 
                 if not games_data:
@@ -133,9 +135,7 @@ def run_schedule_update_job():
 
     db: Session = SessionLocal()
     try:
-        resp = requests.get(CDN_SCHEDULE_URL, timeout=30)
-        resp.raise_for_status()
-        data = resp.json()
+        data = fetch_cdn_schedule()
 
         today = datetime.now()
         past_cutoff = today - timedelta(days=7)
@@ -218,7 +218,8 @@ def run_scores_update_job():
             db.query(Game)
             .filter(
                 Game.game_date < today_midnight,
-                ~Game.status.ilike("%final%"),
+                # sem estado "Final" OU marcados "Final" mas sem resultado (ex: carga inicial)
+                or_(~Game.status.ilike("%final%"), Game.home_score.is_(None)),
             )
             .all()
         )
@@ -229,9 +230,7 @@ def run_scores_update_job():
 
         logger.info("Scores update job: %d game(s) missing scores. Fetching CDN schedule...", len(games_missing))
 
-        resp = requests.get(CDN_SCHEDULE_URL, timeout=30)
-        resp.raise_for_status()
-        data = resp.json()
+        data = fetch_cdn_schedule()
 
         # Build gameId -> score info map
         schedule: dict = {}
