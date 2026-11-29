@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { usePlayerHistory, useTeammates } from "../api/queries";
-import type { GameLog, Teammate } from "../api/types";
+import type { Teammate } from "../api/types";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { CustomTooltip, TeamLogoTick } from "./player-stats/ChartParts";
+import { STAT_OPTIONS, type StatOption } from "./player-stats/statOptions";
+import { TeammateFilters } from "./player-stats/TeammateFilters";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/context/UserContext";
-import { FiLock } from "react-icons/fi";
 import {
   ComposedChart,
   Bar,
@@ -17,138 +19,11 @@ import {
   ReferenceLine,
   Cell
 } from "recharts";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { useBetSlip } from "@/context/BetSlipContext";
 import { FiPlus, FiCheck } from "react-icons/fi";
 
 
 
-
-interface StatOption {
-  key: keyof GameLog;
-  label: string;
-  color: string;
-  market_key?: string;
-}
-
-const STAT_OPTIONS: StatOption[] = [
-  { key: "pts", label: "PTS", color: "#3b82f6", market_key: "player_points" },
-  { key: "ast", label: "AST", color: "#10b981", market_key: "player_assists" },
-  { key: "reb", label: "REB", color: "#f59e0b", market_key: "player_rebounds" },
-  { key: "fg3m", label: "3PM", color: "#8b5cf6", market_key: "player_threes" },
-  { key: "stl", label: "STL", color: "#ef4444", market_key: "player_steals" },
-  { key: "blk", label: "BLK", color: "#6366f1", market_key: "player_blocks" },
-  { key: "pts_ast", label: "PTS+AST", color: "#ec4899", market_key: "player_points_assists" },
-  { key: "pts_reb", label: "PTS+REB", color: "#14b8a6", market_key: "player_points_rebounds" },
-  { key: "ast_reb", label: "REB+AST", color: "#f97316", market_key: "player_rebounds_assists" },
-  { key: "pts_ast_reb", label: "PTS+AST+REB", color: "#a855f7", market_key: "player_points_rebounds_assists" },
-];
-
-// NBA Team logos mapping
-const TEAM_LOGOS: Record<string, string> = {
-  "ATL": "https://cdn.nba.com/logos/nba/1610612737/global/L/logo.svg",
-  "BOS": "https://cdn.nba.com/logos/nba/1610612738/global/L/logo.svg",
-  "BKN": "https://cdn.nba.com/logos/nba/1610612751/global/L/logo.svg",
-  "CHA": "https://cdn.nba.com/logos/nba/1610612766/global/L/logo.svg",
-  "CHI": "https://cdn.nba.com/logos/nba/1610612741/global/L/logo.svg",
-  "CLE": "https://cdn.nba.com/logos/nba/1610612739/global/L/logo.svg",
-  "DAL": "https://cdn.nba.com/logos/nba/1610612742/global/L/logo.svg",
-  "DEN": "https://cdn.nba.com/logos/nba/1610612743/global/L/logo.svg",
-  "DET": "https://cdn.nba.com/logos/nba/1610612765/global/L/logo.svg",
-  "GSW": "https://cdn.nba.com/logos/nba/1610612744/global/L/logo.svg",
-  "HOU": "https://cdn.nba.com/logos/nba/1610612745/global/L/logo.svg",
-  "IND": "https://cdn.nba.com/logos/nba/1610612754/global/L/logo.svg",
-  "LAC": "https://cdn.nba.com/logos/nba/1610612746/global/L/logo.svg",
-  "LAL": "https://cdn.nba.com/logos/nba/1610612747/global/L/logo.svg",
-  "MEM": "https://cdn.nba.com/logos/nba/1610612763/global/L/logo.svg",
-  "MIA": "https://cdn.nba.com/logos/nba/1610612748/global/L/logo.svg",
-  "MIL": "https://cdn.nba.com/logos/nba/1610612749/global/L/logo.svg",
-  "MIN": "https://cdn.nba.com/logos/nba/1610612750/global/L/logo.svg",
-  "NOP": "https://cdn.nba.com/logos/nba/1610612740/global/L/logo.svg",
-  "NYK": "https://cdn.nba.com/logos/nba/1610612752/global/L/logo.svg",
-  "OKC": "https://cdn.nba.com/logos/nba/1610612760/global/L/logo.svg",
-  "ORL": "https://cdn.nba.com/logos/nba/1610612753/global/L/logo.svg",
-  "PHI": "https://cdn.nba.com/logos/nba/1610612755/global/L/logo.svg",
-  "PHX": "https://cdn.nba.com/logos/nba/1610612756/global/L/logo.svg",
-  "POR": "https://cdn.nba.com/logos/nba/1610612757/global/L/logo.svg",
-  "SAC": "https://cdn.nba.com/logos/nba/1610612758/global/L/logo.svg",
-  "SAS": "https://cdn.nba.com/logos/nba/1610612759/global/L/logo.svg",
-  "TOR": "https://cdn.nba.com/logos/nba/1610612761/global/L/logo.svg",
-  "UTA": "https://cdn.nba.com/logos/nba/1610612762/global/L/logo.svg",
-  "WAS": "https://cdn.nba.com/logos/nba/1610612764/global/L/logo.svg",
-};
-
-interface TeamLogoTickProps {
-  x?: number;
-  y?: number;
-  payload?: { value: string };
-}
-
-const TeamLogoTick = ({ x, y, payload }: TeamLogoTickProps) => {
-  const raw = payload?.value || '';
-  const teamAbbr = raw.includes('_') ? raw.split('_').slice(1).join('_') : raw;
-
-  if (!teamAbbr || !TEAM_LOGOS[teamAbbr]) {
-    return <text x={x} y={y} textAnchor="middle" fill="#666">{teamAbbr}</text>;
-  }
-
-  return (
-    <g transform={`translate(${x},${y})`}>
-      <image
-        href={TEAM_LOGOS[teamAbbr]}
-        x={-15}
-        y={0}
-        height={30}
-        width={30}
-      />
-    </g>
-  );
-};
-
-interface CustomTooltipProps {
-  active?: boolean;
-  payload?: Array<{ payload: GameLog; value: number }>;
-  selectedStat: StatOption;
-  propLineValue?: number | null;
-}
-
-const CustomTooltip = ({ active, payload, selectedStat, propLineValue }: CustomTooltipProps) => {
-  if (!active || !payload || !payload.length) return null;
-
-  const entry = payload[0].payload;
-  const value = payload[0].value;
-  const isOver = propLineValue != null ? value >= propLineValue : null;
-
-  const gameDate = (() => {
-    try {
-      return format(new Date(entry.game_date), "dd MMM yyyy", { locale: ptBR });
-    } catch {
-      return entry.game_date;
-    }
-  })();
-
-  return (
-    <div className="rounded-xl shadow-lg p-3 min-w-[160px]" style={{ backgroundColor: "var(--pw-tooltip-bg)", border: "1px solid var(--pw-tooltip-border)", color: "var(--pw-text)" }}>
-      <p className="text-xs mb-1" style={{ color: "var(--pw-text-muted)" }}>{gameDate}</p>
-      <p className="font-semibold text-sm mb-2" style={{ color: "var(--pw-text)" }}>
-        {entry.matchup} — <span style={{ color: entry.wl === "W" ? "var(--pw-success-text)" : "var(--pw-danger-text)" }}>{entry.wl}</span>
-      </p>
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-sm" style={{ color: "var(--pw-text-secondary)" }}>{selectedStat.label}</span>
-        <span className="font-bold text-lg" style={{ color: isOver === null ? "var(--pw-accent)" : isOver ? "var(--pw-success-text)" : "var(--pw-danger-text)" }}>
-          {value}
-        </span>
-      </div>
-      {entry.min != null && (
-        <div className="flex items-center justify-between pt-1 border-t" style={{ borderColor: "var(--pw-tooltip-border)" }}>
-          <span className="text-xs" style={{ color: "var(--pw-text-muted)" }}>MIN</span>
-          <span className="text-xs font-semibold" style={{ color: "#f59e0b" }}>{entry.min.toFixed(1)}</span>
-        </div>
-      )}
-    </div>
-  );
-};
 
 interface PlayerStatsGraphProps {
   playerId: number;
@@ -176,12 +51,6 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
   const navigate = useNavigate();
   const [withoutTeammates, setWithoutTeammates] = useState<Teammate[]>([]);
   const [withTeammates, setWithTeammates] = useState<Teammate[]>([]);
-  const [isWithoutDropdownOpen, setIsWithoutDropdownOpen] = useState(false);
-  const [isWithDropdownOpen, setIsWithDropdownOpen] = useState(false);
-  // Keep old name as alias so nothing breaks below
-  const selectedTeammates = withoutTeammates;
-  const setSelectedTeammates = setWithoutTeammates;
-  const setIsTeammateDropdownOpen = setIsWithoutDropdownOpen;
 
   const { data: teammates = [] } = useTeammates(playerId);
 
@@ -198,14 +67,6 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
     refreshTrigger,
   });
 
-  const toggleTeammate = (teammate: Teammate) => {
-    if (selectedTeammates.find(t => t.id === teammate.id)) {
-      setSelectedTeammates(prev => prev.filter(t => t.id !== teammate.id));
-    } else {
-      setSelectedTeammates(prev => [...prev, teammate]);
-    }
-    setIsTeammateDropdownOpen(false);
-  };
 
 
   if (loading && !data) {
@@ -296,169 +157,14 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
             </button>
           )}
 
-          {/* Teammate filters: SEM e COM */}
-          <div className="flex items-center gap-2">
-            {!isPremium ? (
-              <button
-                onClick={() => navigate("/premium")}
-                className="px-3 py-2 border rounded-lg text-sm font-medium flex items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity"
-                style={{ borderColor: "var(--pw-border)", color: "var(--pw-text-muted)" }}
-              >
-                <FiLock size={13} />
-                Filtro colegas
-              </button>
-            ) : (
-            <>
-            {/* SEM colega */}
-            <div className="relative">
-              <button
-                onClick={() => { setIsWithoutDropdownOpen(!isWithoutDropdownOpen); setIsWithDropdownOpen(false); }}
-                className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${withoutTeammates.length > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
-              >
-                {withoutTeammates.length > 0 ? `Sem (${withoutTeammates.length})` : 'Sem Colega'}
-                <span className="text-xs">▼</span>
-              </button>
-
-              {isWithoutDropdownOpen && (
-                <div className="absolute top-full mt-2 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto left-0">
-                  <div className="p-3 sticky top-0 bg-white border-b border-gray-100 mb-1 z-10">
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Jogos SEM:</p>
-                  </div>
-                  {teammates.map(t => {
-                    const isSelected = selectedTeammates.some(st => st.id === t.id);
-
-                    // Status color
-                    let statusColor = "bg-gray-400"; // Default/Available
-                    let statusText = "";
-
-                    if (t.status === "out") {
-                      statusColor = "bg-red-500";
-                      statusText = "OUT";
-                    } else if (t.status === "questionable") {
-                      statusColor = "bg-orange-500";
-                      statusText = "GTD";
-                    } else if (t.status === "doubtful") {
-                      statusColor = "bg-orange-600";
-                      statusText = "DBT";
-                    } else if (t.status === "probable") {
-                      statusColor = "bg-yellow-500";
-                      statusText = "PROB";
-                    } else if (t.status === "confirmed" || t.is_starter) {
-                      statusColor = "bg-green-500";
-                    }
-
-                    return (
-                      <div
-                        key={t.id}
-                        onClick={() => toggleTeammate(t)}
-                        className={`flex items-center gap-3 p-3 cursor-pointer hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0 ${isSelected ? 'bg-red-50' : ''}`}
-                      >
-                        {/* Avatar */}
-                        <div className="relative w-10 h-10 rounded-full bg-gray-200 overflow-hidden flex-shrink-0 border border-gray-100">
-                          {t.image ? (
-                            <img src={t.image} alt={t.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs text-gray-500 font-bold">{t.name.substring(0, 2)}</div>
-                          )}
-                        </div>
-
-                        {/* Info */}
-                        <div className="flex-1">
-                          <p className={`text-sm font-bold ${isSelected ? 'text-red-700' : 'text-gray-900'}`}>{t.name}</p>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <span className={`w-2 h-2 rounded-full ${statusColor}`}></span>
-                            <span className="text-xs text-gray-500 font-bold">{statusText || (t.status === 'confirmed' ? 'Available' : (t.status || 'Unknown'))}</span>
-                          </div>                 </div>
-
-                        {isSelected && <span className="text-red-500 font-bold text-lg">✓</span>}
-                      </div>
-                    );
-                  })}
-                  {teammates.length === 0 && (
-                    <div className="p-4 text-center text-sm text-gray-500">Sem dados de colegas.</div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* COM colega */}
-            <div className="relative">
-              <button
-                onClick={() => { setIsWithDropdownOpen(!isWithDropdownOpen); setIsWithoutDropdownOpen(false); }}
-                className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${withTeammates.length > 0 ? 'bg-green-50 border-green-200 text-green-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
-              >
-                {withTeammates.length > 0 ? `Com (${withTeammates.length})` : 'Com Colega'}
-                <span className="text-xs">▼</span>
-              </button>
-
-              {isWithDropdownOpen && (
-                <div className="absolute top-full mt-2 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto left-0">
-                  <div className="p-3 sticky top-0 bg-white border-b border-gray-100 mb-1 z-10">
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Jogos COM:</p>
-                  </div>
-                  {teammates.map(t => {
-                    const isSelected = withTeammates.some(st => st.id === t.id);
-                    let statusColor = "bg-gray-400";
-                    if (t.status === "out") statusColor = "bg-red-500";
-                    else if (t.status === "questionable") statusColor = "bg-orange-500";
-                    else if (t.status === "confirmed" || t.is_starter) statusColor = "bg-green-500";
-                    return (
-                      <div
-                        key={t.id}
-                        onClick={() => {
-                          setWithTeammates(prev =>
-                            prev.find(x => x.id === t.id) ? prev.filter(x => x.id !== t.id) : [...prev, t]
-                          );
-                          setIsWithDropdownOpen(false);
-                        }}
-                        className={`flex items-center gap-3 p-3 cursor-pointer hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0 ${isSelected ? 'bg-green-50' : ''}`}
-                      >
-                        <div className="relative w-10 h-10 rounded-full bg-gray-200 overflow-hidden flex-shrink-0 border border-gray-100">
-                          {t.image
-                            ? <img src={t.image} alt={t.name} className="w-full h-full object-cover" />
-                            : <div className="w-full h-full flex items-center justify-center text-xs text-gray-500 font-bold">{t.name.substring(0, 2)}</div>}
-                        </div>
-                        <div className="flex-1">
-                          <p className={`text-sm font-bold ${isSelected ? 'text-green-700' : 'text-gray-900'}`}>{t.name}</p>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <span className={`w-2 h-2 rounded-full ${statusColor}`}></span>
-                            <span className="text-xs text-gray-500">{t.position || ""}</span>
-                          </div>
-                        </div>
-                        {isSelected && <span className="text-green-500 font-bold text-lg">✓</span>}
-                      </div>
-                    );
-                  })}
-                  {teammates.length === 0 && (
-                    <div className="p-4 text-center text-sm text-gray-500">Sem dados de colegas.</div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Avatar chips para "Sem" e "Com" */}
-            <div className="flex items-center gap-1">
-              {withoutTeammates.map(t => (
-                <div key={`wo-${t.id}`} className="relative group w-9 h-9 rounded-full border-2 border-red-300 bg-gray-200 overflow-hidden shadow-sm">
-                  {t.image ? <img src={t.image} alt={t.name} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-gray-500">{t.name.substring(0, 2)}</div>}
-                  <button onClick={() => setWithoutTeammates(prev => prev.filter(x => x.id !== t.id))} className="absolute inset-0 flex items-center justify-center bg-red-500/80 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity rounded-full">✕</button>
-                </div>
-              ))}
-              {withTeammates.map(t => (
-                <div key={`w-${t.id}`} className="relative group w-9 h-9 rounded-full border-2 border-green-400 bg-gray-200 overflow-hidden shadow-sm">
-                  {t.image ? <img src={t.image} alt={t.name} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-gray-500">{t.name.substring(0, 2)}</div>}
-                  <button onClick={() => setWithTeammates(prev => prev.filter(x => x.id !== t.id))} className="absolute inset-0 flex items-center justify-center bg-red-500/80 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity rounded-full">✕</button>
-                </div>
-              ))}
-            </div>
-
-            {/* Overlay to close dropdowns */}
-            {(isWithoutDropdownOpen || isWithDropdownOpen) && (
-              <div className="fixed inset-0 z-40" onClick={() => { setIsWithoutDropdownOpen(false); setIsWithDropdownOpen(false); }} />
-            )}
-            </>
-            )}
-          </div>
+          <TeammateFilters
+            teammates={teammates}
+            isPremium={isPremium}
+            withoutTeammates={withoutTeammates}
+            setWithoutTeammates={setWithoutTeammates}
+            withTeammates={withTeammates}
+            setWithTeammates={setWithTeammates}
+          />
 
           {/* Prop Line Controls */}
           {propLine && (
