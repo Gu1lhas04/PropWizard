@@ -3,7 +3,7 @@ from datetime import datetime
 import pytest
 
 import models
-from routers.bets import grade_pending_bets
+from services.bet_grading import grade_pending_bets
 
 GAME = "0022600001"
 

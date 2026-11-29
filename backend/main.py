@@ -1,11 +1,13 @@
 import logging
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 import config
 import jobs
 from logging_setup import setup_logging
 from dependencies import require_admin
+from services.errors import ServiceError
 
 # Routers
 from routers import auth
@@ -25,6 +27,12 @@ logger = logging.getLogger(__name__)
 
 # As tarefas agendadas correm no worker (worker.py), não na API.
 app = FastAPI(title="PropWizard API")
+
+
+@app.exception_handler(ServiceError)
+async def service_error_handler(request: Request, exc: ServiceError):
+    """Erros de domínio dos services -> mesmo formato JSON do HTTPException."""
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
 @app.get("/health", tags=["Admin"])
