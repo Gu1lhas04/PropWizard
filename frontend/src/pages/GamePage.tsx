@@ -40,12 +40,11 @@ const GamePage: React.FC = () => {
 
   // Extract YYYY-MM-DD from game_date and compare with today's ET date.
   // Use ET offset to match NBA schedule timezone (prevents off-by-one at midnight).
-  const gameDateStr = gameInfo.game_date
-    ? String(gameInfo.game_date).split("T")[0]
-    : null;
-  const etMs = mountedAt - 4 * 60 * 60 * 1000; // EDT = UTC-4
-  const etDate = new Date(etMs);
-  const todayET = `${etDate.getUTCFullYear()}-${String(etDate.getUTCMonth() + 1).padStart(2, "0")}-${String(etDate.getUTCDate()).padStart(2, "0")}`;
+  // Datas no fuso de Nova Iorque (calendário da NBA), com o horário de verão certo.
+  // O game_date é a hora de início em UTC: um jogo às 21:00 ET já é o dia seguinte em UTC.
+  const etDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" });
+  const gameDateStr = gameInfo.game_date ? etDay.format(new Date(gameInfo.game_date)) : null;
+  const todayET = etDay.format(new Date(mountedAt));
   const isFutureDate = gameDateStr ? gameDateStr > todayET : false;
 
   const isScheduled =
