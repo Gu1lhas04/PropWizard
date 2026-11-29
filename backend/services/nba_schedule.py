@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from models import Game, Team
 from nba_api.stats.endpoints import scoreboardv2
 from nba_api.stats.static import teams as nba_teams
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import time
 from clients.nba_cdn import fetch_cdn_schedule
 
@@ -106,6 +106,39 @@ class NBAScheduleService:
 CDN_SCHEDULE_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json"
 
 
+def sync_tipoff_times(db: Session, data: dict) -> int:
+    """Acerta a hora de início de todos os jogos da BD com o calendário do CDN.
+
+    A carga inicial (ScoreboardV2) só guarda a data (meia-noite de Nova Iorque),
+    por isso os jogos depois da meia-noite em Portugal apareciam no dia anterior.
+    O CDN tem a hora exata em gameDateTimeUTC. Devolve quantos jogos mudaram.
+    """
+    tipoffs: dict[str, datetime] = {}
+    for date_entry in data.get("leagueSchedule", {}).get("gameDates", []):
+        for g in date_entry.get("games", []):
+            gid, raw = g.get("gameId"), g.get("gameDateTimeUTC")
+            if not gid or not raw:
+                continue
+            try:
+                tipoffs[gid] = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+    if not tipoffs:
+        return 0
+
+    changed = 0
+    for game in db.query(Game).filter(Game.nba_game_id.in_(list(tipoffs))).all():
+        tipoff = tipoffs[game.nba_game_id]
+        current = game.game_date
+        if current is not None and current.tzinfo is None:
+            current = current.replace(tzinfo=timezone.utc)
+        if current != tipoff:
+            game.game_date = tipoff
+            changed += 1
+    db.commit()
+    return changed
+
+
 def run_schedule_update_job():
     """
     Scheduled job (every 6h): updates game statuses and scores using the NBA CDN
@@ -119,6 +152,10 @@ def run_schedule_update_job():
     db: Session = SessionLocal()
     try:
         data = fetch_cdn_schedule()
+
+        fixed = sync_tipoff_times(db, data)
+        if fixed:
+            logger.info("Schedule update job: hora de início acertada em %d jogo(s).", fixed)
 
         today = datetime.now()
         past_cutoff = today - timedelta(days=7)

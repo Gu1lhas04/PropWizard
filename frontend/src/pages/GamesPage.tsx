@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useGamesList, useLiveScoreboard } from "../api/queries";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format, addDays } from "date-fns";
@@ -38,21 +38,33 @@ const GamesPage: React.FC = () => {
         navigate(`/games?date=${format(date, "yyyy-MM-dd")}`, { replace: true });
     };
 
-    /** Returns today's date string in Eastern Time (NBA schedule timezone, UTC-5). */
-    function getTodayET(): string {
-        const etMs = mountedAt - 5 * 60 * 60 * 1000;
-        const et = new Date(etMs);
-        return `${et.getUTCFullYear()}-${String(et.getUTCMonth() + 1).padStart(2, "0")}-${String(et.getUTCDate()).padStart(2, "0")}`;
-    }
-
-    // Hoje → placar ao vivo (NBA Live API usa ET); outros dias → BD (o backend filtra por data de Lisboa)
+    // Jogos do dia (calendário de Lisboa, da BD). O placar ao vivo da NBA segue o "dia de
+    // jogo" de Nova Iorque e só muda por volta do meio-dia ET — usá-lo como lista fazia
+    // aparecer os jogos de ontem à noite e não os de hoje. Serve só para atualizar
+    // resultado/relógio dos jogos deste dia que estão a decorrer ou acabaram há pouco.
     const dateStr = format(selectedDate, "yyyy-MM-dd");
-    const isToday = dateStr === getTodayET();
-    const live = useLiveScoreboard(false, isToday);
-    const byDate = useGamesList(dateStr, !isToday);
-    const query = isToday ? live : byDate;
-    const games = (query.data ?? []) as Game[];
-    const loading = query.isLoading;
+    const todayStr = format(new Date(mountedAt), "yyyy-MM-dd");
+    const yesterdayStr = format(addDays(new Date(mountedAt), -1), "yyyy-MM-dd");
+    const isRecent = dateStr === todayStr || dateStr === yesterdayStr;
+
+    const byDate = useGamesList(dateStr);
+    const live = useLiveScoreboard(isRecent ? 30_000 : false, isRecent);
+
+    const games = useMemo(() => {
+        const liveById = new Map((live.data ?? []).map((g) => [g.nba_game_id, g]));
+        return ((byDate.data ?? []) as Game[]).map((g) => {
+            const l = liveById.get(g.nba_game_id);
+            if (!l || !l.game_status_id || l.game_status_id < 2) return g;  // por começar: manter a hora da BD
+            return {
+                ...g,
+                status: l.status,
+                game_status_id: l.game_status_id,
+                home_score: l.home_score,
+                visitor_score: l.visitor_score,
+            };
+        });
+    }, [byDate.data, live.data]);
+    const loading = byDate.isLoading;
 
     const dateInputRef = useRef<HTMLInputElement>(null);
 
