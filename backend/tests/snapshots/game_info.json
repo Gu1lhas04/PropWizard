@@ -1,0 +1,14 @@
+{
+ "game_date": "2026-01-15T00:00:00",
+ "home_score": null,
+ "home_team_id": 1610612747,
+ "home_team_image": "lal.png",
+ "home_team_name": "Los Angeles Lakers",
+ "id": 8,
+ "nba_game_id": "0022600010",
+ "status": "7:30 pm ET",
+ "visitor_score": null,
+ "visitor_team_id": 1610612738,
+ "visitor_team_image": "bos.png",
+ "visitor_team_name": "Boston Celtics"
+}

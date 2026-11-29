@@ -1,0 +1,38 @@
+{
+ "away_team": "Boston Celtics",
+ "game_date": "2026-01-15",
+ "game_id": 22600010,
+ "home_team": "Los Angeles Lakers",
+ "lineups": {
+  "away_players": [
+   {
+    "db_name": "Jayson Tatum",
+    "image_url": "1628369.png",
+    "name": "J. Tatum",
+    "player_id": 1628369,
+    "position": "SF"
+   },
+   {
+    "name": "Desconhecido Total",
+    "position": "C"
+   }
+  ],
+  "home_players": [
+   {
+    "db_name": "LeBron James",
+    "image_url": "2544.png",
+    "name": "LeBron James",
+    "player_id": 2544,
+    "position": "SF"
+   },
+   {
+    "db_name": "Anthony Davis",
+    "image_url": "203076.png",
+    "name": "A. Davis",
+    "player_id": 203076,
+    "position": "PF"
+   }
+  ],
+  "status": "expected"
+ }
+}

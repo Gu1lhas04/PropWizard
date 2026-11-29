@@ -9,6 +9,7 @@ from database import get_db
 from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
 from dependencies import get_current_user, is_premium, require_admin
+from services.markets import STAT_MAP
 import logging
 
 logger = logging.getLogger(__name__)
@@ -17,19 +18,7 @@ ANALYSIS_CACHE_TTL = 2 * 3600  # 2 horas (fallback — normalmente invalidado pe
 
 router = APIRouter(prefix="/props", tags=["props"])
 
-# Mapping of stat types to their keys in GameLog
-STAT_MAP = {
-    "player_points": {"key": "pts", "label": "PTS"},
-    "player_rebounds": {"key": "reb", "label": "REB"},
-    "player_assists": {"key": "ast", "label": "AST"},
-    "player_threes": {"key": "fg3m", "label": "3PM"},
-    "player_blocks": {"key": "blk", "label": "BLK"},
-    "player_steals": {"key": "stl", "label": "STL"},
-    "player_points_rebounds_assists": {"key": "pts_ast_reb", "label": "PTS+AST+REB"},
-    "player_points_assists": {"key": "pts_ast", "label": "PTS+AST"},
-    "player_points_rebounds": {"key": "pts_reb", "label": "PTS+REB"},
-    "player_rebounds_assists": {"key": "ast_reb", "label": "REB+AST"},
-}
+# Mercados suportados: services/markets.py
 
 
 class PropAnalysis(BaseModel):

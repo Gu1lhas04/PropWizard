@@ -1,0 +1,28 @@
+[
+ {
+  "actionType": "2pt",
+  "clock": "PT11M40.00S",
+  "description": "James Layup",
+  "period": 1,
+  "personId": 2544,
+  "playerName": "L. James",
+  "shotResult": "Made",
+  "subType": "Layup",
+  "teamId": 1610612747,
+  "x": 5.1,
+  "y": 49.2
+ },
+ {
+  "actionType": "3pt",
+  "clock": "PT11M20.00S",
+  "description": "MISS Tatum 3PT",
+  "period": 1,
+  "personId": 1628369,
+  "playerName": "J. Tatum",
+  "shotResult": "Missed",
+  "subType": "Jump Shot",
+  "teamId": 1610612738,
+  "x": 80.0,
+  "y": 10.0
+ }
+]

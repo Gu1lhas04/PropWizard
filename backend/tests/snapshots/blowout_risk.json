@@ -1,0 +1,44 @@
+{
+ "avg_margin": 12.2,
+ "blowout_risk_pct": 60.1,
+ "factors": {
+  "blowout_history": {
+   "dog_blowout_loss_pct": 60.0,
+   "fav_blowout_win_pct": 16.7,
+   "score": 38.4
+  },
+  "home_advantage": {
+   "home_margin_home": 0.7,
+   "score": 43.5,
+   "visitor_margin_away": -8.0
+  },
+  "net_ppg_gap": {
+   "home_net_ppg": 1.5,
+   "score": 80.7,
+   "visitor_net_ppg": -10.6
+  },
+  "recent_form": {
+   "home_last10_pct": 0.5,
+   "score": 50.0,
+   "visitor_last10_pct": 0.2
+  },
+  "win_pct_gap": {
+   "home_win_pct": 0.5,
+   "score": 75.0,
+   "visitor_win_pct": 0.2
+  }
+ },
+ "game_id": 8,
+ "home_team": {
+  "id": 1610612747,
+  "image": "lal.png",
+  "name": "Los Angeles Lakers"
+ },
+ "risk_label": "MÉDIO",
+ "sample_size": 11,
+ "visitor_team": {
+  "id": 1610612738,
+  "image": "bos.png",
+  "name": "Boston Celtics"
+ }
+}

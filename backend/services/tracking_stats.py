@@ -1,3 +1,4 @@
+from services.season import current_season
 import time
 from nba_api.stats.endpoints import leaguedashptstats
 import pandas as pd
@@ -35,7 +36,7 @@ class TrackingStatsService:
         try:
             dash = leaguedashptstats.LeagueDashPtStats(
                 pt_measure_type=measure_type,
-                season="2025-26",
+                season=current_season(),
                 season_type_all_star='Regular Season',
                 player_or_team='Player',
                 per_mode_simple='PerGame',

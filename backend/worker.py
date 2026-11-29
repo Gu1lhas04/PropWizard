@@ -40,7 +40,7 @@ def refresh_live_games() -> None:
 
 
 def grade_bets() -> None:
-    from routers.bets import run_grading_job
+    from services.bet_grading import run_grading_job
     run_grading_job()
 
 
