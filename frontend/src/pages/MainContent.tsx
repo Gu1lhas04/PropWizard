@@ -295,7 +295,13 @@ function formatLocalTime(status: string, gameDateStr: string): string {
     });
   }
 
-  // Formato da DB: "7:30 pm ET" ou "10:00 pm ET"
+  // A BD guarda a hora de início em UTC (ex: 2026-11-29T20:30:00+00:00): usar diretamente
+  const tipoff = new Date(gameDateStr);
+  if (!isNaN(tipoff.getTime()) && (tipoff.getUTCHours() !== 0 || tipoff.getUTCMinutes() !== 0)) {
+    return tipoff.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // Jogos antigos sem hora na BD: converter o texto "7:30 pm ET"
   const match = status.match(/^(\d{1,2}):(\d{2})\s*(am|pm)\s*ET$/i);
   if (match) {
     let h = parseInt(match[1]);
@@ -304,18 +310,17 @@ function formatLocalTime(status: string, gameDateStr: string): string {
     if (ampm === "pm" && h !== 12) h += 12;
     if (ampm === "am" && h === 12) h = 0;
 
-    // Determinar offset ET: EDT (UTC-4) de Março a Novembro, EST (UTC-5) resto
-    const dateOnly = String(gameDateStr).split("T")[0];
-    const month = parseInt(dateOnly.split("-")[1]);
-    const etOffset = month >= 3 && month <= 11 ? 4 : 5;
+    // Offset de Nova Iorque nesse dia (EST −5 / EDT −4), calculado pelo browser.
+    // (Antes assumia EDT de março a novembro inteiros — o horário de verão acaba
+    // no 1º domingo de novembro, por isso os jogos ficavam uma hora mais cedo.)
+    const [year, mo, day] = String(gameDateStr).split("T")[0].split("-").map(Number);
+    const noonUtc = new Date(Date.UTC(year, mo - 1, day, 12));
+    const nyNoon = Number(new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", hour: "numeric", hour12: false,
+    }).format(noonUtc));
+    const etOffset = 12 - nyNoon;  // 5 no inverno, 4 no verão
 
-    // Construir data UTC
-    const [year, mo, day] = dateOnly.split("-").map(Number);
-    let utcH = h + etOffset;
-    let utcDay = day;
-    if (utcH >= 24) { utcH -= 24; utcDay += 1; }
-
-    const utcDate = new Date(Date.UTC(year, mo - 1, utcDay, utcH, m));
+    const utcDate = new Date(Date.UTC(year, mo - 1, day, h + etOffset, m));
     return utcDate.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
   }
 
