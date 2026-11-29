@@ -1,3 +1,4 @@
+import { API_URL } from "../../lib/api";
 import React, { useEffect, useState } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
@@ -46,8 +47,8 @@ const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
       try {
         // Fetch props for both teams using the working /props/analysis endpoint
         const [homeRes, visitorRes] = await Promise.all([
-          fetch(`http://localhost:8082/props/analysis?team_id=${homeTeamId}`),
-          fetch(`http://localhost:8082/props/analysis?team_id=${visitorTeamId}`),
+          fetch(`${API_URL}/props/analysis?team_id=${homeTeamId}`),
+          fetch(`${API_URL}/props/analysis?team_id=${visitorTeamId}`),
         ]);
 
         const allProps: PropItem[] = [];

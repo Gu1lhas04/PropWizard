@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PlayerListItem from "@/components/PlayerListItem";
@@ -27,7 +28,7 @@ const PlayersListPage: React.FC = () => {
     try {
       setLoading(true);
       const skip = reset ? 0 : page * LIMIT;
-      let url = `http://localhost:8082/players/?skip=${skip}&limit=${LIMIT}`;
+      let url = `${API_URL}/players/?skip=${skip}&limit=${LIMIT}`;
       if (selectedLetter) {
         url += `&letter=${selectedLetter}`;
       }

@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useEffect, useState } from "react";
 
 interface ZoneData {
@@ -14,7 +15,7 @@ interface DefZoneResponse {
   zones: ZoneData[];
 }
 
-const API_BASE = "http://localhost:8082";
+const API_BASE = API_URL;
 
 // Cores invertidas: vermelho = equipa sofre muito aqui (vulnerabilidade)
 //                   azul    = equipa defende bem aqui

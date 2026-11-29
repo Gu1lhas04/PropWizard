@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 interface User {
@@ -22,7 +23,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   const refresh = async () => {
     try {
-      const res = await fetch("http://localhost:8082/api/auth/me", { credentials: "include" });
+      const res = await fetch(`${API_URL}/api/auth/me`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setUser(data);

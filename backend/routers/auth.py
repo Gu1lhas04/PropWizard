@@ -7,6 +7,8 @@ from googleapiclient.discovery import build
 from utils.jwt_utils import create_access_token, verify_access_token
 from database import get_db
 from models import User
+from dependencies import effective_tier
+import config
 import bcrypt
 import os
 
@@ -104,8 +106,8 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
     token = create_access_token({"sub": str(user.id)})
 
     # Redireciona e guarda cookie
-    response = RedirectResponse(url="http://localhost:5173/dashboard")
-    response.set_cookie(key="token", value=token, httponly=True, secure=False, samesite="lax")
+    response = RedirectResponse(url=f"{config.FRONTEND_URL}/dashboard")
+    response.set_cookie(key="token", value=token, httponly=True, secure=config.COOKIE_SECURE, samesite=config.COOKIE_SAMESITE)
     return response
 
 # =============================================================================
@@ -125,7 +127,7 @@ def register(user: UserRegister, db: Session = Depends(get_db)):
 @router.post("/email/login")
 def login(user: UserLogin, db: Session = Depends(get_db)):
     db_user = db.query(User).filter(User.email == user.email).first()
-    if not db_user or not verify_password(user.password, db_user.password):
+    if not db_user or not db_user.password or not verify_password(user.password, db_user.password):
         raise HTTPException(status_code=401, detail="Email ou password inválidos")
 
     token = create_access_token({"sub": str(db_user.id)})
@@ -135,8 +137,8 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
         key="token",
         value=token,
         httponly=True,
-        secure=False,
-        samesite="lax"
+        secure=config.COOKIE_SECURE,
+        samesite=config.COOKIE_SAMESITE
     )
     return response
 
@@ -150,8 +152,8 @@ def logout(request: Request):
     response.delete_cookie(
         key="token",
         httponly=True,
-        secure=False,
-        samesite="lax"
+        secure=config.COOKIE_SECURE,
+        samesite=config.COOKIE_SAMESITE
     )
     return response
 
@@ -173,6 +175,6 @@ def get_me(request: Request, db: Session = Depends(get_db)):
     return {
         "id": user.id,
         "email": user.email,
-        "subscription_tier": user.subscription_tier,
+        "subscription_tier": effective_tier(user),
         "subscription_expires_at": user.subscription_expires_at.isoformat() if user.subscription_expires_at else None,
     }

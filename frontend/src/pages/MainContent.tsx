@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -369,7 +370,7 @@ const MainContent: React.FC = () => {
     // Upcoming games from DB — fetched once on mount
     const fetchUpcoming = async (liveIds: Set<string>) => {
       try {
-        const res = await fetch('http://localhost:8082/games/');
+        const res = await fetch(`${API_URL}/games/`);
         if (!res.ok) return;
         const all: Game[] = await res.json();
         const now = Date.now();
@@ -391,7 +392,7 @@ const MainContent: React.FC = () => {
     // Fetch live scores from NBA Live API (real-time, today only)
     const fetchLive = async () => {
       try {
-        const res = await fetch('http://localhost:8082/live-scoreboard');
+        const res = await fetch(`${API_URL}/live-scoreboard`);
         if (!res.ok) return;
         const json = await res.json();
         const games: Game[] = json.games || [];
@@ -411,7 +412,7 @@ const MainContent: React.FC = () => {
 
     const fetchTopProps = async () => {
       try {
-        const res = await fetch('http://localhost:8082/props/analysis?lookback=10', {
+        const res = await fetch(`${API_URL}/props/analysis?lookback=10`, {
           credentials: "include",
         });
         if (res.ok) {

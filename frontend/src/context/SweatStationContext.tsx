@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import {
   createContext,
   useContext,
@@ -97,7 +98,7 @@ interface SweatStationContextValue {
 
 const SweatStationContext = createContext<SweatStationContextValue | null>(null);
 
-const API_BASE = "http://localhost:8082";
+const API_BASE = API_URL;
 const HISTORY_POLL_MS = 30_000;
 const LIVE_POLL_MS = 12_000;
 

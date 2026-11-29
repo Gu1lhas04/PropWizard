@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useEffect, useState } from "react";
 
 interface StatBlock {
@@ -49,7 +50,7 @@ export default function DominoEffect({ playerId, playerName }: DominoEffectProps
   useEffect(() => {
     setLoading(true);
     setError(null);
-    fetch(`http://localhost:8082/stats/player/${playerId}/domino-effect`)
+    fetch(`${API_URL}/stats/player/${playerId}/domino-effect`)
       .then((res) => {
         if (!res.ok) throw new Error("Erro ao carregar dados");
         return res.json();

@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -12,7 +13,7 @@ const ProtectedRoute: React.FC<Props> = ({ children }) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const res = await fetch("http://localhost:8082/api/auth/me", {
+        const res = await fetch(`${API_URL}/api/auth/me`, {
           credentials: "include", // envia cookies HttpOnly
         });
 

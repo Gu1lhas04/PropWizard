@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useState } from "react";
 import logo from "../assets/logo.png";
 import { FiLogOut } from "react-icons/fi";
@@ -20,7 +21,7 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
 
   const handleLogout = async () => {
     try {
-      await fetch("http://localhost:8082/api/auth/logout", {
+      await fetch(`${API_URL}/api/auth/logout`, {
         method: "POST",
         credentials: "include",
       });

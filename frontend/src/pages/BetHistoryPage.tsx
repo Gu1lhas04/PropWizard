@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useEffect, useState, useMemo } from "react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -47,7 +48,7 @@ export default function BetHistoryPage() {
     useEffect(() => {
         async function fetchHistory() {
             try {
-                const res = await fetch("http://localhost:8082/bets/history", { credentials: "include" });
+                const res = await fetch(`${API_URL}/bets/history`, { credentials: "include" });
                 if (res.ok) {
                     const data = await res.json();
                     setBets(data);

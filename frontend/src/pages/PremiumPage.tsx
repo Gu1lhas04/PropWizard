@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useState } from "react";
 import { useUser } from "@/context/UserContext";
 import { FiCheck, FiZap, FiClock, FiCalendar } from "react-icons/fi";
@@ -100,7 +101,7 @@ export default function PremiumPage() {
     setLoading(planId);
     setError("");
     try {
-      const res = await fetch("http://localhost:8082/payments/checkout", {
+      const res = await fetch(`${API_URL}/payments/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -123,7 +124,7 @@ export default function PremiumPage() {
   const handleManage = async () => {
     setLoading("portal");
     try {
-      const res = await fetch("http://localhost:8082/payments/portal", {
+      const res = await fetch(`${API_URL}/payments/portal`, {
         method: "POST",
         credentials: "include",
       });

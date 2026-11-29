@@ -1,3 +1,4 @@
+import { API_URL } from "../../lib/api";
 import React, { useEffect, useState } from "react";
 
 interface Player {
@@ -174,7 +175,7 @@ const LineupsSidebar: React.FC<LineupsSidebarProps> = ({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`http://localhost:8082/games/${gameId}/lineups`);
+        const res = await fetch(`${API_URL}/games/${gameId}/lineups`);
         if (!res.ok) throw new Error("Failed to fetch lineups");
         const data = await res.json();
         setLineups(data.lineups);

@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 // TeamPage.tsx
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -44,7 +45,7 @@ const TeamPage: React.FC = () => {
   useEffect(() => {
     const fetchTeam = async () => {
       try {
-        const res = await fetch(`http://localhost:8082/teams/${id}`);
+        const res = await fetch(`${API_URL}/teams/${id}`);
         if (!res.ok) throw new Error("Erro ao carregar detalhes da equipa");
         const data: Team = await res.json();
         setTeam(data);
