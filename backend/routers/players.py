@@ -2,6 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from database import get_db
 from models import Player
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/players", tags=["Players"])
 
@@ -117,7 +120,7 @@ def get_teammates(player_id: int, db: Session = Depends(get_db)):
                 }
 
     except Exception as e:
-        print(f"Error fetching lineups for teammates: {e}")
+        logger.warning(f"Error fetching lineups for teammates: {e}")
         status_map = {}
 
     result = []

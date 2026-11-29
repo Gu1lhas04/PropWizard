@@ -8,6 +8,9 @@ from services.lineups_scraper import get_lineups_for_teams
 from nba_api.stats.endpoints import boxscoretraditionalv2, scoreboardv2
 import json
 import time
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/games", tags=["Games"])
 
@@ -150,9 +153,9 @@ def _update_scores_for_date(db: Session, target_date: date):
                 db_game.status = "Final"
 
         db.commit()
-        print(f"Updated scores for {target_date}")
+        logger.info(f"Updated scores for {target_date}")
     except Exception as e:
-        print(f"Error updating scores for {target_date}: {e}")
+        logger.warning(f"Error updating scores for {target_date}: {e}")
         db.rollback()
 
 
@@ -652,7 +655,7 @@ def get_game_boxscore(game_id: int, db: Session = Depends(get_db)):
             }
         }
     except Exception as e:
-        print(f"Error fetching boxscore: {e}")
+        logger.warning(f"Error fetching boxscore: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/{game_id}/shots")
@@ -693,7 +696,7 @@ def get_game_shots(game_id: int, db: Session = Depends(get_db)):
         return shots
         
     except Exception as e:
-        print(f"Error fetching shots: {e}")
+        logger.warning(f"Error fetching shots: {e}")
         raise HTTPException(status_code=500, detail=f"Error fetching boxscore: {str(e)}")
 
 @router.get("/{game_id}/playbyplay")
@@ -814,7 +817,7 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
             }
 
         except Exception as e:
-            print(f"Live endpoint failed, trying playbyplayv2: {e}")
+            logger.warning(f"Live endpoint failed, trying playbyplayv2: {e}")
             # Fallback to playbyplayv2 (for past games)
             from nba_api.stats.endpoints import playbyplayv2
             pbp = playbyplayv2.PlayByPlayV2(game_id=nba_game_id)
@@ -936,7 +939,7 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
             }
 
     except Exception as e:
-        print(f"Error fetching play-by-play: {e}")
+        logger.warning(f"Error fetching play-by-play: {e}")
         raise HTTPException(status_code=500, detail=f"Error fetching play-by-play: {str(e)}")
 
 

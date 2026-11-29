@@ -57,7 +57,7 @@ class NBAScheduleService:
         """
         today = datetime.now()
 
-        print(f"Updating schedule for {days} days (offset={start_offset}) starting {today.strftime('%Y-%m-%d')}")
+        logger.info(f"Updating schedule for {days} days (offset={start_offset}) starting {today.strftime('%Y-%m-%d')}")
 
         for i in range(start_offset, days):
             date_obj = today + timedelta(days=i)
@@ -69,7 +69,7 @@ class NBAScheduleService:
                 games_data = board.game_header.get_dict()['data']
                 
                 if not games_data:
-                    print(f"No games found for {date_str}")
+                    logger.info(f"No games found for {date_str}")
                     continue
 
                 for g in games_data:
@@ -103,7 +103,7 @@ class NBAScheduleService:
                                 visitor_score=None,
                             )
                             self.db.add(game)
-                            print(f"Saved game: {visitor.name} @ {home.name} on {date_str}")
+                            logger.info(f"Saved game: {visitor.name} @ {home.name} on {date_str}")
                     else:
                         # Update status if needed
                         if game.status != status_text:
@@ -113,7 +113,7 @@ class NBAScheduleService:
                 time.sleep(0.6) # Rate limit
 
             except Exception as e:
-                print(f"Error fetching schedule for {date_str}: {e}")
+                logger.warning(f"Error fetching schedule for {date_str}: {e}")
                 self.db.rollback()
 
 

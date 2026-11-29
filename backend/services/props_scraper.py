@@ -1,5 +1,8 @@
 import time
 from bs4 import BeautifulSoup
+import logging
+
+logger = logging.getLogger(__name__)
 
 URL_PRINCIPAL = "https://www.covers.com/sport/basketball/nba/odds"
 
@@ -15,7 +18,7 @@ def fechar_popup_mlb(page):
     except: pass
 
 def preparar_pagina_do_jogo(page):
-    print("   -> A preparar página...")
+    logger.info("   -> A preparar página...")
     
     # 1. Tentar clicar na aba "Player Props" se ela existir (muito comum na página /odds)
     try:
@@ -61,7 +64,7 @@ def buscar_jogos_validos():
     links_jogos = []
 
     with sync_playwright() as p:
-        print(f"📡 Acedendo à lista: {URL_PRINCIPAL}")
+        logger.info(f"📡 Acedendo à lista: {URL_PRINCIPAL}")
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
         
@@ -73,14 +76,14 @@ def buscar_jogos_validos():
             time.sleep(1)
             html = page.content()
         except Exception as e:
-            print(f"Erro lista: {e}")
+            logger.warning(f"Erro lista: {e}")
             browser.close()
             return []
         browser.close()
 
     soup = BeautifulSoup(html, 'html.parser')
     linhas = soup.find_all('tr', class_='oddsGameRow')
-    print(f"🔎 Analisando {len(linhas)} linhas...")
+    logger.info(f"🔎 Analisando {len(linhas)} linhas...")
 
     for row in linhas:
         try:
@@ -108,7 +111,7 @@ def buscar_jogos_validos():
                 # Agora ele mantém o link original (que deve terminar em /odds)
                 
                 if url_final not in links_jogos:
-                    print(f"   ✅ Jogo Válido: {url_final}")
+                    logger.info(f"   ✅ Jogo Válido: {url_final}")
                     links_jogos.append(url_final)
                     
         except: continue
@@ -121,7 +124,7 @@ def buscar_jogos_validos():
 def extrair_props_do_jogo(url):
     dados = []
     from playwright.sync_api import sync_playwright
-    print(f"\n🚀 A processar: {url}") # Confirma no terminal se termina em /odds
+    logger.info(f"\n🚀 A processar: {url}") # Confirma no terminal se termina em /odds
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -138,7 +141,7 @@ def extrair_props_do_jogo(url):
             time.sleep(2)
             html = page.content()
         except Exception as e:
-            print(f"   ❌ Erro: {e}")
+            logger.warning(f"   ❌ Erro: {e}")
             browser.close()
             return []
         browser.close()
@@ -150,10 +153,10 @@ def extrair_props_do_jogo(url):
     market_blocks = soup.find_all('header', class_='card-header')
     
     if not market_blocks:
-        print("   ⚠️ Aviso: 0 mercados encontrados. Confirma se o jogo tem Props disponíveis.")
+        logger.warning("   ⚠️ Aviso: 0 mercados encontrados. Confirma se o jogo tem Props disponíveis.")
         return []
 
-    print(f"   -> {len(market_blocks)} mercados encontrados.")
+    logger.info(f"   -> {len(market_blocks)} mercados encontrados.")
 
     for header in market_blocks:
         try:
@@ -199,7 +202,7 @@ if __name__ == "__main__":
     links = buscar_jogos_validos()
     
     if links:
-        print(f"\n🎯 A iniciar extração de {len(links)} jogos...")
+        logger.info(f"\n🎯 A iniciar extração de {len(links)} jogos...")
         tudo = []
         for link in links:
             # Processa o link tal e qual como veio (com /odds)
@@ -208,14 +211,14 @@ if __name__ == "__main__":
             time.sleep(2)
             
         if tudo:
-            print("\n" + "="*100)
-            print(f"{'JOGADOR':<25} | {'MERCADO':<25} | {'OVER':<15} | {'UNDER':<15}")
-            print("="*100)
+            logger.info("\n" + "="*100)
+            logger.info(f"{'JOGADOR':<25} | {'MERCADO':<25} | {'OVER':<15} | {'UNDER':<15}")
+            logger.info("="*100)
             for d in tudo:
                 p = d['Jogador'][:24]
                 m = d['Mercado'][:24]
-                print(f"{p:<25} | {m:<25} | {d['Over']:<15} | {d['Under']:<15}")
+                logger.info(f"{p:<25} | {m:<25} | {d['Over']:<15} | {d['Under']:<15}")
         else:
-            print("Sem dados.")
+            logger.info("Sem dados.")
     else:
-        print("Sem jogos válidos.")
+        logger.info("Sem jogos válidos.")

@@ -9,6 +9,9 @@ from database import get_db
 from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
 from dependencies import get_current_user, is_premium
+import logging
+
+logger = logging.getLogger(__name__)
 
 ANALYSIS_CACHE_TTL = 2 * 3600  # 2 horas (fallback — normalmente invalidado pelo scheduler)
 
@@ -440,7 +443,7 @@ def refresh_props(db: Session = Depends(get_db)):
             updated_count += 1
             games_updated.append(f"{away_team} @ {home_team}")
         except Exception as e:
-            print(f"Error updating game {game_id}: {e}")
+            logger.warning(f"Error updating game {game_id}: {e}")
             
     return {
         "message": "Props updated successfully",

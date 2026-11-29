@@ -1,6 +1,9 @@
 import time
 from nba_api.stats.endpoints import leaguedashptstats
 import pandas as pd
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Cache de dados válidos: { measure_type: { 'timestamp': float, 'df': DataFrame } }
 _CACHE = {}
@@ -45,7 +48,7 @@ class TrackingStatsService:
                 _FAIL_CACHE.pop(measure_type, None)
                 return df
         except Exception as e:
-            print(f"Error fetching LeagueDashPtStats ({measure_type}): {e}")
+            logger.warning(f"Error fetching LeagueDashPtStats ({measure_type}): {e}")
             _FAIL_CACHE[measure_type] = now
             return None
         return None
