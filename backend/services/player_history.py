@@ -27,7 +27,6 @@ def player_history(
     player_id = player.id
     service = NBAStatsService(db)
 
-    has_logs = db.query(PlayerGameLog).filter(PlayerGameLog.player_id == player_id).first()
 
     # Retorna histórico com filtros
     history = service.get_player_history(
@@ -108,7 +107,8 @@ def player_history(
         "opponents": opponents,
         "next_game": next_game_data,
         "tracking_stats": tracking_stats,
-        # a carregar = ainda sem jogos E o worker ainda não os foi buscar com sucesso
-        # (um jogador que não jogou esta época não fica "a carregar" para sempre)
-        "fetching": not has_logs and not cache_get(f"gamelog_updated:{player_id}"),
+        # a carregar = o worker ainda não trouxe a época completa. Pode já haver alguns
+        # jogos (do resumo diário de resultados) — o frontend mostra-os e volta a pedir.
+        # Um jogador que não jogou esta época deixa de estar "a carregar" quando o worker confirma.
+        "fetching": not cache_get(f"gamelog_updated:{player_id}"),
     }

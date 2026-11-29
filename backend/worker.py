@@ -1,7 +1,7 @@
-"""Worker: corre as tarefas agendadas fora da API.
+﻿"""Worker: corre as tarefas agendadas fora da API.
 
-É o único processo que vai buscar dados à NBA e aos sites de props de forma
-periódica. A API só lê da BD e do Redis.
+Ã‰ o Ãºnico processo que vai buscar dados Ã  NBA e aos sites de props de forma
+periÃ³dica. A API sÃ³ lÃª da BD e do Redis.
 
 Uso: python worker.py
 """
@@ -14,7 +14,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 
 import config  # noqa: F401  (carrega o .env)
 import jobs
-from cache import release_lock, run_once_per, try_lock
+from cache import cache_set, release_lock, run_once_per, try_lock
 from logging_setup import setup_logging
 
 setup_logging()
@@ -24,14 +24,14 @@ logger = logging.getLogger("worker")
 # --- tarefas -----------------------------------------------------------------
 
 def refresh_live_games() -> None:
-    """Mantém quentes no Redis o placar e os jogos a decorrer."""
+    """MantÃ©m quentes no Redis o placar e os jogos a decorrer."""
     from clients import nba_live
 
     board = nba_live.refresh_scoreboard()
     for game in board.get("scoreboard", {}).get("games", []):
         game_id = game.get("gameId")
         status = game.get("gameStatus")
-        # jogos a decorrer: sempre; terminados: uma última vez (ficam em cache 6h)
+        # jogos a decorrer: sempre; terminados: uma Ãºltima vez (ficam em cache 6h)
         if status == 2 or (status == 3 and run_once_per(f"final_warm:{game_id}", 6 * 3600)):
             try:
                 nba_live.refresh_game(game_id)
@@ -64,6 +64,41 @@ def refresh_props() -> None:
     run_props_scrape_job()
 
 
+BACKFILL_PLAYERS_PER_RUN = 100
+
+
+def backfill_player_gamelogs() -> None:
+    """Completa a Ã©poca dos jogadores que sÃ³ tÃªm alguns jogos (vindos do resumo diÃ¡rio),
+    comeÃ§ando pelos que tÃªm menos. Assim o grÃ¡fico jÃ¡ estÃ¡ completo quando alguÃ©m o abre."""
+    from sqlalchemy import func
+
+    from cache import cache_get
+    from database import SessionLocal
+    from models import Player, PlayerGameLog
+    from services.nba_stats import NBAStatsService
+
+    db = SessionLocal()
+    try:
+        counts = (
+            db.query(Player.id, func.count(PlayerGameLog.id))
+            .outerjoin(PlayerGameLog, PlayerGameLog.player_id == Player.id)
+            .filter(Player.team_id.isnot(None))
+            .group_by(Player.id)
+            .order_by(func.count(PlayerGameLog.id).asc(), Player.id.asc())
+            .all()
+        )
+        todo = [pid for pid, _ in counts if not cache_get(f"backfilled:{pid}")][:BACKFILL_PLAYERS_PER_RUN]
+        service = NBAStatsService(db)
+        done = 0
+        for pid in todo:
+            if service.update_player_gamelog(pid, force=True):
+                cache_set(f"backfilled:{pid}", 1, 24 * 3600)
+                done += 1
+        logger.info("Backfill de gamelogs: %d/%d jogadores atualizados", done, len(todo))
+    finally:
+        db.close()
+
+
 def refresh_tracking() -> None:
     from services.tracking_stats import TrackingStatsService
     TrackingStatsService().refresh()
@@ -84,7 +119,7 @@ GAMELOG_ATTEMPTS = 3
 
 
 def _handle_player_gamelog(player_id: int) -> None:
-    """Gamelogs de um jogador; o stats.nba.com falha de forma intermitente → até 3 tentativas."""
+    """Gamelogs de um jogador; o stats.nba.com falha de forma intermitente â†’ atÃ© 3 tentativas."""
     from services.nba_stats import NBAStatsService
     for attempt in range(GAMELOG_ATTEMPTS):
         ok = _with_db(lambda db: NBAStatsService(db).update_player_gamelog(int(player_id), force=attempt > 0))
@@ -132,7 +167,7 @@ REQUEST_HANDLERS = {
 
 
 def process_nba_requests(max_items: int = 5) -> int:
-    """Processa os pedidos da API à NBA. Devolve quantos tratou."""
+    """Processa os pedidos da API Ã  NBA. Devolve quantos tratou."""
     import nba_requests
     done = 0
     for item in nba_requests.pop(max_items):
@@ -150,7 +185,7 @@ def process_nba_requests(max_items: int = 5) -> int:
     return done
 
 
-# id -> (função, intervalo em segundos, correr logo ao arrancar, lock em segundos)
+# id -> (funÃ§Ã£o, intervalo em segundos, correr logo ao arrancar, lock em segundos)
 JOBS = {
     "refresh_live":     (refresh_live_games, 10,        True,  60),
     "grade_bets":       (grade_bets,         5 * 60,    False, 15 * 60),
@@ -160,6 +195,7 @@ JOBS = {
     "refresh_props":    (refresh_props,      30 * 60,   False, 25 * 60),
     "nba_requests":     (process_nba_requests, 3,       True,  5 * 60),
     "refresh_tracking": (refresh_tracking,   4 * 3600,  True,  30 * 60),
+    "backfill_gamelogs": (backfill_player_gamelogs, 15 * 60, True, 14 * 60),
 }
 assert set(JOBS) == set(jobs.JOB_IDS)
 
@@ -170,20 +206,20 @@ _held_locks: set[str] = set()
 
 def release_held_locks() -> None:
     """Liberta os locks deste processo. Chamado ao parar o worker: sem isto, um
-    restart a meio de uma tarefa deixava o lock preso até expirar (até 1h) e a
-    tarefa (ex: a fila de pedidos à NBA) ficava parada esse tempo todo."""
+    restart a meio de uma tarefa deixava o lock preso atÃ© expirar (atÃ© 1h) e a
+    tarefa (ex: a fila de pedidos Ã  NBA) ficava parada esse tempo todo."""
     for key in list(_held_locks):
         release_lock(key)
         _held_locks.discard(key)
 
 
 def run_job(job_id: str) -> None:
-    """Corre uma tarefa com lock no Redis (nunca duas cópias ao mesmo tempo,
-    mesmo com vários workers) e regista o resultado para o /admin/jobs."""
+    """Corre uma tarefa com lock no Redis (nunca duas cÃ³pias ao mesmo tempo,
+    mesmo com vÃ¡rios workers) e regista o resultado para o /admin/jobs."""
     fn, _, _, lock_ttl = JOBS[job_id]
     lock_key = f"job:{job_id}"
     if not try_lock(lock_key, lock_ttl):
-        logger.info("%s já está a correr noutro processo — a saltar", job_id)
+        logger.info("%s jÃ¡ estÃ¡ a correr noutro processo â€” a saltar", job_id)
         return
     _held_locks.add(lock_key)
     start = time.monotonic()
@@ -202,7 +238,7 @@ def build_scheduler() -> BlockingScheduler:
     scheduler = BlockingScheduler(timezone=timezone.utc)
     now = datetime.now(timezone.utc)
     for job_id, (_, seconds, run_now, _) in JOBS.items():
-        # atenção: next_run_time=None deixaria a tarefa em pausa — só passar se for para correr já
+        # atenÃ§Ã£o: next_run_time=None deixaria a tarefa em pausa â€” sÃ³ passar se for para correr jÃ¡
         extra = {"next_run_time": now} if run_now else {}
         scheduler.add_job(
             run_job, "interval", seconds=seconds, args=[job_id], id=job_id,
@@ -210,7 +246,7 @@ def build_scheduler() -> BlockingScheduler:
         )
 
     def housekeeping() -> None:
-        # pedidos da API (/admin/...) para correr uma tarefa já
+        # pedidos da API (/admin/...) para correr uma tarefa jÃ¡
         for job_id in JOBS:
             if jobs.pop_trigger(job_id):
                 logger.info("Pedido para correr %s agora", job_id)

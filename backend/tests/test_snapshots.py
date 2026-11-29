@@ -337,7 +337,13 @@ def mundo_stats(mundo, monkeypatch):
 
     from services.nba_stats import NBAStatsService
     from services.tracking_stats import TrackingStatsService
-    monkeypatch.setattr(NBAStatsService, "update_player_gamelog", lambda self, pid, force=False: None)
+    from cache import cache_set
+
+    def fake_update(self, pid, force=False):  # como um sucesso real: marca o jogador como atualizado
+        cache_set(f"gamelog_updated:{pid}", 1, 60)
+        return True
+
+    monkeypatch.setattr(NBAStatsService, "update_player_gamelog", fake_update)
     monkeypatch.setattr(TrackingStatsService, "get_player_tracking_stats",
                         lambda self, pid: {"drives": 12.5, "touches": 70.1})
 
@@ -367,8 +373,8 @@ def test_snapshot_stats(client, mundo_stats, name, url):
 
 def test_snapshot_history_premium(client, mundo_stats, make_user, login):
     login(make_user(tier="premium"))
-    check("stats_history_sem_davis", client.get("/stats/player/2544/history?without_teammate_ids=203076"))
-    check("stats_history_com_reaves", client.get("/stats/player/2544/history?with_teammate_ids=1630559&limit=3"))
+    check("stats_history_sem_davis", get_after_worker(client, "/stats/player/2544/history?without_teammate_ids=203076"))
+    check("stats_history_com_reaves", get_after_worker(client, "/stats/player/2544/history?with_teammate_ids=1630559&limit=3"))
 
 
 def test_shot_zones_usam_cache(client, mundo_stats):

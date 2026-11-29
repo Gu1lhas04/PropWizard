@@ -80,3 +80,38 @@ def test_falha_abre_ligacao_nova(db, lebron, monkeypatch):
     monkeypatch.setattr("time.sleep", lambda s: None)
     NBAStatsService(db).update_player_gamelog(2544)
     assert NBAStatsHTTP.get_session() is not old
+
+
+def test_com_alguns_jogos_continua_a_carregar_ate_o_worker_confirmar(client, db, lebron, monkeypatch):
+    """Jogador com 1 jogo do resumo diário: o site tem de continuar a pedir até ter a época toda."""
+    from datetime import datetime
+    from nba_api.stats.endpoints import playergamelog
+
+    db.add(models.PlayerGameLog(player_id=2544, game_id="0022600001", game_date=datetime(2026, 11, 20),
+                                pts=30, ast=8, reb=7, stl=1, blk=1, tov=2, min=35.0, fg3m=2,
+                                pts_ast=38, pts_reb=37, ast_reb=15, pts_ast_reb=45))
+    db.commit()
+    monkeypatch.setattr(playergamelog, "PlayerGameLog", _empty_gamelog())
+    monkeypatch.setattr("time.sleep", lambda s: None)
+
+    first = client.get("/stats/player/2544/history").json()
+    assert len(first["history"]) == 1 and first["fetching"] is True
+    worker.process_nba_requests()
+    assert client.get("/stats/player/2544/history").json()["fetching"] is False
+
+
+def test_backfill_completa_os_jogadores_com_menos_jogos(db, monkeypatch):
+    from services.nba_stats import NBAStatsService as S
+
+    db.add(models.Team(id=1, name="A"))
+    for pid in (1, 2, 3):
+        db.add(models.Player(id=pid, name=f"P{pid}", team_id=1))
+    db.add(models.Player(id=4, name="Sem equipa"))
+    db.commit()
+    seen = []
+    monkeypatch.setattr(S, "update_player_gamelog", lambda self, pid, force=False: seen.append(pid) or True)
+    monkeypatch.setattr(worker, "BACKFILL_PLAYERS_PER_RUN", 2)
+
+    worker.backfill_player_gamelogs()
+    worker.backfill_player_gamelogs()
+    assert seen == [1, 2, 3]   # 2 + 1, sem repetir, sem o jogador sem equipa
