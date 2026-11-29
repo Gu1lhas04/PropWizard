@@ -19,5 +19,15 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // Providers exportam o hook respetivo no mesmo ficheiro; os componentes shadcn exportam as variantes
+      'react-refresh/only-export-components': ['error', {
+        allowConstantExport: true,
+        allowExportNames: [
+          'useUser', 'useWallet', 'useBetSlip', 'useNotifications', 'useSweatStation', 'useTheme',
+          'badgeVariants', 'buttonVariants',
+        ],
+      }],
+    },
   },
 ])

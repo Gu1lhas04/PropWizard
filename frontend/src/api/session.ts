@@ -51,8 +51,9 @@ export function useLogin() {
   return useMutation({
     mutationFn: (body: Credentials) =>
       api<{ id: number; email: string }>("/api/auth/email/login", { method: "POST", body }),
-    // dados de outra sessão (ou o "sem sessão" em cache) deixam de valer
-    onSuccess: () => qc.clear(),
+    // dados de outra sessão (ou o "sem sessão" em cache) deixam de valer.
+    // resetQueries e não clear(): os providers no topo da app continuam ligados às mesmas queries
+    onSuccess: () => qc.resetQueries(),
   });
 }
 
@@ -66,6 +67,6 @@ export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api<{ message: string }>("/api/auth/logout", { method: "POST" }),
-    onSettled: () => qc.clear(),
+    onSettled: () => qc.resetQueries(),
   });
 }

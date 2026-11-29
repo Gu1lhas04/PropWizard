@@ -226,3 +226,275 @@ export interface GameInfo {
   home_score: number | null;
   visitor_score: number | null;
 }
+
+export interface PlayerListEntry {
+  id: number;
+  name: string;
+  team: string;
+  position: string;
+  imageUrl: string;
+  team_image: string;
+  team_id: number;
+}
+
+export interface SearchPlayer {
+  player_id: number;
+  name: string;
+  image: string;
+  team_name?: string;
+  position?: string;
+  age?: number;
+  height_cm?: number;
+  weight_kg?: number;
+}
+
+export interface SearchTeam {
+  team_id: number;
+  name: string;
+  image: string;
+}
+
+/** Jogo como vem de /live-scoreboard e de /games/ (os campos live só no placar). */
+export interface ScheduleGame {
+  id: number;
+  nba_game_id: string;
+  game_date: string;
+  status: string;
+  game_status_id?: number;
+  live_period?: number;
+  live_clock?: string;
+  home_team: string;
+  home_team_tricode?: string;
+  home_team_image: string | null;
+  home_score: number | null;
+  visitor_team: string;
+  visitor_team_tricode?: string;
+  visitor_team_image: string | null;
+  visitor_score: number | null;
+}
+
+export interface PropOutcome {
+    bookmaker: string;
+    label: string; // Over/Under
+    point: number;
+    price: number;
+    last_updated: string;
+    game_id?: string;
+    opponent_team?: string;
+    opponent_team_id?: number;
+    game_date?: string;
+}
+
+export interface PlayerPropsData {
+    player_name: string;
+    team: string;
+    props: Record<string, PropOutcome[]>;
+}
+
+/** Item de uma aposta como vem de /bets/history. */
+export interface BetHistoryItem {
+  player_id: number;
+  player_name: string;
+  player_image: string | null;
+  team_abbr: string;
+  team_image: string | null;
+  opponent: string;
+  opponent_image: string | null;
+  matchup: string | null;
+  stat_key: string;
+  stat: string;
+  line: number;
+  selection: string;
+  odds: number;
+  result: string | null;
+  game_date: string | null;
+  game_id: string | null;
+}
+
+export interface BetHistoryEntry {
+  id: number;
+  status: string;
+  wager: number;
+  odds: number;
+  payout: number;
+  created_at: string;
+  items: BetHistoryItem[];
+}
+
+/** Stats ao vivo de um jogador (/bets/live-stats), indexado por player_id. */
+export interface LivePlayerStats {
+  pts: number; reb: number; ast: number; stl: number; blk: number; fg3m: number;
+  pts_ast: number; pts_reb: number; ast_reb: number; pts_ast_reb: number;
+  minutes_played: number;
+  game_id: string;
+  game_status: number;
+  period: number;
+  clock: string;
+  player_name: string;
+  [key: string]: number | string;
+}
+
+export interface GameLog {
+  game_id: string;
+  game_date: string;
+  matchup: string;
+  wl: string;
+  min: number | null;
+  pts: number;
+  ast: number;
+  reb: number;
+  stl: number;
+  blk: number;
+  tov: number;
+  fg3m: number;
+  fgm?: number | null;
+  fga?: number | null;
+  fg3a?: number | null;
+  pts_ast: number;
+  pts_reb: number;
+  ast_reb: number;
+  pts_ast_reb: number;
+  opponent_team_abbr: string | null;
+}
+
+export interface PropLine {
+  line: number;
+  over_odds: number;
+  under_odds: number;
+}
+
+export interface PlayerHistoryData {
+  player_name: string;
+  history: GameLog[];
+  prop_lines?: Record<string, PropLine>;
+  opponents?: string[];
+  next_game?: NextGame | null;
+  tracking_stats?: TrackingStats;
+  fetching?: boolean;
+}
+
+export interface Teammate {
+  id: number;
+  name: string;
+  image?: string | null;
+  position?: string | null;
+  status?: string;
+  [key: string]: unknown;
+}
+
+export interface BoxscorePlayer {
+    personId: number;
+    name: string;
+    jerseyNum: string;
+    position: string;
+    starter: boolean;
+    oncourt: boolean;
+    played: boolean;
+    status: string;
+    notPlayingReason: string;
+    notPlayingDescription: string;
+    minutes: string;
+    points: number;
+    rebounds: number;
+    reboundsOffensive: number;
+    reboundsDefensive: number;
+    assists: number;
+    steals: number;
+    blocks: number;
+    turnovers: number;
+    fouls: number;
+    fgM: number;
+    fgA: number;
+    fgPct: number;
+    fg3M: number;
+    fg3A: number;
+    fg3Pct: number;
+    ftM: number;
+    ftA: number;
+    ftPct: number;
+}
+
+export interface BoxscoreTeam {
+    teamId: number;
+    name: string;
+    score: number;
+    players: BoxscorePlayer[];
+}
+
+export interface GameBoxscore {
+    game_id: number;
+    nba_game_id: string;
+    status: string;
+    period: number;
+    clock: string;
+    home_team: BoxscoreTeam;
+    away_team: BoxscoreTeam;
+}
+
+export interface Shot {
+    personId: number;
+    playerName: string;
+    teamId: number;
+    x: number;
+    y: number;
+    shotResult: string;
+    actionType: string;
+    subType: string;
+    period: number;
+    clock: string;
+    description: string;
+}
+
+export interface PlayByPlayAction {
+    actionNumber: number;
+    period: number;
+    clock: string;
+    timeActual: string;
+    teamId: number;
+    teamTricode: string;
+    personId: number;
+    playerName: string;
+    playerNameI: string;
+    actionType: string;
+    subType: string;
+    descriptor: string;
+    description: string;
+    scoreHome: string;
+    scoreAway: string;
+    isFieldGoal?: boolean;
+    shotResult?: string;
+    pointsTotal?: number;
+    assistPersonId?: number;
+    assistPlayerNameInitial?: string;
+    assistTotal?: number;
+    isRebound?: boolean;
+    reboundTotal?: number;
+    reboundDefensiveTotal?: number;
+    reboundOffensiveTotal?: number;
+    isSteal?: boolean;
+    stealPersonId?: number;
+    isBlock?: boolean;
+    blockPersonId?: number;
+    isTurnover?: boolean;
+    turnoverTotal?: number;
+}
+
+export interface NextGame {
+  opponent_team: string | null;
+  opponent_team_id: number | null;
+  opponent_abbr: string | null;
+  opponent_image: string | null;
+  game_date: string | null;
+  game_id: string;
+  is_home: boolean;
+}
+
+export interface TrackingStats {
+  potential_ast?: number;
+  ast?: number;
+  ast_conversion_rate?: number;
+  reb_chances?: number;
+  reb?: number;
+  reb_conversion_rate?: number;
+  adj_reb_chance_pct?: number;
+}

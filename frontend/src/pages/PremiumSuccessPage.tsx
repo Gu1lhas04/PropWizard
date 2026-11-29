@@ -1,18 +1,18 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { FiZap } from "react-icons/fi";
-import { useUser } from "@/context/UserContext";
 
 export default function PremiumSuccessPage() {
   const navigate = useNavigate();
-  const { refresh } = useUser();
+  const qc = useQueryClient();
 
   useEffect(() => {
-    // Atualiza o contexto do utilizador para refletir o novo tier
-    refresh();
+    // Novo tier: voltar a pedir o utilizador e tudo o que dependia do plano
+    qc.invalidateQueries();
     const t = setTimeout(() => navigate("/dashboard"), 4000);
     return () => clearTimeout(t);
-  }, []);
+  }, [qc, navigate]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-6"

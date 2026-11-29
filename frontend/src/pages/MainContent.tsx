@@ -1,5 +1,5 @@
-import { API_URL } from "../lib/api";
-import React, { useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { useGamesList, useLiveScoreboard, usePropsAnalysis } from "../api/queries";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FiClock, FiZap } from "react-icons/fi";
@@ -342,104 +342,59 @@ function SectionLabel({ label, live }: { label: string; live?: boolean }) {
   );
 }
 
+const isLiveGame = (game: Game) => {
+  if (game.game_status_id) return game.game_status_id === 2;
+  const s = (game.status || '').toLowerCase();
+  return ['q1', 'q2', 'q3', 'q4', 'ot', 'half'].some(k => s.includes(k)) && !s.includes('final');
+};
+
+const isFinishedGame = (game: Game) => {
+  if (game.game_status_id) return game.game_status_id === 3;
+  return (game.status || '').toLowerCase().includes('final');
+};
+
 const MainContent: React.FC = () => {
-  const [liveGames, setLiveGames] = useState<Game[]>([]);
-  const [upcomingGames, setUpcomingGames] = useState<Game[]>([]);
-  const [topProps, setTopProps] = useState<TopProp[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingProps, setLoadingProps] = useState(true);
   const [propsDateFilter, setPropsDateFilter] = useState<"soon" | "all">("soon");
   const [minOdds, setMinOdds] = useState<number>(0);
   const navigate = useNavigate();
   const { activeBets, setSweatOpen, hasLiveGames } = useSweatStation();
   const { isPremium } = useUser();
 
-  useEffect(() => {
-    const isLiveGame = (game: Game) => {
-      if (game.game_status_id) return game.game_status_id === 2;
-      const s = (game.status || '').toLowerCase();
-      return ['q1', 'q2', 'q3', 'q4', 'ot', 'half'].some(k => s.includes(k)) && !s.includes('final');
-    };
+  const [mountedAt] = useState(() => Date.now());
 
-    const isFinishedGame = (game: Game) => {
-      if (game.game_status_id) return game.game_status_id === 3;
-      return (game.status || '').toLowerCase().includes('final');
-    };
+  // Placar ao vivo (polling 10s) — só os jogos a decorrer
+  const { data: scoreboard } = useLiveScoreboard(10_000);
+  const liveGames = useMemo(() => ((scoreboard ?? []) as Game[]).filter(isLiveGame), [scoreboard]);
 
-    // Upcoming games from DB — fetched once on mount
-    const fetchUpcoming = async (liveIds: Set<string>) => {
-      try {
-        const res = await fetch(`${API_URL}/games/`);
-        if (!res.ok) return;
-        const all: Game[] = await res.json();
-        const now = Date.now();
-        const in24h = now + 24 * 60 * 60 * 1000;
-        setUpcomingGames(
-          all.filter(g => {
-            if (isFinishedGame(g) || liveIds.has(g.nba_game_id)) return false;
-            const t = new Date(g.game_date).getTime();
-            return t >= now && t <= in24h;
-          })
-        );
-      } catch (error) {
-        console.error('Error fetching upcoming games:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  // Próximos jogos (BD) nas próximas 24h, sem os que já estão ao vivo
+  const { data: allGames, isLoading: loading } = useGamesList();
+  const upcomingGames = useMemo(() => {
+    const liveIds = new Set(liveGames.map(g => g.nba_game_id));
+    const now = mountedAt;
+    const in24h = now + 24 * 60 * 60 * 1000;
+    return ((allGames ?? []) as Game[]).filter(g => {
+      if (isFinishedGame(g) || liveIds.has(g.nba_game_id)) return false;
+      const t = new Date(g.game_date).getTime();
+      return t >= now && t <= in24h;
+    });
+  }, [allGames, liveGames, mountedAt]);
 
-    // Fetch live scores from NBA Live API (real-time, today only)
-    const fetchLive = async () => {
-      try {
-        const res = await fetch(`${API_URL}/live-scoreboard`);
-        if (!res.ok) return;
-        const json = await res.json();
-        const games: Game[] = json.games || [];
-        const live = games.filter(isLiveGame);
-        setLiveGames(live);
-        return new Set(live.map(g => g.nba_game_id));
-      } catch (error) {
-        console.error('Error fetching live scoreboard:', error);
-        return new Set<string>();
-      }
-    };
+  // Top props (premium): hit rate >= 70%, BLK/STL no fim
+  const { data: propsData, isLoading: loadingProps } = usePropsAnalysis({ lookback: 10 }, { enabled: isPremium });
+  const topProps = useMemo(() => {
+    const filtered = ((propsData ?? []) as TopProp[]).filter(p =>
+      p.total_games > 0 &&
+      p.hit_rate >= 0.7 &&
+      p.game_datetime != null
+    );
+    const lowPriority = new Set(["BLK", "STL"]);
+    return [
+      ...filtered.filter(p => !lowPriority.has(p.stat_label)),
+      ...filtered.filter(p => lowPriority.has(p.stat_label)),
+    ];
+  }, [propsData]);
 
-    // Initial load: fetch live first, then upcoming with live IDs for dedup
-    fetchLive().then(liveIds => fetchUpcoming(liveIds ?? new Set()));
-
-    const interval = setInterval(fetchLive, 10000);
-
-    const fetchTopProps = async () => {
-      try {
-        const res = await fetch(`${API_URL}/props/analysis?lookback=10`, {
-          credentials: "include",
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (!Array.isArray(data)) return;
-          // Store all qualifying props — date/slice filtering happens at render time
-          const filtered = data.filter((p: TopProp) =>
-            p.total_games > 0 &&
-            p.hit_rate >= 0.7 &&
-            p.game_datetime != null
-          );
-          const lowPriority = new Set(["BLK", "STL"]);
-          const primary = filtered.filter((p: TopProp) => !lowPriority.has(p.stat_label));
-          const secondary = filtered.filter((p: TopProp) => lowPriority.has(p.stat_label));
-          setTopProps([...primary, ...secondary]);
-        }
-      } catch (err) {
-        console.error('Error fetching top props:', err);
-      } finally {
-        setLoadingProps(false);
-      }
-    };
-    fetchTopProps();
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const in24h = Date.now() + 24 * 60 * 60 * 1000;
+  const in24h = mountedAt + 24 * 60 * 60 * 1000;
   const visibleProps = topProps.filter((p) => {
     if (propsDateFilter === "soon") {
       if (!p.game_datetime) return false;
@@ -679,7 +634,7 @@ const MainContent: React.FC = () => {
                       if (game.game_status_id && game.game_status_id >= 2) {
                         navigate(`/game/${game.id}?s=${game.game_status_id}`);
                       } else {
-                        const targetDate = (game as any).realDate || new Date(game.game_date);
+                        const targetDate = new Date(game.game_date);
                         navigate(`/games?date=${targetDate.toLocaleDateString("en-CA")}`);
                       }
                     }}

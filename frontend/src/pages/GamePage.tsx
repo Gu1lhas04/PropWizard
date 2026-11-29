@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useGameInfo } from "../api/queries";
 import { useParams, useSearchParams } from "react-router-dom";
 import GameLivePage from "./GameLivePage";
@@ -9,6 +9,7 @@ const GamePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const { data: gameInfo = null, isLoading: loading, isError: error } = useGameInfo(id);
+  const [mountedAt] = useState(() => Date.now());
 
   if (loading) {
     return (
@@ -42,7 +43,7 @@ const GamePage: React.FC = () => {
   const gameDateStr = gameInfo.game_date
     ? String(gameInfo.game_date).split("T")[0]
     : null;
-  const etMs = Date.now() - 4 * 60 * 60 * 1000; // EDT = UTC-4
+  const etMs = mountedAt - 4 * 60 * 60 * 1000; // EDT = UTC-4
   const etDate = new Date(etMs);
   const todayET = `${etDate.getUTCFullYear()}-${String(etDate.getUTCMonth() + 1).padStart(2, "0")}-${String(etDate.getUTCDate()).padStart(2, "0")}`;
   const isFutureDate = gameDateStr ? gameDateStr > todayET : false;

@@ -1,5 +1,7 @@
-import { API_URL } from "../lib/api";
-import { useEffect, useState, useRef } from "react";
+import { useState } from "react";
+import { usePlayerHistory, useTeammates } from "../api/queries";
+import type { GameLog, Teammate } from "../api/types";
+import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/context/UserContext";
 import { FiLock } from "react-icons/fi";
@@ -20,41 +22,8 @@ import { ptBR } from "date-fns/locale";
 import { useBetSlip } from "@/context/BetSlipContext";
 import { FiPlus, FiCheck } from "react-icons/fi";
 
-interface GameLog {
-  game_id: string;
-  game_date: string;
-  matchup: string;
-  wl: string;
-  min: number | null;
-  pts: number;
-  ast: number;
-  reb: number;
-  stl: number;
-  blk: number;
-  tov: number;
-  fg3m: number;
-  pts_ast: number;
-  pts_reb: number;
-  ast_reb: number;
-  pts_ast_reb: number;
-  opponent_team_abbr: string | null;
-}
 
-interface PropLine {
-  line: number;
-  over_odds: number;
-  under_odds: number;
-}
 
-interface StatsData {
-  player_name: string;
-  history: GameLog[];
-  prop_lines?: Record<string, PropLine>;
-  opponents?: string[];
-  next_game?: any;
-  tracking_stats?: any;
-  fetching?: boolean;
-}
 
 interface StatOption {
   key: keyof GameLog;
@@ -137,11 +106,18 @@ const TeamLogoTick = ({ x, y, payload }: TeamLogoTickProps) => {
   );
 };
 
-const CustomTooltip = ({ active, payload, selectedStat, propLineValue }: any) => {
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload: GameLog; value: number }>;
+  selectedStat: StatOption;
+  propLineValue?: number | null;
+}
+
+const CustomTooltip = ({ active, payload, selectedStat, propLineValue }: CustomTooltipProps) => {
   if (!active || !payload || !payload.length) return null;
 
-  const entry = payload[0].payload as GameLog;
-  const value = payload[0].value as number;
+  const entry = payload[0].payload;
+  const value = payload[0].value;
   const isOver = propLineValue != null ? value >= propLineValue : null;
 
   const gameDate = (() => {
@@ -184,8 +160,6 @@ interface PlayerStatsGraphProps {
 
 export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTrigger = 0, initialStat }: PlayerStatsGraphProps) {
   const { isPremium } = useUser();
-  const [data, setData] = useState<StatsData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [selectedStat, setSelectedStat] = useState<StatOption>(() => {
     if (initialStat) {
       const found = STAT_OPTIONS.find(s => s.market_key === initialStat || s.key === initialStat || s.label === initialStat);
@@ -200,86 +174,31 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
   const [opponent, setOpponent] = useState("");
   const { addItem, removeItem, isInSlip } = useBetSlip();
   const navigate = useNavigate();
-  const [teammates, setTeammates] = useState<any[]>([]);
-  const [withoutTeammates, setWithoutTeammates] = useState<any[]>([]);
-  const [withTeammates, setWithTeammates] = useState<any[]>([]);
+  const [withoutTeammates, setWithoutTeammates] = useState<Teammate[]>([]);
+  const [withTeammates, setWithTeammates] = useState<Teammate[]>([]);
   const [isWithoutDropdownOpen, setIsWithoutDropdownOpen] = useState(false);
   const [isWithDropdownOpen, setIsWithDropdownOpen] = useState(false);
-  const [fetchRetries, setFetchRetries] = useState(0);
   // Keep old name as alias so nothing breaks below
   const selectedTeammates = withoutTeammates;
   const setSelectedTeammates = setWithoutTeammates;
   const setIsTeammateDropdownOpen = setIsWithoutDropdownOpen;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    async function fetchTeammates() {
-      try {
-        const res = await fetch(`${API_URL}/players/${playerId}/teammates`, { signal: controller.signal });
-        if (res.ok) {
-          const data = await res.json();
-          setTeammates(data);
-        }
-      } catch (e) {
-        if ((e as Error).name !== "AbortError") console.error("Error fetching teammates:", e);
-      }
-    }
-    fetchTeammates();
-    return () => controller.abort();
-  }, [playerId]);
+  const { data: teammates = [] } = useTeammates(playerId);
 
-  // Reset selected teammates and data when player changes
-  useEffect(() => {
-    setWithoutTeammates([]);
-    setWithTeammates([]);
-    setData(null);
-    setLoading(true);
-    setFetchRetries(0);
-  }, [playerId]);
+  // Filtros de adversário/colegas com debounce de 300ms; o nº de jogos é imediato
+  const filters = useDebouncedValue(
+    { opponent, without: withoutTeammates.map(t => t.id), with: withTeammates.map(t => t.id) },
+    300,
+  );
+  const { data = null, isFetching: loading, syncGaveUp } = usePlayerHistory(playerId, {
+    limit: lastGames,
+    opponent: filters.opponent,
+    withoutTeammateIds: filters.without,
+    withTeammateIds: filters.with,
+    refreshTrigger,
+  });
 
-  const isFilterChange = useRef(false);
-
-  useEffect(() => {
-    isFilterChange.current = true;
-  }, [opponent, withoutTeammates, withTeammates]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    // Debounce apenas quando filtros mudam; carregamento inicial é imediato
-    const debounceMs = isFilterChange.current ? 300 : 0;
-    isFilterChange.current = false;
-
-    const timer = setTimeout(async () => {
-      setLoading(true);
-      try {
-        let url = `${API_URL}/stats/player/${playerId}/history?limit=${lastGames}`;
-        if (opponent) url += `&opponent=${opponent}`;
-        withoutTeammates.forEach(t => { url += `&without_teammate_ids=${t.id}`; });
-        withTeammates.forEach(t => { url += `&with_teammate_ids=${t.id}`; });
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) throw new Error();
-        const json = await res.json();
-        setData(json);
-        // Se o backend ainda está a buscar dados (sem registo no DB), agenda retry
-        if (json.fetching && (!json.history || json.history.length === 0) && fetchRetries < 3) {
-          setFetchRetries(prev => prev + 1);
-        }
-      } catch (err) {
-        if ((err as Error).name !== "AbortError") console.error(err);
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }, debounceMs);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [playerId, lastGames, opponent, withoutTeammates, withTeammates, refreshTrigger, fetchRetries]);
-
-
-
-  const toggleTeammate = (teammate: any) => {
+  const toggleTeammate = (teammate: Teammate) => {
     if (selectedTeammates.find(t => t.id === teammate.id)) {
       setSelectedTeammates(prev => prev.filter(t => t.id !== teammate.id));
     } else {
@@ -567,7 +486,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
 
       {(!data || !data.history || data.history.length === 0) ? (
         <div className="bg-white p-12 rounded-xl border border-gray-200 shadow-sm flex flex-col items-center justify-center text-center mt-6">
-          {data?.fetching && fetchRetries < 3 ? (
+          {data?.fetching && !syncGaveUp ? (
             <>
               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-4"></div>
               <h3 className="text-lg font-bold text-gray-900 mb-1">A sincronizar dados...</h3>
@@ -575,7 +494,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                 A carregar o histórico de jogos pela primeira vez. Aguarda um momento.
               </p>
             </>
-          ) : data?.fetching && fetchRetries >= 3 ? (
+          ) : data?.fetching && syncGaveUp ? (
             <>
               <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-3xl">⚠️</div>
               <h3 className="text-lg font-bold text-gray-900 mb-1">Sem ligação à NBA API</h3>
@@ -659,8 +578,8 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                     radius={[6, 6, 6, 6]}
                     barSize={50}
                     cursor="pointer"
-                    onClick={(data: any) => {
-                      const gameId = data?.game_id;
+                    onClick={(data: unknown) => {
+                      const gameId = (data as { game_id?: string } | undefined)?.game_id;
                       if (gameId) navigate(`/game/${gameId}?s=3`);
                     }}
                   >

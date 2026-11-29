@@ -1,5 +1,5 @@
-import { API_URL } from "../lib/api";
-import { useState, useEffect } from "react";
+import { usePropsAnalysis, useTeams } from "../api/queries";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useUser } from "@/context/UserContext";
@@ -32,17 +32,9 @@ interface PropAnalysis {
     is_home: boolean | null;
 }
 
-interface Team {
-    id: number;
-    name: string;
-    image: string | null;
-}
 
 
 export default function PropsAnalysisPage() {
-    const [propsList, setPropsList] = useState<PropAnalysis[]>([]);
-    const [teams, setTeams] = useState<Team[]>([]);
-    const [loading, setLoading] = useState(true);
     const [lookback, setLookback] = useState(10);
     const { isPremium, loading: userLoading } = useUser();
     const [selectedTeamId, setSelectedTeamId] = useState<string>("");
@@ -51,33 +43,12 @@ export default function PropsAnalysisPage() {
     const [minOdds, setMinOdds] = useState<number>(0);
     const navigate = useNavigate();
 
-    useEffect(() => {
-        const controller = new AbortController();
-        fetch(`${API_URL}/teams/`, { signal: controller.signal })
-            .then((r) => r.json())
-            .then(setTeams)
-            .catch(() => {});
-        return () => controller.abort();
-    }, []);
-
-    useEffect(() => {
-        if (!isPremium) return;
-        const controller = new AbortController();
-        setLoading(true);
-        let url = `${API_URL}/props/analysis?lookback=${lookback}`;
-        if (selectedTeamId) url += `&team_id=${selectedTeamId}`;
-        fetch(url, { signal: controller.signal, credentials: "include" })
-            .then((r) => {
-                if (!r.ok) throw new Error();
-                return r.json();
-            })
-            .then((data) => Array.isArray(data) && setPropsList(data))
-            .catch(() => {})
-            .finally(() => {
-                if (!controller.signal.aborted) setLoading(false);
-            });
-        return () => controller.abort();
-    }, [lookback, selectedTeamId, isPremium]);
+    const { data: teams = [] } = useTeams();
+    const { data: propsData, isLoading: loading } = usePropsAnalysis(
+        { lookback, teamId: selectedTeamId ? Number(selectedTeamId) : null },
+        { enabled: isPremium },
+    );
+    const propsList = (propsData ?? []) as PropAnalysis[];
 
     const formatOdds = (odds: number | null): string => {
         if (!odds) return "-";

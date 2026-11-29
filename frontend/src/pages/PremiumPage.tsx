@@ -1,4 +1,4 @@
-import { API_URL } from "../lib/api";
+import { api, ApiError } from "../api/client";
 import { useState } from "react";
 import { useUser } from "@/context/UserContext";
 import { FiCheck, FiZap, FiClock, FiCalendar } from "react-icons/fi";
@@ -101,21 +101,10 @@ export default function PremiumPage() {
     setLoading(planId);
     setError("");
     try {
-      const res = await fetch(`${API_URL}/payments/checkout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ plan: planId }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setError(data.detail || "Erro ao iniciar pagamento");
-        return;
-      }
-      const { url } = await res.json();
+      const { url } = await api<{ url: string }>("/payments/checkout", { method: "POST", body: { plan: planId } });
       window.location.href = url;
-    } catch {
-      setError("Erro de ligação ao servidor");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.detail || "Erro ao iniciar pagamento" : "Erro de ligação ao servidor");
     } finally {
       setLoading(null);
     }
@@ -124,11 +113,7 @@ export default function PremiumPage() {
   const handleManage = async () => {
     setLoading("portal");
     try {
-      const res = await fetch(`${API_URL}/payments/portal`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const { url } = await res.json();
+      const { url } = await api<{ url: string }>("/payments/portal", { method: "POST" });
       window.location.href = url;
     } catch {
       setError("Erro ao abrir portal");

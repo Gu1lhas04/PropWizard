@@ -36,6 +36,7 @@ export default function PlayerPage() {
         <div className="xl:col-span-2">
           {numericId && (
             <PlayerStatsGraph
+              key={numericId}
               playerId={numericId}
               playerName={player?.name}
               playerImage={player?.image}

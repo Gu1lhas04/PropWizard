@@ -1,5 +1,5 @@
-import { API_URL } from "../lib/api";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
+import { useGamesList, useLiveScoreboard } from "../api/queries";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format, addDays } from "date-fns";
 import { DateNavigator } from "@/components/games/DateNavigator";
@@ -27,8 +27,7 @@ function parseLocalDate(dateStr: string): Date {
 
 const GamesPage: React.FC = () => {
     const navigate = useNavigate();
-    const [games, setGames] = useState<Game[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [mountedAt] = useState(() => Date.now());
     const [searchParams] = useSearchParams();
 
     // Derive selectedDate directly from URL — no separate state needed
@@ -39,49 +38,21 @@ const GamesPage: React.FC = () => {
         navigate(`/games?date=${format(date, "yyyy-MM-dd")}`, { replace: true });
     };
 
-    useEffect(() => {
-        fetchGames(selectedDate);
-    }, [dateParam]);
-
     /** Returns today's date string in Eastern Time (NBA schedule timezone, UTC-5). */
     function getTodayET(): string {
-        const etMs = Date.now() - 5 * 60 * 60 * 1000;
+        const etMs = mountedAt - 5 * 60 * 60 * 1000;
         const et = new Date(etMs);
         return `${et.getUTCFullYear()}-${String(et.getUTCMonth() + 1).padStart(2, "0")}-${String(et.getUTCDate()).padStart(2, "0")}`;
     }
 
-    const fetchGames = async (targetDate: Date) => {
-        setLoading(true);
-        try {
-            // Compare against ET date — NBA Live API uses ET, not local time
-            const isToday = format(targetDate, "yyyy-MM-dd") === getTodayET();
-
-            let games: Game[] = [];
-
-            if (isToday) {
-                // Use live scoreboard for today
-                const res = await fetch(`${API_URL}/live-scoreboard`);
-                if (res.ok) {
-                    const data = await res.json();
-                    games = data.games ?? [];
-                }
-            } else {
-                // Use DB endpoint — backend already filters by Lisbon date
-                const dateStr = format(targetDate, "yyyy-MM-dd");
-                const res = await fetch(`${API_URL}/games/?date_str=${dateStr}`);
-                if (res.ok) {
-                    games = await res.json();
-                }
-            }
-
-            setGames(games);
-        } catch (error) {
-            console.error("Error fetching games:", error);
-            setGames([]);
-        } finally {
-            setLoading(false);
-        }
-    };
+    // Hoje → placar ao vivo (NBA Live API usa ET); outros dias → BD (o backend filtra por data de Lisboa)
+    const dateStr = format(selectedDate, "yyyy-MM-dd");
+    const isToday = dateStr === getTodayET();
+    const live = useLiveScoreboard(false, isToday);
+    const byDate = useGamesList(dateStr, !isToday);
+    const query = isToday ? live : byDate;
+    const games = (query.data ?? []) as Game[];
+    const loading = query.isLoading;
 
     const dateInputRef = useRef<HTMLInputElement>(null);
 

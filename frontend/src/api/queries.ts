@@ -6,11 +6,11 @@
  * - polling com refetchInterval em vez de setInterval
  * - cache: voltar a uma página mostra os dados logo
  */
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Schemas } from "./client";
 import type { Player } from "../components/PlayerCard";
 import type {
-  GameInfo, TeamDetails, TeamSummary,
+  GameBoxscore, GameInfo, PlayByPlayAction, PlayerHistoryData, Shot, PlayerListEntry, PlayerPropsData, Teammate, ScheduleGame, SearchPlayer, SearchTeam, TeamDetails, TeamSummary,
   BlowoutBenchData, BlowoutRiskData, DefZoneResponse, DominoData, H2HData, LineupsResponse, RotationData, ShotZoneResponse,
 } from "./types";
 
@@ -127,4 +127,140 @@ export const usePlayer = (playerId: Id | undefined) =>
     queryKey: ["player", String(playerId)],
     queryFn: ({ signal }) => api<Player>(`/players/${playerId}`, { signal }),
     enabled: !!playerId,
+  });
+
+export const PLAYERS_PAGE_SIZE = 20;
+
+/** Lista de jogadores paginada ("carregar mais"), opcionalmente filtrada por letra. */
+export const usePlayersList = (letter: string | null) =>
+  useInfiniteQuery({
+    queryKey: ["players", "list", letter],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) =>
+      api<PlayerListEntry[]>("/players/", {
+        signal,
+        query: { skip: pageParam, limit: PLAYERS_PAGE_SIZE, letter: letter ?? undefined },
+      }),
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length < PLAYERS_PAGE_SIZE ? undefined : allPages.length * PLAYERS_PAGE_SIZE,
+    staleTime: 10 * 60_000,
+  });
+
+// ── Pesquisa ───────────────────────────────────────────────────────────────
+export const useSearch = (query: string) =>
+  useQuery({
+    queryKey: ["search", query],
+    queryFn: async ({ signal }) => {
+      const [players, teams] = await Promise.all([
+        api<SearchPlayer[]>("/api/search/players", { signal, query: { query } }),
+        api<SearchTeam[]>("/api/search/teams", { signal, query: { query } }),
+      ]);
+      return { players, teams };
+    },
+    enabled: query.length > 0,
+    placeholderData: keepPreviousData,  // manter os resultados anteriores enquanto escreve
+    staleTime: 5 * 60_000,
+  });
+
+// ── Calendário / placar ────────────────────────────────────────────────────
+/** Placar ao vivo de hoje (cache Redis no backend, atualizada a cada 10s pelo worker). */
+export const useLiveScoreboard = (refetchInterval: number | false = false, enabled = true) =>
+  useQuery({
+    queryKey: ["live-scoreboard"],
+    queryFn: ({ signal }) => api<{ games: ScheduleGame[] }>("/live-scoreboard", { signal }).then((d) => d.games ?? []),
+    staleTime: 5_000,
+    refetchInterval,
+    enabled,
+  });
+
+/** Jogos da BD: de um dia (YYYY-MM-DD, calendário de Lisboa) ou, sem data, os próximos. */
+export const useGamesList = (dateStr?: string, enabled = true) =>
+  useQuery({
+    queryKey: ["games", dateStr ?? "upcoming"],
+    queryFn: ({ signal }) => api<ScheduleGame[]>("/games/", { signal, query: { date_str: dateStr } }),
+    enabled,
+  });
+
+/** Odds atuais de um jogador, por mercado. */
+export const usePlayerProps = (playerId: Id) =>
+  useQuery({
+    queryKey: ["player", String(playerId), "props"],
+    queryFn: ({ signal }) => api<PlayerPropsData>(`/props/player/${playerId}`, { signal }),
+  });
+
+export const useTeammates = (playerId: Id) =>
+  useQuery({
+    queryKey: ["player", String(playerId), "teammates"],
+    queryFn: ({ signal }) => api<Teammate[]>(`/players/${playerId}/teammates`, { signal }),
+    staleTime: 5 * 60_000,
+  });
+
+interface HistoryFilters {
+  limit: number;
+  opponent?: string;
+  withoutTeammateIds?: number[];
+  withTeammateIds?: number[];
+  refreshTrigger?: number;
+}
+
+export const MAX_HISTORY_RETRIES = 3;
+
+/** Histórico de jogos do jogador com filtros (filtros por colegas são premium).
+ *  syncGaveUp: o backend continuou sem gamelogs depois das tentativas. */
+export function usePlayerHistory(playerId: Id, f: HistoryFilters) {
+  const queryKey = ["player", String(playerId), "history", f];
+  const qc = useQueryClient();
+  const result = useQuery({
+    queryKey,
+    queryFn: ({ signal }) =>
+      api<PlayerHistoryData>(`/stats/player/${playerId}/history`, {
+        signal,
+        query: {
+          limit: f.limit,
+          opponent: f.opponent || undefined,
+          without_teammate_ids: f.withoutTeammateIds,
+          with_teammate_ids: f.withTeammateIds,
+        },
+      }),
+    // ao mudar filtros, manter os dados anteriores do MESMO jogador enquanto carrega
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === String(playerId) ? prev : undefined),
+    // o backend ainda está a buscar os gamelogs → voltar a pedir (até 3x, de 3 em 3s)
+    refetchInterval: (query) => {
+      const d = query.state.data;
+      const waiting = d?.fetching && (!d.history || d.history.length === 0);
+      return waiting && query.state.dataUpdateCount <= MAX_HISTORY_RETRIES ? 3000 : false;
+    },
+  });
+  const updates = qc.getQueryState(queryKey)?.dataUpdateCount ?? 0;
+  return { ...result, syncGaveUp: updates > MAX_HISTORY_RETRIES };
+}
+
+// ── Jogo ao vivo ───────────────────────────────────────────────────────────
+const LIVE_GAME_REFRESH_MS = 30_000;
+
+/** Boxscore (cache Redis do worker). Faz refresh a cada 30s até o jogo acabar. */
+export const useBoxscore = (gameId: Id | undefined) =>
+  useQuery({
+    queryKey: ["game", String(gameId), "boxscore"],
+    queryFn: ({ signal }) => api<GameBoxscore>(`/games/${gameId}/boxscore`, { signal }),
+    enabled: !!gameId,
+    refetchInterval: (query) =>
+      (query.state.data?.status ?? "").toLowerCase().startsWith("final") ? false : LIVE_GAME_REFRESH_MS,
+  });
+
+export const useShots = (gameId: Id | undefined, refetchInterval: number | false) =>
+  useQuery({
+    queryKey: ["game", String(gameId), "shots"],
+    queryFn: ({ signal }) => api<Shot[]>(`/games/${gameId}/shots`, { signal }),
+    enabled: !!gameId,
+    refetchInterval,
+  });
+
+export const usePlayByPlay = (gameId: Id | undefined, refetchInterval: number | false) =>
+  useQuery({
+    queryKey: ["game", String(gameId), "playbyplay"],
+    queryFn: ({ signal }) =>
+      api<{ plays: PlayByPlayAction[] }>(`/games/${gameId}/playbyplay`, { signal }).then((d) => d.plays ?? []),
+    enabled: !!gameId,
+    refetchInterval,
   });

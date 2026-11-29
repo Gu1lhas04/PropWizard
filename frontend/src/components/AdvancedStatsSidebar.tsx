@@ -1,19 +1,11 @@
+import type { GameLog, TrackingStats } from "../api/types";
 import { FiActivity, FiTarget } from "react-icons/fi";
 
-interface TrackingStats {
-    potential_ast?: number;
-    ast?: number;
-    ast_conversion_rate?: number;
-    reb_chances?: number;
-    reb?: number;
-    reb_conversion_rate?: number;
-    adj_reb_chance_pct?: number;
-}
 
 interface AdvancedStatsSidebarProps {
     statKey: string;
     trackingStats?: TrackingStats;
-    logs: any[];
+    logs: GameLog[];
 }
 
 export function AdvancedStatsSidebar({
@@ -22,7 +14,7 @@ export function AdvancedStatsSidebar({
     logs,
 }: AdvancedStatsSidebarProps) {
 
-    const getAverage = (key: string) => {
+    const getAverage = (key: keyof GameLog) => {
         if (!logs || logs.length === 0) return 0;
         const validLogs = logs.filter(l => l[key] !== undefined && l[key] !== null);
         if (validLogs.length === 0) return 0;

@@ -1,67 +1,27 @@
-import { API_URL } from "../lib/api";
+import { useSearch } from "../api/queries";
 import React, { useState, useEffect } from "react";
 import { FiSearch } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 
 
-interface Player {
-  player_id: number;
-  name: string;
-  image: string;
-  team_name?: string;
-  position?: string;
-  age?: number;
-  height_cm?: number;
-  weight_kg?: number;
-}
 
-interface Team {
-  team_id: number;
-  name: string;
-  image: string;
-}
 
-const API_BASE = `${API_URL}/api/search`;
 
 const SearchBarWithResults: React.FC = () => {
   const [query, setQuery] = useState("");
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [showResults, setShowResults] = useState(false);
   const navigate = useNavigate();
 
-
+  // Só pesquisar 300ms depois de parar de escrever
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   useEffect(() => {
-    if (!query) {
-      setPlayers([]);
-      setTeams([]);
-      setShowResults(false);
-      return;
-    }
-
-    const timeoutId = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const [playersRes, teamsRes] = await Promise.all([
-          fetch(`${API_BASE}/players?query=${query}`),
-          fetch(`${API_BASE}/teams?query=${query}`)
-        ]);
-        const playersData = await playersRes.json();
-        const teamsData = await teamsRes.json();
-
-        setPlayers(playersData);
-        setTeams(teamsData);
-        setShowResults(true);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }, 300);
-
+    const timeoutId = setTimeout(() => setDebouncedQuery(query), 300);
     return () => clearTimeout(timeoutId);
   }, [query]);
+
+  const { data, isFetching: loading } = useSearch(query ? debouncedQuery : "");
+  const players = (query && data?.players) || [];
+  const teams = (query && data?.teams) || [];
+  const showResults = !!query && !!data;
 
   return (
     <div className="relative w-full max-w-3xl mx-auto">
@@ -115,10 +75,7 @@ const SearchBarWithResults: React.FC = () => {
                 onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                 onClick={() => {
                   navigate(`/player/${p.player_id}`);
-                  setShowResults(false);
                   setQuery("");
-                  setPlayers([]);
-                  setTeams([]);
                 }}
               >
                   <img
@@ -155,10 +112,7 @@ const SearchBarWithResults: React.FC = () => {
                 onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
                 onClick={() => {
                   navigate(`/teams/${t.team_id}`);
-                  setShowResults(false);
                   setQuery("");
-                  setPlayers([]);
-                  setTeams([]);
                 }}
               >
                   <img

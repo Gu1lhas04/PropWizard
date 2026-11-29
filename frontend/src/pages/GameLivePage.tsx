@@ -1,105 +1,15 @@
-import { API_URL } from "../lib/api";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useBoxscore, usePlayByPlay, useShots } from "../api/queries";
+import type { BoxscorePlayer as PlayerStats, PlayByPlayAction, Shot } from "../api/types";
 import { useParams } from "react-router-dom";
 import { FiRefreshCw, FiX } from "react-icons/fi";
 import BackButton from "@/components/BackButton";
 
-interface PlayerStats {
-    personId: number;
-    name: string;
-    jerseyNum: string;
-    position: string;
-    starter: boolean;
-    oncourt: boolean;
-    played: boolean;
-    status: string;
-    notPlayingReason: string;
-    notPlayingDescription: string;
-    minutes: string;
-    points: number;
-    rebounds: number;
-    reboundsOffensive: number;
-    reboundsDefensive: number;
-    assists: number;
-    steals: number;
-    blocks: number;
-    turnovers: number;
-    fouls: number;
-    fgM: number;
-    fgA: number;
-    fgPct: number;
-    fg3M: number;
-    fg3A: number;
-    fg3Pct: number;
-    ftM: number;
-    ftA: number;
-    ftPct: number;
-}
 
-interface TeamData {
-    teamId: number;
-    name: string;
-    score: number;
-    players: PlayerStats[];
-}
 
-interface GameBoxscore {
-    game_id: number;
-    nba_game_id: string;
-    status: string;
-    period: number;
-    clock: string;
-    home_team: TeamData;
-    away_team: TeamData;
-}
 
-interface Shot {
-    personId: number;
-    playerName: string;
-    teamId: number;
-    x: number;
-    y: number;
-    shotResult: string;
-    actionType: string;
-    subType: string;
-    period: number;
-    clock: string;
-    description: string;
-}
 
-interface PlayByPlayAction {
-    actionNumber: number;
-    period: number;
-    clock: string;
-    timeActual: string;
-    teamId: number;
-    teamTricode: string;
-    personId: number;
-    playerName: string;
-    playerNameI: string;
-    actionType: string;
-    subType: string;
-    descriptor: string;
-    description: string;
-    scoreHome: string;
-    scoreAway: string;
-    isFieldGoal?: boolean;
-    shotResult?: string;
-    pointsTotal?: number;
-    assistPersonId?: number;
-    assistPlayerNameInitial?: string;
-    assistTotal?: number;
-    isRebound?: boolean;
-    reboundTotal?: number;
-    reboundDefensiveTotal?: number;
-    reboundOffensiveTotal?: number;
-    isSteal?: boolean;
-    stealPersonId?: number;
-    isBlock?: boolean;
-    blockPersonId?: number;
-    isTurnover?: boolean;
-    turnoverTotal?: number;
-}
 
 const formatGameTime = (clock: string, period: number) => {
     const match = clock?.match(/PT(\d+)M(\d+(?:\.\d+)?)S/);
@@ -139,19 +49,13 @@ const GameScoringTimeline: React.FC<{
     // State for expanded quarters (default to latest quarter only)
     const [expandedQuarters, setExpandedQuarters] = React.useState<Record<number, boolean>>({});
 
-    React.useEffect(() => {
-        if (quarters.length > 0) {
-            setExpandedQuarters(prev => ({
-                ...prev,
-                [quarters[0]]: true
-            }));
-        }
-    }, [quarters.length]); // Only run when new quarters appear
+    // Último quarto aberto por defeito; os outros conforme o utilizador abriu/fechou
+    const isExpanded = (q: number) => expandedQuarters[q] ?? q === quarters[0];
 
     const toggleQuarter = (q: number) => {
         setExpandedQuarters(prev => ({
             ...prev,
-            [q]: !prev[q]
+            [q]: !(prev[q] ?? q === quarters[0])
         }));
     };
 
@@ -175,14 +79,14 @@ const GameScoringTimeline: React.FC<{
                                         <span className="text-gray-400 text-xs font-normal">
                                             {playsByQuarter[quarter][0].scoreAway} - {playsByQuarter[quarter][0].scoreHome}
                                         </span>
-                                        <span className={`transform transition-transform duration-200 ${expandedQuarters[quarter] ? 'rotate-180' : ''}`}>
+                                        <span className={`transform transition-transform duration-200 ${isExpanded(quarter) ? 'rotate-180' : ''}`}>
                                             ▼
                                         </span>
                                     </div>
                                 </div>
 
                                 {/* Plays for this quarter */}
-                                {expandedQuarters[quarter] && (
+                                {isExpanded(quarter) && (
                                     <div className="space-y-8 mt-4">
                                         {playsByQuarter[quarter].map((play, idx) => {
                                             const is3Pointer = play.actionType === "3pt" || play.subType?.includes("3pt");
@@ -269,85 +173,22 @@ const GameScoringTimeline: React.FC<{
         </div >
     );
 };
+const LIVE_REFRESH_MS = 30_000;
+
 const GameLivePage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
-    const [boxscore, setBoxscore] = useState<GameBoxscore | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
     const [selectedPlayer, setSelectedPlayer] = useState<PlayerStats | null>(null);
-    const [shots, setShots] = useState<Shot[]>([]);
-    const [loadingShots, setLoadingShots] = useState(false);
-    const [playByPlay, setPlayByPlay] = useState<PlayByPlayAction[]>([]);
-    const [_loadingPlayByPlay, setLoadingPlayByPlay] = useState(false);
     const [activeTab, setActiveTab] = useState<'stats' | 'timeline'>('stats');
 
-    const fetchBoxscore = async () => {
-        setLoading(true);
-        try {
-            const response = await fetch(`${API_URL}/games/${id}/boxscore`);
-            if (!response.ok) {
-                throw new Error("Failed to fetch boxscore");
-            }
-            const data = await response.json();
-            setBoxscore(data);
-            setError(null);
-        } catch (err) {
-            console.error(err);
-            setError("Failed to load game data. Please try again later.");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const fetchShots = async () => {
-        if (!id) return;
-        setLoadingShots(true);
-        try {
-            const response = await fetch(`${API_URL}/games/${id}/shots`);
-            if (!response.ok) {
-                throw new Error("Failed to fetch shots");
-            }
-            const data = await response.json();
-            setShots(data);
-        } catch (err) {
-            console.error("Error fetching shots:", err);
-        } finally {
-            setLoadingShots(false);
-        }
-    };
-
-    const fetchPlayByPlay = async () => {
-        if (!id) return;
-        setLoadingPlayByPlay(true);
-        try {
-            const response = await fetch(`${API_URL}/games/${id}/playbyplay`);
-            if (!response.ok) {
-                throw new Error("Failed to fetch play-by-play data");
-            }
-            const data = await response.json();
-            setPlayByPlay(data.plays || []); // Extract plays array from response
-        } catch (err) {
-            console.error("Error fetching play-by-play:", err);
-            setPlayByPlay([]); // Set empty array on error
-        } finally {
-            setLoadingPlayByPlay(false);
-        }
-    };
-
-    useEffect(() => {
-        if (id) {
-            fetchBoxscore();
-            fetchShots();
-            fetchPlayByPlay();
-            // Auto-refresh every 30 seconds
-            const interval = setInterval(() => {
-                fetchBoxscore();
-                fetchShots();
-                fetchPlayByPlay();
-            }, 30000);
-            return () => clearInterval(interval);
-        }
-    }, [id]);
+    // Boxscore, lançamentos e play-by-play: refresh a cada 30s enquanto o jogo não acabar
+    const qc = useQueryClient();
+    const box = useBoxscore(id);
+    const isFinal = (box.data?.status ?? "").toLowerCase().startsWith("final");
+    const refresh = isFinal ? false : LIVE_REFRESH_MS;
+    const { data: boxscore = null, isLoading: loading } = box;
+    const error = box.isError && !boxscore;
+    const { data: shots = [], isLoading: loadingShots } = useShots(id, refresh);
+    const { data: playByPlay = [] } = usePlayByPlay(id, refresh);
 
     const handlePlayerClick = (player: PlayerStats) => {
         setSelectedPlayer(player);
@@ -408,8 +249,7 @@ const GameLivePage: React.FC = () => {
                             </div>
                             <button
                                 onClick={() => {
-                                    fetchBoxscore();
-                                    fetchShots();
+                                    qc.invalidateQueries({ queryKey: ["game", String(id)] });
                                 }}
                                 className="p-2 text-gray-400 hover:text-blue-600 transition-colors"
                                 title="Refresh Stats"

@@ -1,68 +1,24 @@
-import { API_URL } from "../lib/api";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { usePlayersList } from "../api/queries";
 import { useNavigate } from "react-router-dom";
 import PlayerListItem from "@/components/PlayerListItem";
 import AlphabetFilter from "@/components/AlphabetFilter";
 
-interface Player {
-  id: number;
-  name: string;
-  team: string;
-  position: string;
-  imageUrl: string;
-  team_image: string;
-  team_id: number;
-}
 
 const PlayersListPage: React.FC = () => {
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const LIMIT = 20;
   const navigate = useNavigate();
+  const {
+    data, isLoading, isFetchingNextPage, isError, hasNextPage, fetchNextPage,
+  } = usePlayersList(selectedLetter);
 
-  const fetchPlayers = async (reset = false) => {
-    try {
-      setLoading(true);
-      const skip = reset ? 0 : page * LIMIT;
-      let url = `${API_URL}/players/?skip=${skip}&limit=${LIMIT}`;
-      if (selectedLetter) {
-        url += `&letter=${selectedLetter}`;
-      }
-
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Erro ao carregar jogadores");
-      const data: Player[] = await res.json();
-
-      if (data.length < LIMIT) {
-        setHasMore(false);
-      } else {
-        setHasMore(true);
-      }
-
-      if (reset) {
-        setPlayers(data);
-        setPage(1);
-      } else {
-        setPlayers((prev) => [...prev, ...data]);
-        setPage((prev) => prev + 1);
-      }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchPlayers(true);
-  }, [selectedLetter]);
+  const players = data?.pages.flat() ?? [];
+  const loading = isLoading || isFetchingNextPage;
+  const hasMore = !!hasNextPage;
+  const error = isError ? "Erro ao carregar jogadores" : "";
 
   const handleLoadMore = () => {
-    fetchPlayers(false);
+    fetchNextPage();
   };
 
   if (loading && players.length === 0)
