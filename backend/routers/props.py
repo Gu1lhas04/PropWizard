@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from database import get_db
 from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
-from dependencies import get_current_user
+from dependencies import get_current_user, is_premium
 
 ANALYSIS_CACHE_TTL = 2 * 3600  # 2 horas (fallback — normalmente invalidado pelo scheduler)
 
@@ -74,7 +74,7 @@ def get_props_analysis(
     # Props analysis é premium
     try:
         user = get_current_user(request, db)
-        if user.subscription_tier != "premium":
+        if not is_premium(user):
             raise HTTPException(status_code=403, detail="Props Analysis requer plano Premium")
     except HTTPException as e:
         if e.status_code == 403:

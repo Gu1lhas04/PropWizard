@@ -1,12 +1,14 @@
 import logging
 from datetime import datetime
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.events import EVENT_JOB_EXECUTED, EVENT_JOB_ERROR
 
+import config
 from database import init_db
+from dependencies import require_admin
 
 # Routers
 from routers import auth
@@ -62,7 +64,7 @@ async def lifespan(app: FastAPI):
 
     scheduler.add_listener(_job_listener, EVENT_JOB_EXECUTED | EVENT_JOB_ERROR)
     scheduler.start()
-    logger.info("Schedulers iniciados: grading (5min), props refresh (30min), gamelog refresh (2h)")
+    logger.info("Schedulers iniciados: grading (5min), props refresh (30min), gamelog/scores refresh (1h), schedule (6h)")
 
     yield
 
@@ -73,7 +75,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-@app.post("/admin/refresh-gamelogs", tags=["Admin"])
+@app.post("/admin/refresh-gamelogs", tags=["Admin"], dependencies=[Depends(require_admin)])
 def trigger_gamelog_refresh():
     """Manually trigger the gamelog refresh job (runs synchronously, may take a minute)."""
     from services.nba_stats import run_gamelog_refresh_job
@@ -81,7 +83,7 @@ def trigger_gamelog_refresh():
     return {"status": "done"}
 
 
-@app.post("/admin/refresh-schedule", tags=["Admin"])
+@app.post("/admin/refresh-schedule", tags=["Admin"], dependencies=[Depends(require_admin)])
 def trigger_schedule_refresh():
     """Manually trigger schedule update (yesterday + next 7 days) and gamelog refresh."""
     from services.nba_schedule import run_schedule_update_job
@@ -91,7 +93,7 @@ def trigger_schedule_refresh():
     return {"status": "done"}
 
 
-@app.get("/admin/jobs", tags=["Admin"])
+@app.get("/admin/jobs", tags=["Admin"], dependencies=[Depends(require_admin)])
 def get_jobs_status():
     """Estado actual dos scheduled jobs (APScheduler)."""
     jobs = []
@@ -108,7 +110,7 @@ def get_jobs_status():
 # Configuração do CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # URL do frontend React
+    allow_origins=config.CORS_ORIGINS,  # definido em CORS_ORIGINS / FRONTEND_URL
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

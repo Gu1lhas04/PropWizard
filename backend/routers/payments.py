@@ -11,7 +11,9 @@ from dependencies import get_current_user
 
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
 WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET")
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+import config
+
+FRONTEND_URL = config.FRONTEND_URL
 
 PRICE_IDS = {
     "weekly":  os.getenv("STRIPE_PRICE_ID_WEEKLY"),

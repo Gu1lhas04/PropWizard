@@ -7,7 +7,7 @@ from database import get_db, SessionLocal
 from models import Player, PlayerProp, PlayerGameLog, Game, Team
 from services.nba_stats import NBAStatsService
 from services.tracking_stats import TrackingStatsService
-from dependencies import get_current_user
+from dependencies import get_current_user, is_premium
 import time
 
 from cache import cache_get, cache_set
@@ -55,7 +55,7 @@ def get_player_history(
     if (without_teammate_ids or with_teammate_ids):
         try:
             user = get_current_user(request, db)
-            if user.subscription_tier != "premium":
+            if not is_premium(user):
                 raise HTTPException(status_code=403, detail="O filtro por colegas requer plano Premium")
         except HTTPException as e:
             if e.status_code == 403:
