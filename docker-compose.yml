@@ -40,7 +40,6 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI}
-      FLAGSMITH_ENVIRONMENT_KEY: ${FLAGSMITH_ENVIRONMENT_KEY}
     volumes:
       - ./backend:/app
     networks:
@@ -80,29 +79,6 @@ services:
       - postgres
       - redis
       - backend
-
-  ##############################
-  # FLAGSMITH (Self-hosted)
-  ##############################
-  flagsmith:
-    image: flagsmith/flagsmith:latest
-    container_name: flagsmith
-    env_file:
-      - .env
-    environment:
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/appdb
-      REDIS_URL: ${REDIS_URL}
-      DJANGO_ALLOWED_HOSTS: "*"
-      FLAGS_API_URL: "http://localhost:8085/api/v1/"
-      ENABLE_ADMIN_API: "true"
-      FLAGS_ENABLE_SIGNUP: "true"
-    networks:
-      - internal
-    ports:
-      - "8085:8000"
-    depends_on:
-      - postgres
-      - redis
 
   ##############################
   # REDIS
