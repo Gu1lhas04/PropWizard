@@ -3,8 +3,9 @@
 O stats.nba.com está atrás do Cloudflare e verifica a impressão digital TLS;
 o curl_cffi imita o handshake do Chrome.
 """
+from services.season import current_season
+
 SHOTCHART_URL = "https://stats.nba.com/stats/shotchartdetail"
-SEASON = "2025-26"
 
 HEADERS = {
     "Referer": "https://www.nba.com/",
@@ -27,7 +28,7 @@ def fetch_shotchart(player_id: int = 0, opponent_team_id: int = 0) -> dict:
         "PlayerID": player_id,
         "TeamID": 0,
         "OpponentTeamID": opponent_team_id,
-        "Season": SEASON,
+        "Season": current_season(),
         "SeasonType": "Regular Season",
         "ContextMeasure": "FGA",
         "LeagueID": "00",

@@ -20,7 +20,8 @@ from database import SessionLocal
 from models import Player, PlayerGameLog
 from nba_api.stats.endpoints import playergamelog
 
-SEASON = "2025-26"
+from services.season import current_season  # noqa: E402
+SEASON = current_season()
 
 
 def parse_minutes(raw_min) -> float | None:

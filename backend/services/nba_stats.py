@@ -1,3 +1,4 @@
+from services.season import current_season
 import re
 import logging
 import requests
@@ -36,8 +37,7 @@ class NBAStatsService:
         cache_set(f"gamelog_attempted:{player_id}", 1, RETRY_TTL_SECONDS)
 
         try:
-            # Busca logs da temporada atual (2025-26)
-            season = "2025-26"
+            season = current_season()
 
             # Delay para não estourar rate limit da NBA API
             time.sleep(0.6)

@@ -26,9 +26,8 @@ LISBON = ZoneInfo("Europe/Lisbon")  # Lisboa (WET/WEST)
 MIN_DATE = datetime(2026, 2, 18)  # <==== Começar a gravar APENAS a partir daqui
 
 def get_current_season_dates():
-    season_start = datetime(2025, 10, 20)  # customizado por ti
-    season_end = datetime(season_start.year + 1, 4, 15)
-    return season_start, season_end
+    from services.season import current_season_dates
+    return current_season_dates()
 
 
 # ── Shared helpers ──
