@@ -84,6 +84,32 @@ uvicorn main:app --reload --port 8082
 
 The backend API will be available at `http://localhost:8082`
 
+### Worker (tarefas agendadas)
+
+As tarefas periódicas correm num processo separado, **não** dentro da API:
+
+```bash
+cd backend
+python worker.py
+```
+
+| Tarefa | Intervalo | O que faz |
+|---|---|---|
+| `refresh_live` | 10 s | placar ao vivo + boxscore/play-by-play dos jogos a decorrer → Redis |
+| `grade_bets` | 5 min | avalia apostas pendentes |
+| `refresh_gamelogs` | 1 h | gamelogs das equipas que jogaram |
+| `update_scores` | 1 h | resultados em falta |
+| `update_schedule` | 6 h | calendário (ontem + 7 dias) |
+| `refresh_props` | 30 min | scraping das props |
+
+- No Docker é o serviço `worker` do `docker-compose.yml`.
+- A API lê os dados ao vivo do Redis (`clients/nba_live.py`): só um pedido de cada vez vai à
+  NBA por chave, e se a NBA falhar é devolvida a última cópia boa.
+- Cada tarefa tem um lock no Redis, por isso é seguro correr a API com vários workers
+  (`uvicorn --workers N`) e nunca há duas avaliações de apostas ao mesmo tempo.
+- Estado: `GET /admin/jobs` (header `X-Admin-Key`). Correr uma tarefa já:
+  `POST /admin/jobs/{id}/run`.
+
 ### Base de dados e migrações (Alembic)
 
 O esquema é gerido pelo Alembic (`backend/migrations/`). Depois de alterar o `models.py`:
