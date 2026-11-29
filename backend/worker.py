@@ -80,9 +80,19 @@ def _with_db(fn):
         db.close()
 
 
+GAMELOG_ATTEMPTS = 3
+
+
 def _handle_player_gamelog(player_id: int) -> None:
+    """Gamelogs de um jogador; o stats.nba.com falha de forma intermitente → até 3 tentativas."""
     from services.nba_stats import NBAStatsService
-    _with_db(lambda db: NBAStatsService(db).update_player_gamelog(int(player_id)))
+    for attempt in range(GAMELOG_ATTEMPTS):
+        ok = _with_db(lambda db: NBAStatsService(db).update_player_gamelog(int(player_id), force=attempt > 0))
+        if ok:
+            return
+        if attempt < GAMELOG_ATTEMPTS - 1:
+            time.sleep(2 * (attempt + 1))
+    logger.warning("Gamelogs do jogador %s: falhou %d vezes", player_id, GAMELOG_ATTEMPTS)
 
 
 def _handle_shot_zones(player_id: int) -> None:
@@ -121,7 +131,7 @@ REQUEST_HANDLERS = {
 }
 
 
-def process_nba_requests(max_items: int = 20) -> int:
+def process_nba_requests(max_items: int = 5) -> int:
     """Processa os pedidos da API à NBA. Devolve quantos tratou."""
     import nba_requests
     done = 0
@@ -135,6 +145,8 @@ def process_nba_requests(max_items: int = 20) -> int:
             done += 1
         except Exception:
             logger.warning("Pedido %s falhou", item, exc_info=True)
+            from clients.nba_proxy import reset_stats_session
+            reset_stats_session()
     return done
 
 
@@ -152,13 +164,28 @@ JOBS = {
 assert set(JOBS) == set(jobs.JOB_IDS)
 
 
+# Locks de tarefas que este processo tem neste momento (libertados ao parar)
+_held_locks: set[str] = set()
+
+
+def release_held_locks() -> None:
+    """Liberta os locks deste processo. Chamado ao parar o worker: sem isto, um
+    restart a meio de uma tarefa deixava o lock preso até expirar (até 1h) e a
+    tarefa (ex: a fila de pedidos à NBA) ficava parada esse tempo todo."""
+    for key in list(_held_locks):
+        release_lock(key)
+        _held_locks.discard(key)
+
+
 def run_job(job_id: str) -> None:
     """Corre uma tarefa com lock no Redis (nunca duas cópias ao mesmo tempo,
     mesmo com vários workers) e regista o resultado para o /admin/jobs."""
     fn, _, _, lock_ttl = JOBS[job_id]
-    if not try_lock(f"job:{job_id}", lock_ttl):
+    lock_key = f"job:{job_id}"
+    if not try_lock(lock_key, lock_ttl):
         logger.info("%s já está a correr noutro processo — a saltar", job_id)
         return
+    _held_locks.add(lock_key)
     start = time.monotonic()
     try:
         fn()
@@ -167,7 +194,8 @@ def run_job(job_id: str) -> None:
         logger.exception("Tarefa %s falhou", job_id)
         jobs.record_run(job_id, "error", time.monotonic() - start, error=str(e)[:500])
     finally:
-        release_lock(f"job:{job_id}")
+        release_lock(lock_key)
+        _held_locks.discard(lock_key)
 
 
 def build_scheduler() -> BlockingScheduler:
@@ -203,6 +231,7 @@ def main() -> None:
 
     def _stop(signum, frame):
         logger.info("A parar o worker (sinal %s)", signum)
+        release_held_locks()
         scheduler.shutdown(wait=False)
 
     signal.signal(signal.SIGTERM, _stop)

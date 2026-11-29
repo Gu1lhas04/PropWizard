@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from nba_api.stats.endpoints import scoreboardv2
 from sqlalchemy.orm import Session
 
-from clients.nba_proxy import nba_api_kwargs
+from clients.nba_proxy import nba_api_kwargs, reset_stats_session
 from models import Game
 
 logger = logging.getLogger(__name__)
@@ -156,4 +156,5 @@ def update_scores_for_date(db: Session, target_date: date):
         logger.info(f"Updated scores for {target_date}")
     except Exception as e:
         logger.warning(f"Error updating scores for {target_date}: {e}")
+        reset_stats_session()
         db.rollback()

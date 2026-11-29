@@ -6,13 +6,14 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 import nba_requests
+from cache import cache_get
 from models import Game, Player, PlayerGameLog, PlayerProp
 from services.nba_stats import NBAStatsService
 from services.tracking_stats import TrackingStatsService
 
 def request_gamelog_update(player_id: int) -> None:
     """Pede ao worker para atualizar os gamelogs do jogador (a API não vai à NBA)."""
-    nba_requests.request("player_gamelog", player_id=player_id)
+    nba_requests.request("player_gamelog", dedupe_seconds=20, player_id=player_id)
 
 
 def player_history(
@@ -107,5 +108,7 @@ def player_history(
         "opponents": opponents,
         "next_game": next_game_data,
         "tracking_stats": tracking_stats,
-        "fetching": not has_logs,
+        # a carregar = ainda sem jogos E o worker ainda não os foi buscar com sucesso
+        # (um jogador que não jogou esta época não fica "a carregar" para sempre)
+        "fetching": not has_logs and not cache_get(f"gamelog_updated:{player_id}"),
     }

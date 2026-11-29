@@ -203,8 +203,8 @@ interface HistoryFilters {
   refreshTrigger?: number;
 }
 
-// O worker vai buscar os gamelogs (fila a cada 3s) — esperar até ~30s
-export const MAX_HISTORY_RETRIES = 10;
+// O worker vai buscar os gamelogs (fila a cada 3s, até 3 tentativas) — esperar até ~45s
+export const MAX_HISTORY_RETRIES = 15;
 
 /** Histórico de jogos do jogador com filtros (filtros por colegas são premium).
  *  syncGaveUp: o backend continuou sem gamelogs depois das tentativas. */

@@ -1,34 +1,16 @@
-from clients.nba_proxy import nba_api_kwargs
+from clients.nba_proxy import nba_api_kwargs, reset_stats_session
 import logging
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from models import Game, Team
 from nba_api.stats.endpoints import scoreboardv2
 from nba_api.stats.static import teams as nba_teams
-from nba_api.stats.library.http import NBAStatsHTTP
 from datetime import datetime, timedelta
 import time
 from clients.nba_cdn import fetch_cdn_schedule
 
 logger = logging.getLogger(__name__)
 
-# stats.nba.com requires browser-like headers or it blocks the request
-NBAStatsHTTP.headers = {
-    "Host": "stats.nba.com",
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/120.0.0.0 Safari/537.36"
-    ),
-    "Accept": "application/json, text/plain, */*",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Accept-Encoding": "gzip, deflate, br",
-    "Referer": "https://www.nba.com/",
-    "Origin": "https://www.nba.com",
-    "x-nba-stats-origin": "stats",
-    "x-nba-stats-token": "true",
-    "Connection": "keep-alive",
-}
 
 class NBAScheduleService:
     def __init__(self, db: Session):
@@ -117,6 +99,7 @@ class NBAScheduleService:
 
             except Exception as e:
                 logger.warning(f"Error fetching schedule for {date_str}: {e}")
+                reset_stats_session()
                 self.db.rollback()
 
 
