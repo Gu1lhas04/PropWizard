@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiX, FiAlertCircle } from "react-icons/fi";
@@ -43,7 +44,7 @@ const GameDetailsModal: React.FC<GameDetailsModalProps> = ({
         setLoading(true);
         setError(null);
         try {
-            const response = await fetch(`http://localhost:8082/games/${gameId}/lineups`);
+            const response = await fetch(`${API_URL}/games/${gameId}/lineups`);
             if (response.ok) {
                 const data = await response.json();
                 setLineupsData(data.lineups);

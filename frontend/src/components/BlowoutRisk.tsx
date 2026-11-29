@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useEffect, useState } from "react";
 
 interface FactorDetail {
@@ -81,7 +82,7 @@ export default function BlowoutRisk({ gameId }: BlowoutRiskProps) {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`http://localhost:8082/games/${gameId}/blowout-risk`)
+    fetch(`${API_URL}/games/${gameId}/blowout-risk`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed");
         return res.json();

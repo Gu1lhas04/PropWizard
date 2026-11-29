@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 // Register.tsx
 import React, { useState } from "react";
 import { AuthForm } from "@/components/AuthForm";
@@ -18,7 +19,7 @@ const Register: React.FC = () => {
     }
 
     try {
-      const res = await fetch("http://localhost:8082/api/auth/email/register", {
+      const res = await fetch(`${API_URL}/api/auth/email/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -47,7 +48,7 @@ const Register: React.FC = () => {
       switchText="Já tens conta?"
       switchLink="/login"
       dividerText="ou regista-te com"
-      onGoogleClick={() => (window.location.href = "http://localhost:8082/api/auth/google/")}
+      onGoogleClick={() => (window.location.href = `${API_URL}/api/auth/google/`)}
     />
   );
 };

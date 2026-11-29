@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -52,7 +53,7 @@ export default function PropsAnalysisPage() {
 
     useEffect(() => {
         const controller = new AbortController();
-        fetch("http://localhost:8082/teams/", { signal: controller.signal })
+        fetch(`${API_URL}/teams/`, { signal: controller.signal })
             .then((r) => r.json())
             .then(setTeams)
             .catch(() => {});
@@ -63,7 +64,7 @@ export default function PropsAnalysisPage() {
         if (!isPremium) return;
         const controller = new AbortController();
         setLoading(true);
-        let url = `http://localhost:8082/props/analysis?lookback=${lookback}`;
+        let url = `${API_URL}/props/analysis?lookback=${lookback}`;
         if (selectedTeamId) url += `&team_id=${selectedTeamId}`;
         fetch(url, { signal: controller.signal, credentials: "include" })
             .then((r) => {

@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format, addDays } from "date-fns";
@@ -59,7 +60,7 @@ const GamesPage: React.FC = () => {
 
             if (isToday) {
                 // Use live scoreboard for today
-                const res = await fetch(`http://localhost:8082/live-scoreboard`);
+                const res = await fetch(`${API_URL}/live-scoreboard`);
                 if (res.ok) {
                     const data = await res.json();
                     games = data.games ?? [];
@@ -67,7 +68,7 @@ const GamesPage: React.FC = () => {
             } else {
                 // Use DB endpoint — backend already filters by Lisbon date
                 const dateStr = format(targetDate, "yyyy-MM-dd");
-                const res = await fetch(`http://localhost:8082/games/?date_str=${dateStr}`);
+                const res = await fetch(`${API_URL}/games/?date_str=${dateStr}`);
                 if (res.ok) {
                     games = await res.json();
                 }

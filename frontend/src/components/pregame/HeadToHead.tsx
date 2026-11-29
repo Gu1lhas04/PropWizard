@@ -1,3 +1,4 @@
+import { API_URL } from "../../lib/api";
 import React, { useEffect, useState } from "react";
 
 interface H2HTeam {
@@ -36,7 +37,7 @@ const HeadToHead: React.FC<HeadToHeadProps> = ({ gameId }) => {
     const fetchH2H = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`http://localhost:8082/games/${gameId}/head-to-head`);
+        const res = await fetch(`${API_URL}/games/${gameId}/head-to-head`);
         if (!res.ok) throw new Error("Failed to fetch H2H");
         const json = await res.json();
         setData(json);

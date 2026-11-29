@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/context/UserContext";
@@ -222,7 +223,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
     const controller = new AbortController();
     async function fetchTeammates() {
       try {
-        const res = await fetch(`http://localhost:8082/players/${playerId}/teammates`, { signal: controller.signal });
+        const res = await fetch(`${API_URL}/players/${playerId}/teammates`, { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
           setTeammates(data);
@@ -259,7 +260,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        let url = `http://localhost:8082/stats/player/${playerId}/history?limit=${lastGames}`;
+        let url = `${API_URL}/stats/player/${playerId}/history?limit=${lastGames}`;
         if (opponent) url += `&opponent=${opponent}`;
         withoutTeammates.forEach(t => { url += `&without_teammate_ids=${t.id}`; });
         withTeammates.forEach(t => { url += `&with_teammate_ids=${t.id}`; });

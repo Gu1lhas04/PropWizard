@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import BackButton from "@/components/BackButton";
@@ -22,7 +23,7 @@ export default function PlayerPage() {
   useEffect(() => {
     if (!id) return;
 
-    fetch(`http://localhost:8082/players/${id}`)
+    fetch(`${API_URL}/players/${id}`)
       .then((res) => res.json())
       .then((data) => setPlayer(data))
       .catch((err) => console.error(err))
@@ -31,7 +32,7 @@ export default function PlayerPage() {
 
   const handleRefresh = async () => {
     try {
-      const res = await fetch("http://localhost:8082/props/refresh", { method: "POST" });
+      const res = await fetch(`${API_URL}/props/refresh`, { method: "POST" });
       if (res.ok) {
         // Trigger usage update in PlayerStatsGraph
         setRefreshTrigger(prev => prev + 1);

@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useBetSlip } from "../context/BetSlipContext"; // Import context
@@ -47,7 +48,7 @@ export const PlayerProps: React.FC<PlayerPropsProps> = ({ playerId }) => {
     const fetchProps = async (force = false) => {
         setLoading(true);
         try {
-            const url = `http://localhost:8082/props/player/${playerId}${force ? "?force_refresh=true" : ""}`;
+            const url = `${API_URL}/props/player/${playerId}${force ? "?force_refresh=true" : ""}`;
             const res = await fetch(url);
             if (!res.ok) throw new Error("Falha ao buscar props");
             const json = await res.json();

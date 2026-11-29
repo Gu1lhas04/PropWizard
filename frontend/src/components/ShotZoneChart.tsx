@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useEffect, useState } from "react";
 
 interface ZoneData {
@@ -13,7 +14,7 @@ interface ShotZoneResponse {
   zones: ZoneData[];
 }
 
-const API_BASE = "http://localhost:8082";
+const API_BASE = API_URL;
 
 // ── Heat-map: azul (frio) → amarelo (médio) → vermelho (quente) ───────────
 function heatColor(fgPct: number): string {

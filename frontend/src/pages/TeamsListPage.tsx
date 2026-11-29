@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -20,7 +21,7 @@ const TeamsListPage: React.FC = () => {
   useEffect(() => {
     const fetchTeams = async () => {
       try {
-        const res = await fetch("http://localhost:8082/teams/");
+        const res = await fetch(`${API_URL}/teams/`);
         if (!res.ok) throw new Error("Erro ao carregar equipas");
         const data: Team[] = await res.json();
         setTeams(data);

@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 // Login.tsx
 import React, { useState, useEffect } from "react";
 import { AuthForm } from "@/components/AuthForm";
@@ -19,7 +20,7 @@ const Login: React.FC = () => {
   const handleLogin = async () => {
     setError("");
     try {
-      const res = await fetch("http://localhost:8082/api/auth/email/login", {
+      const res = await fetch(`${API_URL}/api/auth/email/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -49,7 +50,7 @@ const Login: React.FC = () => {
       switchText="Ainda não tens conta?"
       switchLink="/register"
       dividerText="ou continua com"
-      onGoogleClick={() => (window.location.href = "http://localhost:8082/api/auth/google/")}
+      onGoogleClick={() => (window.location.href = `${API_URL}/api/auth/google/`)}
     />
   );
 };

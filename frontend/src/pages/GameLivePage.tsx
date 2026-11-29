@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { FiRefreshCw, FiX } from "react-icons/fi";
@@ -283,7 +284,7 @@ const GameLivePage: React.FC = () => {
     const fetchBoxscore = async () => {
         setLoading(true);
         try {
-            const response = await fetch(`http://localhost:8082/games/${id}/boxscore`);
+            const response = await fetch(`${API_URL}/games/${id}/boxscore`);
             if (!response.ok) {
                 throw new Error("Failed to fetch boxscore");
             }
@@ -302,7 +303,7 @@ const GameLivePage: React.FC = () => {
         if (!id) return;
         setLoadingShots(true);
         try {
-            const response = await fetch(`http://localhost:8082/games/${id}/shots`);
+            const response = await fetch(`${API_URL}/games/${id}/shots`);
             if (!response.ok) {
                 throw new Error("Failed to fetch shots");
             }
@@ -319,7 +320,7 @@ const GameLivePage: React.FC = () => {
         if (!id) return;
         setLoadingPlayByPlay(true);
         try {
-            const response = await fetch(`http://localhost:8082/games/${id}/playbyplay`);
+            const response = await fetch(`${API_URL}/games/${id}/playbyplay`);
             if (!response.ok) {
                 throw new Error("Failed to fetch play-by-play data");
             }

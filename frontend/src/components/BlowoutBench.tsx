@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useEffect, useState } from "react";
 
 interface Beneficiary {
@@ -29,7 +30,7 @@ export default function BlowoutBench({ playerId }: BlowoutBenchProps) {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`http://localhost:8082/stats/player/${playerId}/blowout-bench`)
+    fetch(`${API_URL}/stats/player/${playerId}/blowout-bench`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed");
         return res.json();

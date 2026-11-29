@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { useEffect, useState } from "react";
 
 interface RotationData {
@@ -23,7 +24,7 @@ export default function RotationPredictor({ playerId }: RotationPredictorProps) 
 
   useEffect(() => {
     setLoading(true);
-    fetch(`http://localhost:8082/stats/player/${playerId}/rotation-predictor`)
+    fetch(`${API_URL}/stats/player/${playerId}/rotation-predictor`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed");
         return res.json();

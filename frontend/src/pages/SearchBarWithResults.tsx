@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useState, useEffect } from "react";
 import { FiSearch } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
@@ -20,7 +21,7 @@ interface Team {
   image: string;
 }
 
-const API_BASE = "http://localhost:8082/api/search";
+const API_BASE = `${API_URL}/api/search`;
 
 const SearchBarWithResults: React.FC = () => {
   const [query, setQuery] = useState("");

@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import GameLivePage from "./GameLivePage";
@@ -30,7 +31,7 @@ const GamePage: React.FC = () => {
     const fetchInfo = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`http://localhost:8082/games/${id}/info`);
+        const res = await fetch(`${API_URL}/games/${id}/info`);
         if (!res.ok) throw new Error("Failed");
         const data = await res.json();
         setGameInfo(data);
