@@ -50,6 +50,18 @@ class FakeRedis:
     def exists(self, key):
         return int(key in self.store)
 
+    def rpush(self, key, value):
+        self.store.setdefault(key, [])
+        self.store[key].append(value)
+        return len(self.store[key])
+
+    def lpop(self, key):
+        items = self.store.get(key) or []
+        return items.pop(0) if items else None
+
+    def llen(self, key):
+        return len(self.store.get(key) or [])
+
     def keys(self, pattern):
         import fnmatch
         return [k for k in self.store if fnmatch.fnmatch(k, pattern)]

@@ -32,6 +32,15 @@ def _normalize(value):
     return value
 
 
+def get_after_worker(client, url):
+    """Pede, deixa o worker tratar a fila de pedidos à NBA (se houver) e volta a pedir."""
+    import worker
+    response = client.get(url)
+    if worker.process_nba_requests():
+        response = client.get(url)
+    return response
+
+
 def check(name, response):
     assert response.status_code == 200, response.text
     data = _normalize(response.json())
@@ -249,7 +258,7 @@ def mundo(db, monkeypatch):
     ("live_stats", f"/bets/live-stats?player_ids=2544,1628369,203076&game_ids={LIVE_GAME}"),
 ])
 def test_snapshot(client, mundo, name, url):
-    check(name, client.get(url))
+    check(name, get_after_worker(client, url))
 
 
 def test_snapshot_historico_apostas(client, mundo, make_user, login):
@@ -353,7 +362,7 @@ def mundo_stats(mundo, monkeypatch):
     ("defensive_zones", "/stats/player/2544/opponent-defensive-zones"),
 ])
 def test_snapshot_stats(client, mundo_stats, name, url):
-    check(name, client.get(url))
+    check(name, get_after_worker(client, url))
 
 
 def test_snapshot_history_premium(client, mundo_stats, make_user, login):
@@ -363,8 +372,14 @@ def test_snapshot_history_premium(client, mundo_stats, make_user, login):
 
 
 def test_shot_zones_usam_cache(client, mundo_stats):
-    client.get("/stats/player/2544/shot-zones")
-    client.get("/stats/player/2544/shot-zones")
+    import worker
+    # 1º pedido: ainda sem dados -> 503 e o pedido fica na fila (a API não vai à NBA)
+    assert client.get("/stats/player/2544/shot-zones").status_code == 503
+    assert len(mundo_stats) == 0
+    worker.process_nba_requests()
+    assert len(mundo_stats) == 1
+    for _ in range(3):
+        assert client.get("/stats/player/2544/shot-zones").status_code == 200
     assert len(mundo_stats) == 1
 
 

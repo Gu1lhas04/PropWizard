@@ -1,14 +1,14 @@
 """Rotas de estatísticas de jogadores. Só HTTP/auth: a lógica está em services/."""
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from database import get_db
 from dependencies import get_current_user, is_premium
 from models import Player
 from services import player_analysis, shot_zones
-from services.player_history import player_history, update_gamelog_background
+from services.player_history import player_history, request_gamelog_update
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
@@ -28,7 +28,6 @@ def _require_premium_for_teammate_filter(request: Request, db: Session) -> None:
 @router.get("/player/{player_id}/history")
 def get_player_history(
     player_id: int,
-    background_tasks: BackgroundTasks,
     limit: int = Query(10, ge=1, le=82),
     opponent: Optional[str] = Query(None),
     without_teammate_ids: Optional[list[int]] = Query(None),
@@ -43,8 +42,8 @@ def get_player_history(
     if without_teammate_ids or with_teammate_ids:
         _require_premium_for_teammate_filter(request, db)
 
-    # Atualiza os gamelogs em background — nunca bloqueia o pedido
-    background_tasks.add_task(update_gamelog_background, player_id)
+    # O worker atualiza os gamelogs (a API não vai ao stats.nba.com)
+    request_gamelog_update(player_id)
 
     return player_history(db, player, limit, opponent, without_teammate_ids, with_teammate_ids)
 

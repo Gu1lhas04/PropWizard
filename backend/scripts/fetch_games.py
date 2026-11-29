@@ -14,6 +14,7 @@ from nba_api.stats.endpoints import scoreboardv2, boxscoresummaryv2
 from nba_api.stats.static import teams as nba_teams
 from sqlalchemy.orm import Session
 from database import SessionLocal
+from clients.nba_proxy import nba_api_kwargs
 from models import Game, Team
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -256,7 +257,7 @@ def fetch_and_save_games():
         print(f"\nFetching {date_str}...")
 
         try:
-            board = scoreboardv2.ScoreboardV2(game_date=date_str)
+            board = scoreboardv2.ScoreboardV2(game_date=date_str, **nba_api_kwargs())
             games_data = board.game_header.get_dict()['data']
 
             print(f"  Games found: {len(games_data)}")
@@ -321,7 +322,7 @@ def backfill_old_games():
         print(f"\n  Fetching {date_str}...")
 
         try:
-            board = scoreboardv2.ScoreboardV2(game_date=date_str)
+            board = scoreboardv2.ScoreboardV2(game_date=date_str, **nba_api_kwargs())
             games_data = board.game_header.get_dict()['data']
 
             if not games_data:
