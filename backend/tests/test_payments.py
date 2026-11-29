@@ -61,3 +61,25 @@ def test_webhook_valido(client, db, customer, monkeypatch):
     assert r.status_code == 200
     db.refresh(customer)
     assert customer.subscription_tier == "premium"
+
+
+def test_checkout_sem_chave_stripe_da_503(client, make_user, login, monkeypatch):
+    """Com a chave de exemplo do .env.example: erro claro em vez de 500."""
+    monkeypatch.setattr(stripe, "api_key", "sk_test_...")
+    r = login(make_user()).post("/payments/checkout", json={"plan": "monthly"})
+    assert r.status_code == 503
+    assert "STRIPE_SECRET_KEY" in r.json()["detail"]
+
+
+def test_checkout_erro_do_stripe_da_502(client, make_user, login, monkeypatch):
+    import routers.payments as payments
+
+    monkeypatch.setattr(stripe, "api_key", "sk_test_chave_valida_123")
+    monkeypatch.setitem(payments.PRICE_IDS, "monthly", "price_123")
+
+    def boom(**kw):
+        raise stripe.error.AuthenticationError("Invalid API Key")
+
+    monkeypatch.setattr(stripe.Customer, "create", boom)
+    r = login(make_user()).post("/payments/checkout", json={"plan": "monthly"})
+    assert r.status_code == 502
