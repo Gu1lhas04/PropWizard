@@ -1,12 +1,14 @@
 import logging
+import math
 import re
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from database import get_db, SessionLocal
-from models import Bet, BetItem, Wallet, Player, Team, PlayerGameLog, User
+from models import Bet, BetItem, Game, Wallet, Player, Team, PlayerGameLog, User
 from dependencies import get_current_user
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from datetime import datetime, date
 
@@ -28,77 +30,209 @@ MARKET_TO_COLUMN = {
     "player_rebounds_assists": "ast_reb",
 }
 
+# ---------------------------------------------------------------------------
+# Limites de validação das apostas
+# ---------------------------------------------------------------------------
+MIN_WAGER = 0.01
+MAX_WAGER = 100_000.0
+MAX_ITEMS_PER_BET = 15
+MIN_ODDS = 1.01
+MAX_ODDS = 50.0
+MAX_LINE = 200.0
+
+NBA_TZ = ZoneInfo("America/New_York")
+# Estado pré-jogo da NBA, ex: "7:30 pm ET"
+_TIPOFF_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})\s*([ap])m\s*ET", re.IGNORECASE)
+
+
 # Pydantic Models for Request
 class BetItemSchema(BaseModel):
-    player_id: int
-    player_name: str
+    player_id: int = Field(gt=0)
+    player_name: str = Field(min_length=1, max_length=120)
     stat_key: str
-    stat_label: str
-    line: float
-    selection: str # "over" or "under"
-    odds: float
+    stat_label: str = Field(min_length=1, max_length=60)
+    line: float = Field(ge=0, le=MAX_LINE)
+    selection: str  # "over" or "under"
+    odds: float = Field(ge=MIN_ODDS, le=MAX_ODDS)
     game_date: Optional[str] = None
     opponent_team_id: Optional[int] = None
-    opponent_team_name: Optional[str] = None
-    game_id: Optional[str] = None
+    opponent_team_name: Optional[str] = Field(default=None, max_length=60)
+    game_id: Optional[str] = Field(default=None, max_length=20)
+
+    @field_validator("stat_key")
+    @classmethod
+    def _valid_market(cls, v: str) -> str:
+        if v not in MARKET_TO_COLUMN:
+            raise ValueError(f"Mercado não suportado: {v}")
+        return v
+
+    @field_validator("selection")
+    @classmethod
+    def _valid_selection(cls, v: str) -> str:
+        v = v.strip().upper()
+        if v not in ("OVER", "UNDER"):
+            raise ValueError("selection tem de ser 'over' ou 'under'")
+        return v
+
+    @field_validator("line", "odds", mode="after")
+    @classmethod
+    def _finite(cls, v: float) -> float:
+        if not math.isfinite(v):
+            raise ValueError("Valor numérico inválido")
+        return v
+
+    @field_validator("game_date")
+    @classmethod
+    def _valid_date(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or v == "":
+            return None
+        try:
+            datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("game_date inválida")
+        return v
+
 
 class PlaceBetSchema(BaseModel):
-    wager: float
-    items: List[BetItemSchema]
+    wager: float = Field(ge=MIN_WAGER, le=MAX_WAGER)
+    items: List[BetItemSchema] = Field(min_length=1, max_length=MAX_ITEMS_PER_BET)
+
+    @field_validator("wager", mode="after")
+    @classmethod
+    def _round_wager(cls, v: float) -> float:
+        if not math.isfinite(v):
+            raise ValueError("Valor de aposta inválido")
+        return round(v, 2)
+
+
+def _parse_game_date(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _game_has_started(game: Optional[Game], game_date: Optional[datetime], now_et: datetime) -> bool:
+    """True se o jogo já começou/acabou (não se pode apostar nele)."""
+    today_et = now_et.date()
+
+    if game is not None:
+        status = (game.status or "").strip()
+        if status.lower().startswith("final"):
+            return True
+
+        game_day = game.game_date.date() if game.game_date else None
+        if game_day is not None and game_day < today_et:
+            return True
+
+        match = _TIPOFF_RE.match(status)
+        if match:
+            if game_day is not None and game_day > today_et:
+                return False
+            hour, minute, ampm = int(match.group(1)), int(match.group(2)), match.group(3).lower()
+            hour = hour % 12 + (12 if ampm == "p" else 0)
+            tipoff = now_et.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            return game_day == today_et and now_et >= tipoff
+
+        # Sem hora de início reconhecível (ex: "Q3 5:12", "Halftime") e é hoje → já começou
+        if game_day == today_et and status:
+            return True
+        return False
+
+    # Sem jogo na BD: usar só a data enviada
+    if game_date is not None:
+        if game_date.tzinfo is not None:
+            game_day = game_date.astimezone(NBA_TZ).date()
+        else:
+            game_day = game_date.date()
+        return game_day < today_et
+    return False
 
 
 @router.post("/place")
 def place_bet(bet_data: PlaceBetSchema, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    # 1. Check Balance
-    wallet = db.query(Wallet).filter(Wallet.user_id == user.id).first()
+    # 1. Validar seleções: sem repetidas, jogadores existem, jogos ainda não começaram
+    seen = set()
+    for item in bet_data.items:
+        key = (item.player_id, item.stat_key)
+        if key in seen:
+            raise HTTPException(status_code=400, detail="A mesma prop não pode aparecer duas vezes na aposta")
+        seen.add(key)
+
+    player_ids = {item.player_id for item in bet_data.items}
+    found = {pid for (pid,) in db.query(Player.id).filter(Player.id.in_(player_ids)).all()}
+    missing = player_ids - found
+    if missing:
+        raise HTTPException(status_code=400, detail="Jogador inválido na aposta")
+
+    game_ids = {item.game_id for item in bet_data.items if item.game_id}
+    games = {}
+    if game_ids:
+        games = {g.nba_game_id: g for g in db.query(Game).filter(Game.nba_game_id.in_(game_ids)).all()}
+
+    now_et = datetime.now(NBA_TZ)
+    for item in bet_data.items:
+        game = games.get(item.game_id) if item.game_id else None
+        if _game_has_started(game, _parse_game_date(item.game_date), now_et):
+            raise HTTPException(
+                status_code=400,
+                detail=f"O jogo de {item.player_name} já começou — não é possível apostar",
+            )
+
+    # 2. Odds totais (parlay: multiplicar odds)
+    total_odds = 1.0
+    for item in bet_data.items:
+        total_odds *= item.odds
+    total_odds = round(total_odds, 4)
+    potential_payout = round(bet_data.wager * total_odds, 2)
+
+    # 3. Bloquear a carteira (SELECT ... FOR UPDATE) para evitar apostas em simultâneo
+    #    gastarem o mesmo saldo. Tudo é gravado numa única transação.
+    wallet = (
+        db.query(Wallet)
+        .filter(Wallet.user_id == user.id)
+        .with_for_update()
+        .first()
+    )
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
 
     if wallet.balance < bet_data.wager:
+        db.rollback()
         raise HTTPException(status_code=400, detail="Insufficient funds")
 
-    # 2. Calculate Total Odds (Parlay logic: multiply odds)
-    total_odds = 1.0
-    for item in bet_data.items:
-        total_odds *= item.odds
-
-    potential_payout = bet_data.wager * total_odds
-
-    # 3. Create Bet
-    new_bet = Bet(
-        user_id=user.id,
-        wager_amount=bet_data.wager,
-        total_odds=total_odds,
-        potential_payout=potential_payout,
-        status="PENDING"
-    )
-    db.add(new_bet)
-    db.commit()
-    db.refresh(new_bet)
-
-    # 4. Create Bet Items
-    for item in bet_data.items:
-        bet_item = BetItem(
-            bet_id=new_bet.id,
-            player_id=item.player_id,
-            player_name=item.player_name,
-            stat_key=item.stat_key,
-            stat_label=item.stat_label,
-            line=item.line,
-            selection=item.selection.upper(),
-            odds=item.odds,
-            game_date=datetime.fromisoformat(item.game_date) if item.game_date else None,
-            opponent_team_id=item.opponent_team_id,
-            opponent_team_name=item.opponent_team_name,
-            game_id=item.game_id
+    try:
+        new_bet = Bet(
+            user_id=user.id,
+            wager_amount=bet_data.wager,
+            total_odds=total_odds,
+            potential_payout=potential_payout,
+            status="PENDING",
         )
-        db.add(bet_item)
+        db.add(new_bet)
+        db.flush()  # obtém new_bet.id sem fazer commit
 
-    # 5. Deduct Balance
-    wallet.balance -= bet_data.wager
-    db.add(wallet)
+        for item in bet_data.items:
+            db.add(BetItem(
+                bet_id=new_bet.id,
+                player_id=item.player_id,
+                player_name=item.player_name,
+                stat_key=item.stat_key,
+                stat_label=item.stat_label,
+                line=item.line,
+                selection=item.selection,
+                odds=item.odds,
+                game_date=_parse_game_date(item.game_date),
+                opponent_team_id=item.opponent_team_id,
+                opponent_team_name=item.opponent_team_name,
+                game_id=item.game_id,
+            ))
 
-    db.commit()
+        wallet.balance = round(wallet.balance - bet_data.wager, 2)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Erro ao registar aposta do user %s", user.id)
+        raise HTTPException(status_code=500, detail="Erro ao registar a aposta")
 
     return {"message": "Bet placed successfully", "new_balance": wallet.balance, "bet_id": new_bet.id}
 

@@ -1,3 +1,4 @@
+import { API_URL } from "../lib/api";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useBetSlip } from "./BetSlipContext";
 
@@ -17,7 +18,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     const refreshBalance = async () => {
         try {
-            const res = await fetch("http://localhost:8082/wallet/balance", { credentials: "include" });
+            const res = await fetch(`${API_URL}/wallet/balance`, { credentials: "include" });
             if (res.ok) {
                 const data = await res.json();
                 setBalance(data.balance);
@@ -59,7 +60,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
                 }))
             };
 
-            const res = await fetch("http://localhost:8082/bets/place", {
+            const res = await fetch(`${API_URL}/bets/place`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
@@ -72,8 +73,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
                 clearSlip(); // Clear the bet slip on success
                 return true;
             } else {
-                const err = await res.json();
-                alert(`Erro ao colocar aposta: ${err.detail}`);
+                const err = await res.json().catch(() => ({}));
+                // 422 (validação) devolve uma lista de erros; 400 devolve uma string
+                const detail = Array.isArray(err.detail)
+                    ? err.detail.map((d: { msg?: string }) => d.msg).filter(Boolean).join("\n")
+                    : err.detail;
+                alert(`Erro ao colocar aposta: ${detail || res.statusText}`);
                 return false;
             }
         } catch (error) {
