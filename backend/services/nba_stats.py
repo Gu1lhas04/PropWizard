@@ -44,7 +44,7 @@ class NBAStatsService:
             # Delay para não estourar rate limit da NBA API
             time.sleep(0.6)
 
-            gamelog = playergamelog.PlayerGameLog(player_id=player_id, season=season, timeout=10, **nba_api_kwargs())
+            gamelog = playergamelog.PlayerGameLog(player_id=player_id, season=season, timeout=30, **nba_api_kwargs())
             data_frames = gamelog.get_data_frames()
             
             if not data_frames or data_frames[0].empty:

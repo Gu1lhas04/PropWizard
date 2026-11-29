@@ -1,5 +1,6 @@
 from clients.nba_proxy import nba_api_kwargs
 import logging
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from models import Game, Team
 from nba_api.stats.endpoints import scoreboardv2
@@ -217,7 +218,8 @@ def run_scores_update_job():
             db.query(Game)
             .filter(
                 Game.game_date < today_midnight,
-                ~Game.status.ilike("%final%"),
+                # sem estado "Final" OU marcados "Final" mas sem resultado (ex: carga inicial)
+                or_(~Game.status.ilike("%final%"), Game.home_score.is_(None)),
             )
             .all()
         )
