@@ -1,4 +1,4 @@
-import { API_URL } from "../lib/api";
+import { useLogout } from "../api/session";
 import { FiLogOut } from "react-icons/fi";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -17,16 +17,14 @@ export default function BottomNav({ menuItems }: BottomNavProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const logout = useLogout();
+
   const handleLogout = async () => {
     try {
-      await fetch(`${API_URL}/api/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch (e) {
-      console.error(e);
+      await logout.mutateAsync();
+    } catch (error) {
+      console.error(error);
     } finally {
-      localStorage.removeItem("token");
       navigate("/login");
     }
   };

@@ -1,21 +1,9 @@
-import { API_URL } from "../lib/api";
-import { useEffect, useState } from "react";
+import { useDefensiveZones } from "../api/queries";
+import type { ZoneData } from "../api/types";
+import { useState } from "react";
 
-interface ZoneData {
-  zone: string;
-  attempts: number;
-  made: number;
-  points: number;
-  fg_pct: number;
-}
 
-interface DefZoneResponse {
-  team_id: number;
-  team_name: string;
-  zones: ZoneData[];
-}
 
-const API_BASE = API_URL;
 
 // Cores invertidas: vermelho = equipa sofre muito aqui (vulnerabilidade)
 //                   azul    = equipa defende bem aqui
@@ -75,43 +63,8 @@ const LABEL: Record<string, { x: number; y: number; rotate?: number; small?: boo
 };
 
 export function DefensiveZoneChart({ playerId }: { playerId: number }) {
-  const [data, setData] = useState<DefZoneResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { data = null, isLoading: loading, isError: error } = useDefensiveZones(playerId);
   const [hovered, setHovered] = useState<string | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    setError(false);
-    setData(null);
-    let cancelled = false;
-
-    async function load(retries = 3) {
-      for (let i = 0; i < retries; i++) {
-        if (cancelled) return;
-        try {
-          const r = await fetch(`${API_BASE}/stats/player/${playerId}/opponent-defensive-zones`);
-          if (!r.ok) {
-            if (r.status === 503 && i < retries - 1) {
-              await new Promise((res) => setTimeout(res, 6000 + i * 6000));
-              continue;
-            }
-            throw new Error(`${r.status}`);
-          }
-          const d: DefZoneResponse = await r.json();
-          if (!cancelled) { setData(d); setLoading(false); }
-          return;
-        } catch {
-          if (cancelled) return;
-          if (i < retries - 1) await new Promise((res) => setTimeout(res, 6000 + i * 6000));
-        }
-      }
-      if (!cancelled) { setError(true); setLoading(false); }
-    }
-
-    load();
-    return () => { cancelled = true; };
-  }, [playerId]);
 
   const zoneMap: Record<string, ZoneData> = {};
   for (const z of data?.zones ?? []) zoneMap[z.zone] = z;

@@ -1,5 +1,5 @@
-import { API_URL } from "../../lib/api";
-import React, { useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { usePropsAnalysis } from "../../api/queries";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 interface PropItem {
@@ -37,42 +37,16 @@ function hitRateBg(rate: number): string {
 }
 
 const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
-  const [props, setProps] = useState<PropItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const home = usePropsAnalysis({ teamId: homeTeamId });
+  const visitor = usePropsAnalysis({ teamId: visitorTeamId });
   const [index, setIndex] = useState(0);
+  const loading = home.isLoading || visitor.isLoading;
 
-  useEffect(() => {
-    const fetchProps = async () => {
-      setLoading(true);
-      try {
-        // Fetch props for both teams using the working /props/analysis endpoint
-        const [homeRes, visitorRes] = await Promise.all([
-          fetch(`${API_URL}/props/analysis?team_id=${homeTeamId}`),
-          fetch(`${API_URL}/props/analysis?team_id=${visitorTeamId}`),
-        ]);
-
-        const allProps: PropItem[] = [];
-
-        if (homeRes.ok) {
-          const homeData = await homeRes.json();
-          allProps.push(...homeData);
-        }
-        if (visitorRes.ok) {
-          const visitorData = await visitorRes.json();
-          allProps.push(...visitorData);
-        }
-
-        // Sort by hit_rate descending and take top 20
-        allProps.sort((a, b) => b.hit_rate - a.hit_rate);
-        setProps(allProps.slice(0, 20));
-      } catch {
-        setProps([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProps();
-  }, [homeTeamId, visitorTeamId]);
+  // As duas equipas juntas, ordenadas por hit rate (top 20)
+  const props: PropItem[] = useMemo(
+    () => [...(home.data ?? []), ...(visitor.data ?? [])].sort((a, b) => b.hit_rate - a.hit_rate).slice(0, 20),
+    [home.data, visitor.data],
+  );
 
   if (loading) {
     return (

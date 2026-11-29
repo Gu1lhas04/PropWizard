@@ -1,44 +1,13 @@
-import { API_URL } from "../lib/api";
-import { useEffect, useState } from "react";
+import { useBlowoutBench } from "../api/queries";
 
-interface Beneficiary {
-  id: number;
-  name: string;
-  image: string | null;
-  normal_min: number;
-  blowout_min: number;
-  delta: number;
-}
 
-interface BlowoutBenchData {
-  player_id: number;
-  player_name: string;
-  normal_games: { count: number; avg_min: number };
-  blowout_games: { count: number; avg_min: number };
-  min_delta: number;
-  risk_label: string;
-  bench_beneficiaries: Beneficiary[];
-}
 
 interface BlowoutBenchProps {
   playerId: number;
 }
 
 export default function BlowoutBench({ playerId }: BlowoutBenchProps) {
-  const [data, setData] = useState<BlowoutBenchData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    fetch(`${API_URL}/stats/player/${playerId}/blowout-bench`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed");
-        return res.json();
-      })
-      .then((d) => setData(d))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
-  }, [playerId]);
+  const { data = null, isLoading: loading } = useBlowoutBench(playerId);
 
   if (loading) {
     return (

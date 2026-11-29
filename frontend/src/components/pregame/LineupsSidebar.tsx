@@ -1,24 +1,8 @@
-import { API_URL } from "../../lib/api";
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useLineups } from "../../api/queries";
+import type { LineupPlayer as Player } from "../../api/types";
 
-interface Player {
-  name: string;
-  position: string | null;
-  status: "confirmed" | "out" | "questionable" | "doubtful" | "probable";
-  is_starter: boolean;
-  image_url?: string | null;
-  play_percentage?: number;
-  is_expected_lineup?: boolean;
-  player_id?: number;
-  db_name?: string;
-}
 
-interface LineupsData {
-  away_team: string;
-  home_team: string;
-  away_players: Player[];
-  home_players: Player[];
-}
 
 interface LineupsSidebarProps {
   gameId: number | string;
@@ -166,27 +150,8 @@ const LineupsSidebar: React.FC<LineupsSidebarProps> = ({
   selectedPlayerId,
   onPlayerSelect,
 }) => {
-  const [lineups, setLineups] = useState<LineupsData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchLineups = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch(`${API_URL}/games/${gameId}/lineups`);
-        if (!res.ok) throw new Error("Failed to fetch lineups");
-        const data = await res.json();
-        setLineups(data.lineups);
-      } catch (e: any) {
-        setError(e.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchLineups();
-  }, [gameId]);
+  const { data, isLoading: loading, error } = useLineups(gameId);
+  const lineups = data?.lineups ?? null;
 
   if (loading) {
     return (

@@ -1,8 +1,7 @@
-import { API_URL } from "../lib/api";
 import { useParams, useSearchParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { usePlayer } from "../api/queries";
 import BackButton from "@/components/BackButton";
-import PlayerCard, { Player } from "@/components/PlayerCard";
+import PlayerCard from "@/components/PlayerCard";
 import { PlayerStatsGraph } from "@/components/PlayerStatsGraph";
 import DominoEffect from "@/components/DominoEffect";
 import RotationPredictor from "@/components/RotationPredictor";
@@ -13,19 +12,8 @@ export default function PlayerPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const initialStat = searchParams.get("stat") || undefined;
-  const [player, setPlayer] = useState<Player | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: player = null, isLoading: loading } = usePlayer(id);
   const numericId = id ? parseInt(id, 10) : null;
-
-  useEffect(() => {
-    if (!id) return;
-
-    fetch(`${API_URL}/players/${id}`)
-      .then((res) => res.json())
-      .then((data) => setPlayer(data))
-      .catch((err) => console.error(err))
-      .finally(() => setLoading(false));
-  }, [id]);
 
   if (!loading && !player) return <div className="p-6 text-center text-red-500">Jogador não encontrado</div>;
 

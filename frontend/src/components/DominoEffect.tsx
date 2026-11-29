@@ -1,41 +1,8 @@
-import { API_URL } from "../lib/api";
-import { useEffect, useState } from "react";
+import { useDominoEffect } from "../api/queries";
+import type { StatBlock } from "../api/types";
 
-interface StatBlock {
-  pts: number;
-  ast: number;
-  reb: number;
-  fga: number;
-  min: number;
-}
 
-interface TeammateData {
-  id: number;
-  name: string;
-  image: string;
-  position: string | null;
-  is_next_man_up: boolean;
-  with_star: StatBlock;
-  without_star: StatBlock;
-  delta: StatBlock;
-  delta_pct: StatBlock;
-  games_with: number;
-  games_without: number;
-}
 
-interface DominoData {
-  star_player: {
-    id: number;
-    name: string;
-    image: string;
-    position: string | null;
-  };
-  sample_size: {
-    games_with: number;
-    games_without: number;
-  };
-  teammates: TeammateData[];
-}
 
 interface DominoEffectProps {
   playerId: number;
@@ -43,22 +10,7 @@ interface DominoEffectProps {
 }
 
 export default function DominoEffect({ playerId, playerName }: DominoEffectProps) {
-  const [data, setData] = useState<DominoData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
-    fetch(`${API_URL}/stats/player/${playerId}/domino-effect`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Erro ao carregar dados");
-        return res.json();
-      })
-      .then((d) => setData(d))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [playerId]);
+  const { data, isLoading: loading, error } = useDominoEffect(playerId);
 
   if (loading) {
     return (

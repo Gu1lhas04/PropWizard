@@ -1,38 +1,12 @@
-import { API_URL } from "../lib/api";
-import { useEffect, useState } from "react";
+import { useRotationPredictor } from "../api/queries";
 
-interface RotationData {
-  player_id: number;
-  player_name: string;
-  predicted_min: number;
-  trend: "up" | "down" | "stable";
-  last_5_avg: number;
-  last_10_avg: number;
-  season_avg: number;
-  vs_opponent_avg: number | null;
-  vs_opponent_games: number;
-  next_opponent: string | null;
-}
 
 interface RotationPredictorProps {
   playerId: number;
 }
 
 export default function RotationPredictor({ playerId }: RotationPredictorProps) {
-  const [data, setData] = useState<RotationData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    fetch(`${API_URL}/stats/player/${playerId}/rotation-predictor`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed");
-        return res.json();
-      })
-      .then((d) => setData(d))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
-  }, [playerId]);
+  const { data = null, isLoading: loading } = useRotationPredictor(playerId);
 
   if (loading) {
     return (

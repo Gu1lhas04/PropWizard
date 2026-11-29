@@ -1,38 +1,12 @@
-import { API_URL } from "../lib/api";
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useTeams } from "../api/queries";
 import { useNavigate } from "react-router-dom";
 
-interface Team {
-  id: number;
-  name: string;
-  conference: string;
-  wins: number;
-  losses: number;
-  conf_rank: number;
-  image: string; // <-- adicionar campo da imagem
-}
 
 const TeamsListPage: React.FC = () => {
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data: teams = [], isLoading: loading, isError } = useTeams();
+  const error = isError ? "Erro ao carregar equipas" : "";
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const fetchTeams = async () => {
-      try {
-        const res = await fetch(`${API_URL}/teams/`);
-        if (!res.ok) throw new Error("Erro ao carregar equipas");
-        const data: Team[] = await res.json();
-        setTeams(data);
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTeams();
-  }, []);
 
   if (loading)
     return (

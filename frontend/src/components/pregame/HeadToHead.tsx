@@ -1,54 +1,15 @@
-import { API_URL } from "../../lib/api";
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useHeadToHead } from "../../api/queries";
 
-interface H2HTeam {
-  id: number;
-  name: string;
-  image: string | null;
-  wins: number;
-  avg_score: number;
-}
 
-interface RecentGame {
-  game_date: string;
-  home_team: string;
-  home_score: number;
-  visitor_team: string;
-  visitor_score: number;
-}
 
-interface H2HData {
-  home_team: H2HTeam;
-  visitor_team: H2HTeam;
-  games_played: number;
-  recent_games: RecentGame[];
-}
 
 interface HeadToHeadProps {
   gameId: number | string;
 }
 
 const HeadToHead: React.FC<HeadToHeadProps> = ({ gameId }) => {
-  const [data, setData] = useState<H2HData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchH2H = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch(`${API_URL}/games/${gameId}/head-to-head`);
-        if (!res.ok) throw new Error("Failed to fetch H2H");
-        const json = await res.json();
-        setData(json);
-      } catch (e: any) {
-        setError(e.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchH2H();
-  }, [gameId]);
+  const { data, isLoading: loading, error } = useHeadToHead(gameId);
 
   if (loading) {
     return (

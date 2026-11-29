@@ -1,48 +1,14 @@
-import { API_URL } from "../lib/api";
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useGameInfo } from "../api/queries";
 import { useParams, useSearchParams } from "react-router-dom";
 import GameLivePage from "./GameLivePage";
 import GamePreview from "@/components/pregame/GamePreview";
 
-interface GameInfo {
-  id: number;
-  nba_game_id: string;
-  game_date: string;
-  status: string;
-  home_team_id: number;
-  home_team_name: string;
-  home_team_image: string | null;
-  visitor_team_id: number;
-  visitor_team_name: string;
-  visitor_team_image: string | null;
-  home_score: number | null;
-  visitor_score: number | null;
-}
 
 const GamePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
-  const [gameInfo, setGameInfo] = useState<GameInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    if (!id) return;
-    const fetchInfo = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch(`${API_URL}/games/${id}/info`);
-        if (!res.ok) throw new Error("Failed");
-        const data = await res.json();
-        setGameInfo(data);
-      } catch {
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchInfo();
-  }, [id]);
+  const { data: gameInfo = null, isLoading: loading, isError: error } = useGameInfo(id);
 
   if (loading) {
     return (

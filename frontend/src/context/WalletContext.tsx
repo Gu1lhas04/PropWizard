@@ -1,54 +1,42 @@
-import { API_URL } from "../lib/api";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useBetSlip } from "./BetSlipContext";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useBetSlip, type BetSlipItem } from "./BetSlipContext";
+import { ApiError } from "../api/client";
+import { balanceKey, useBalance, useMe, usePlaceBet } from "../api/session";
 
 interface WalletContextValue {
     balance: number;
     loading: boolean;
     refreshBalance: () => Promise<void>;
-    placeBet: (wager: number, items: any[]) => Promise<boolean>;
+    placeBet: (wager: number, items: BetSlipItem[]) => Promise<boolean>;
 }
 
 const WalletContext = createContext<WalletContextValue | null>(null);
 
 export function WalletProvider({ children }: { children: ReactNode }) {
-    const [balance, setBalance] = useState<number>(0);
-    const [loading, setLoading] = useState(true);
+    const { data: me } = useMe();
+    const { data: balance = 0, isLoading: loading, refetch } = useBalance(!!me);
+    const placeBetMutation = usePlaceBet();
     const { clearSlip } = useBetSlip();
+    const qc = useQueryClient();
 
-    const refreshBalance = async () => {
-        try {
-            const res = await fetch(`${API_URL}/wallet/balance`, { credentials: "include" });
-            if (res.ok) {
-                const data = await res.json();
-                setBalance(data.balance);
-            }
-        } catch (error) {
-            console.error("Error fetching balance:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
+    // A Sweat Station avisa quando há apostas avaliadas → atualizar saldo
     useEffect(() => {
-        refreshBalance();
-        const interval = setInterval(refreshBalance, 60_000);
-        const onGraded = () => refreshBalance();
+        const onGraded = () => qc.invalidateQueries({ queryKey: balanceKey });
         window.addEventListener("bets-graded", onGraded);
-        return () => {
-            clearInterval(interval);
-            window.removeEventListener("bets-graded", onGraded);
-        };
-    }, []);
+        return () => window.removeEventListener("bets-graded", onGraded);
+    }, [qc]);
 
-    const placeBet = async (wager: number, items: any[]) => {
+    const refreshBalance = async () => { await refetch(); };
+
+    const placeBet = async (wager: number, items: BetSlipItem[]) => {
         try {
-            const payload = {
+            await placeBetMutation.mutateAsync({
                 wager,
                 items: items.map(item => ({
                     player_id: item.player_id,
                     player_name: item.player_name,
-                    stat_key: item.market_key, // Mapping market_key to stat_key
+                    stat_key: item.market_key, // market_key → stat_key
                     stat_label: item.stat_label,
                     line: item.line,
                     selection: item.selection,
@@ -56,34 +44,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
                     game_date: item.game_date,
                     opponent_team_id: item.opponent_team_id,
                     opponent_team_name: item.opponent_team,
-                    game_id: item.game_id
-                }))
-            };
-
-            const res = await fetch(`${API_URL}/bets/place`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-                body: JSON.stringify(payload)
+                    game_id: item.game_id,
+                })),
             });
-
-            if (res.ok) {
-                const data = await res.json();
-                setBalance(data.new_balance); // Update balance immediately
-                clearSlip(); // Clear the bet slip on success
-                return true;
-            } else {
-                const err = await res.json().catch(() => ({}));
-                // 422 (validação) devolve uma lista de erros; 400 devolve uma string
-                const detail = Array.isArray(err.detail)
-                    ? err.detail.map((d: { msg?: string }) => d.msg).filter(Boolean).join("\n")
-                    : err.detail;
-                alert(`Erro ao colocar aposta: ${detail || res.statusText}`);
-                return false;
-            }
+            clearSlip();
+            return true;
         } catch (error) {
-            console.error("Error placing bet:", error);
-            alert("Erro de conexão ao colocar aposta.");
+            if (error instanceof ApiError) {
+                alert(`Erro ao colocar aposta: ${error.detail}`);
+            } else {
+                console.error("Error placing bet:", error);
+                alert("Erro de conexão ao colocar aposta.");
+            }
             return false;
         }
     };
