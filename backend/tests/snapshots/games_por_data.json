@@ -1,0 +1,14 @@
+[
+ {
+  "game_date": "2026-01-05T00:00:00",
+  "home_score": 112,
+  "home_team": "Los Angeles Lakers",
+  "home_team_image": "lal.png",
+  "id": 10,
+  "nba_game_id": "0022600005",
+  "status": "Final",
+  "visitor_score": 101,
+  "visitor_team": "Boston Celtics",
+  "visitor_team_image": "bos.png"
+ }
+]
