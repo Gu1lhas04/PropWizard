@@ -46,13 +46,6 @@ interface PropLine {
   under_odds: number;
 }
 
-interface NextGame {
-  opponent_team: string | null;
-  opponent_image: string | null;
-  game_date: string | null;
-  is_home: boolean | null;
-}
-
 interface StatsData {
   player_name: string;
   history: GameLog[];
@@ -216,7 +209,6 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
   // Keep old name as alias so nothing breaks below
   const selectedTeammates = withoutTeammates;
   const setSelectedTeammates = setWithoutTeammates;
-  const isTeammateDropdownOpen = isWithoutDropdownOpen;
   const setIsTeammateDropdownOpen = setIsWithoutDropdownOpen;
 
   useEffect(() => {
@@ -294,10 +286,6 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
       setSelectedTeammates(prev => [...prev, teammate]);
     }
     setIsTeammateDropdownOpen(false);
-  };
-
-  const removeTeammate = (id: number) => {
-    setSelectedTeammates(prev => prev.filter(t => t.id !== id));
   };
 
 

@@ -2,8 +2,7 @@ import { API_URL } from "../lib/api";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { FiActivity, FiClock, FiZap } from "react-icons/fi";
-import { GameCard } from "@/components/games/GameCard";
+import { FiClock, FiZap } from "react-icons/fi";
 import { useSweatStation, type SweatBet, type SweatBetProp } from "@/context/SweatStationContext";
 import { useUser } from "@/context/UserContext";
 

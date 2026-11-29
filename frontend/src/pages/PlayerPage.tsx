@@ -17,9 +17,6 @@ export default function PlayerPage() {
   const [loading, setLoading] = useState(true);
   const numericId = id ? parseInt(id, 10) : null;
 
-  // State for Sidebar
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
-
   useEffect(() => {
     if (!id) return;
 
@@ -29,18 +26,6 @@ export default function PlayerPage() {
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, [id]);
-
-  const handleRefresh = async () => {
-    try {
-      const res = await fetch(`${API_URL}/props/refresh`, { method: "POST" });
-      if (res.ok) {
-        // Trigger usage update in PlayerStatsGraph
-        setRefreshTrigger(prev => prev + 1);
-      }
-    } catch (e) {
-      console.error("Error refreshing props:", e);
-    }
-  };
 
   if (!loading && !player) return <div className="p-6 text-center text-red-500">Jogador não encontrado</div>;
 
@@ -66,7 +51,6 @@ export default function PlayerPage() {
               playerId={numericId}
               playerName={player?.name}
               playerImage={player?.image}
-              refreshTrigger={refreshTrigger}
               initialStat={initialStat}
             />
           )}

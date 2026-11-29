@@ -27,14 +27,6 @@ function heatColor(fgPct: number): string {
 
 const EMPTY = "#1e293b";
 
-const LEGEND = [
-  { label: "53%+",    color: "#dc2626" },
-  { label: "45–53%",  color: "#f97316" },
-  { label: "38–45%",  color: "#f59e0b" },
-  { label: "30–38%",  color: "#3b82f6" },
-  { label: "<30%",    color: "#1e3a8a" },
-];
-
 // ── Zonas renderizadas de trás para a frente ──────────────────────────────
 // Left/Right Above Break 3 = metades esquerda/direita do fundo completo.
 // Mid-Range pinta por cima (cobre interior do arco dos 3pt).
