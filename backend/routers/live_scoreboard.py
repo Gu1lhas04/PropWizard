@@ -1,6 +1,7 @@
 import re
-from fastapi import APIRouter
-from nba_api.live.nba.endpoints import scoreboard
+from fastapi import APIRouter, HTTPException
+from cache import CacheTimeout
+from clients import nba_live
 from database import SessionLocal
 
 router = APIRouter()
@@ -9,8 +10,10 @@ router = APIRouter()
 @router.get("/live-scoreboard")
 def get_live_scoreboard():
     """Return today's games using the NBA Live API (real-time scores and clock)."""
-    board = scoreboard.ScoreBoard()
-    data = board.get_dict()
+    try:
+        data = nba_live.get_scoreboard()  # cache Redis (atualizada pelo worker)
+    except (CacheTimeout, Exception):
+        raise HTTPException(status_code=503, detail="Placar ao vivo indisponível de momento")
     games = data.get("scoreboard", {}).get("games", [])
 
     # Load teams from DB for images

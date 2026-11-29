@@ -45,8 +45,7 @@ class FakeRedis:
         self.store[key] = value
 
     def delete(self, *keys):
-        for k in keys:
-            self.store.pop(k, None)
+        return sum(1 for k in keys if self.store.pop(k, None) is not None)
 
     def exists(self, key):
         return int(key in self.store)
@@ -92,7 +91,7 @@ def app():
 @pytest.fixture
 def client(app):
     from fastapi.testclient import TestClient
-    # sem "with": não corre o lifespan (scheduler, etc.)
+    # sem "with": não corre eventos de arranque
     return TestClient(app)
 
 

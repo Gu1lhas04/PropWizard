@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from database import get_db
 from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
-from dependencies import get_current_user, is_premium
+from dependencies import get_current_user, is_premium, require_admin
 import logging
 
 logger = logging.getLogger(__name__)
@@ -411,12 +411,13 @@ def get_all_props(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)
     return result
 
 
-@router.post("/refresh")
+@router.post("/refresh", dependencies=[Depends(require_admin)])
 def refresh_props(db: Session = Depends(get_db)):
-    cache_delete_pattern("analysis:*")
     """
     Força a atualização das props (odds e linhas) chamando a API externa.
+    Só admin: cada chamada gasta quota da Odds API.
     """
+    cache_delete_pattern("analysis:*")
     from services.odds_api import OddsAPIService
     
     service = OddsAPIService(db)
