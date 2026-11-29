@@ -70,12 +70,14 @@ function sendNativeNotification(notif: LiveNotification) {
   }
 
   try {
-    const n = new Notification(title, {
+    // renotify existe nos browsers mas ainda não nos tipos DOM do TypeScript
+    const options: NotificationOptions & { renotify?: boolean } = {
       body,
       icon: notif.playerImage ?? undefined,
       tag: `propwizard-${notif.playerName}-${notif.statKey}`, // replaces previous same-player notif
       renotify: true,
-    });
+    };
+    const n = new Notification(title, options);
     // Auto-close after TTL
     setTimeout(() => n.close(), NOTIFICATION_TTL_MS);
   } catch {

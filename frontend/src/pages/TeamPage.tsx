@@ -1,62 +1,17 @@
-import { API_URL } from "../lib/api";
 // TeamPage.tsx
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { useTeam } from "../api/queries";
 import { useParams, useNavigate } from "react-router-dom";
 import BackButton from "@/components/BackButton";
 import PlayerListItem from "@/components/PlayerListItem";
 
-interface Player {
-  id: number;
-  name: string;
-  position: string;
-  image: string;
-  age: number;
-  height_cm: number;
-  weight_kg: number;
-}
 
-interface Team {
-  id: number;
-  name: string;
-  conference: string;
-  wins: number;
-  losses: number;
-  conf_rank: number;
-  image: string; // imagem da equipa
-  roster: Player[];
-  next_game?: {
-    id: number;
-    date: string;
-    home_team: string;
-    visitor_team: string;
-    home_team_image: string;
-    visitor_team_image: string;
-    is_home: boolean;
-  };
-}
 
 const TeamPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const [team, setTeam] = useState<Team | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data: team = null, isLoading: loading, isError } = useTeam(id);
+  const error = isError ? "Erro ao carregar detalhes da equipa" : "";
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const fetchTeam = async () => {
-      try {
-        const res = await fetch(`${API_URL}/teams/${id}`);
-        if (!res.ok) throw new Error("Erro ao carregar detalhes da equipa");
-        const data: Team = await res.json();
-        setTeam(data);
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTeam();
-  }, [id]);
 
   if (loading)
     return (

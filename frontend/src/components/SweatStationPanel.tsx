@@ -6,31 +6,21 @@ import { useSweatStation, type SweatBet, type SweatBetProp } from "@/context/Swe
 // ── Helpers ─────────────────────────────────────────────────────────────
 
 function useCountdown(gameDate: string | null, active: boolean) {
-  const [text, setText] = useState("");
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!active || !gameDate) {
-      setText("");
-      return;
-    }
-
-    const update = () => {
-      const diff = new Date(gameDate).getTime() - Date.now();
-      if (diff <= 0) {
-        setText("A comecar...");
-        return;
-      }
-      const h = Math.floor(diff / 3_600_000);
-      const m = Math.floor((diff % 3_600_000) / 60_000);
-      setText(h > 0 ? `Comeca em ${h}h ${m}m` : `Comeca em ${m}m`);
-    };
-
-    update();
-    const id = setInterval(update, 30_000);
-    return () => clearInterval(id);
+    if (!active || !gameDate) return;
+    const first = setTimeout(() => setNow(Date.now()), 0);
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => { clearTimeout(first); clearInterval(id); };
   }, [gameDate, active]);
 
-  return text;
+  if (!active || !gameDate) return "";
+  const diff = new Date(gameDate).getTime() - now;
+  if (diff <= 0) return "A comecar...";
+  const h = Math.floor(diff / 3_600_000);
+  const m = Math.floor((diff % 3_600_000) / 60_000);
+  return h > 0 ? `Comeca em ${h}h ${m}m` : `Comeca em ${m}m`;
 }
 
 function formatClock(clock: string): string {

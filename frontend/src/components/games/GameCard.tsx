@@ -35,7 +35,7 @@ export const GameCard: React.FC<GameCardProps> = ({ game, onClick, compact = fal
                 if (!isNaN(dateObj.getTime())) {
                     return dateObj.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', hour12: false });
                 }
-            } catch (e) { /* fallback */ }
+            } catch { /* fallback */ }
         }
         if (game.status.includes("ET") || game.status.includes("PM") || game.status.includes("AM")) {
             try {
@@ -45,7 +45,7 @@ export const GameCard: React.FC<GameCardProps> = ({ game, onClick, compact = fal
                 if (!isNaN(dateObj.getTime())) {
                     return dateObj.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', hour12: false });
                 }
-            } catch (e) { /* fallback */ }
+            } catch { /* fallback */ }
         }
         return game.status;
     };

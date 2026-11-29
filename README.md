@@ -1,259 +1,186 @@
-# PropWizard - NBA Statistics & Analytics Platform
+# PropWizard — NBA Props & Analytics
 
-PropWizard is a comprehensive NBA statistics and analytics platform that provides real-time game data, player statistics, team information, and advanced game insights.
+PropWizard is an NBA analytics platform focused on **player props**: live games, player
+trends, prop hit rates, simulated betting with a virtual wallet, and a premium tier.
 
 ## 🏀 Features
 
-### Games
-- **Live Game Tracking**: Real-time scores, play-by-play, and game statistics
-- **Game Timeline**: Interactive timeline showing all scoring plays with collapsible quarters
-- **Smart Navigation**: Automatic routing to lineups (future games) or live stats (active/finished games)
-- **Timezone Support**: Game times displayed in your local timezone
+**Games**
+- Live scoreboard, box score, play-by-play, shot chart and scoring timeline
+- Pre-game view: projected lineups (Rotowire), head-to-head, top props and blowout risk
+- Game times in your local timezone
 
-### Players & Teams
-- **Player Profiles**: Detailed statistics, career information, and performance metrics
-- **Team Pages**: Team rosters, statistics, and game schedules
-- **Advanced Filtering**: Search and filter players by various criteria
+**Players & teams**
+- Player game log chart with prop line, hit rates and custom lines/odds
+- Filters by opponent and *with/without teammate* (premium)
+- Domino effect (who gains when a star sits), rotation predictor, blowout bench
+- Shot zones and the next opponent's defensive zones
 
-### Analytics
-- **Box Score Analysis**: Comprehensive game statistics for both teams
-- **Quarter-by-Quarter Stats**: Detailed breakdown of player performance per quarter
-- **Shot Charts**: Visual representation of shot attempts and makes
-- **Play-by-Play**: Complete game action timeline with assists, rebounds, and turnovers
+**Props & betting (play money)**
+- Props analysis with hit rates over the last 10/20 games or the whole season (premium)
+- Bet slip with singles and parlays, €1000 virtual wallet, bet history and P&L chart
+- Sweat Station: live progress of pending bets with notifications
+- Bets are graded automatically from box scores / game logs
 
-## 🛠️ Tech Stack
+**Premium** — Stripe subscriptions (weekly, monthly, yearly).
 
-### Frontend
-- **React 18** with TypeScript
-- **Vite** - Fast build tool and dev server
-- **TailwindCSS** - Utility-first CSS framework
-- **Framer Motion** - Animation library
-- **React Router** - Client-side routing
-- **date-fns** - Date manipulation
+## 🧱 Architecture
 
-### Backend
-- **FastAPI** (Python) - Modern, fast web framework
-- **SQLAlchemy** - SQL toolkit and ORM
-- **PostgreSQL** - Database
-- **nba_api** - Official NBA statistics API wrapper
-- **BeautifulSoup4** - Web scraping for lineups
+```
+               ┌──────────────┐  /api (cookies)  ┌───────────────┐
+  Browser ───▶ │  Frontend    │ ───────────────▶ │  API          │──┐
+               │  React+Vite  │                  │  FastAPI      │  │ reads only
+               └──────────────┘                  └───────────────┘  ▼
+                                                         ┌──────────────────────┐
+                                                         │ Postgres  +  Redis   │
+                                                         └──────────────────────┘
+               ┌──────────────┐  scheduled jobs                     ▲
+  NBA / odds ◀─│  Worker      │─────────────────────────────────────┘
+   scrapers    │  worker.py   │  live data, game logs, schedule, props, grading
+               └──────────────┘
+```
 
-## 📦 Installation
+- **The API never waits on the NBA.** Live data (scoreboard, box score, play-by-play) is
+  kept warm in Redis by the worker; on a cache miss only one request per key goes to the
+  NBA (Redis lock) and the last good copy is served if the NBA fails.
+- **The worker** runs every scheduled job, each behind a Redis lock, so the API can run
+  with several processes (`uvicorn --workers N`) without double-grading bets.
+- **Backend layers:** `routers/` (HTTP only) → `services/` (logic) → `clients/` (the only
+  code that talks to external APIs).
+- **Frontend data:** every request goes through `src/api/` (TanStack Query hooks + one
+  fetch client). Identical requests are shared, polled and cached.
 
-### Prerequisites
-- Node.js 18+ and npm
-- Python 3.9+
-- PostgreSQL 13+
+## 🛠️ Tech stack
 
-### Frontend Setup
+| | |
+|---|---|
+| Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 4, TanStack Query 5, Recharts, Framer Motion |
+| Backend | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic 2, APScheduler (worker) |
+| Data | PostgreSQL 15, Redis 7 |
+| NBA data | `nba_api`, NBA Live/CDN endpoints, `curl_cffi` (stats.nba.com), Playwright + BeautifulSoup scrapers |
+| Payments / auth | Stripe, Google OAuth (state + PKCE), JWT in an HttpOnly cookie |
+
+## 🚀 Quick start (Docker)
+
+```bash
+cp .env.example .env
+# edit .env — at least JWT_SECRET:
+#   python -c "import secrets; print(secrets.token_urlsafe(48))"
+docker compose up --build
+```
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| API (Swagger) | http://localhost:8082/docs |
+| pgAdmin | http://localhost:5051 |
+
+The backend container applies database migrations on start-up. The `worker` container
+starts fetching NBA data immediately (schedule, scores, game logs, live games).
+
+## 💻 Local development
+
+**Backend** (Python 3.12, Postgres and Redis running):
+
+```bash
+cd backend
+python -m venv venv && source venv/bin/activate
+pip install -r requirements-dev.txt
+playwright install chromium          # used by the props scraper
+
+python db_migrate.py                 # create / upgrade the schema
+python -m scripts.player_info_data   # optional: seed teams and players
+
+uvicorn main:app --reload --port 8082   # API
+python worker.py                        # scheduled jobs (separate terminal)
+```
+
+**Frontend** (Node 22):
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev        # http://localhost:5173
+npm run build      # type-check + production build
+npm run lint
+npm run gen:api    # regenerate src/api/schema.d.ts from the running API's OpenAPI
 ```
 
-The frontend will be available at `http://localhost:5173`
+## ⚙️ Configuration
 
-### Backend Setup
+All settings come from `.env` (see `.env.example`). The important ones:
 
-```bash
-cd backend
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL`, `REDIS_URL` | Postgres and Redis connections |
+| `JWT_SECRET` | **Required** — the API refuses to start without it |
+| `FRONTEND_URL`, `CORS_ORIGINS` | Frontend URL (OAuth/Stripe redirects) and allowed CORS origins |
+| `COOKIE_SECURE` | HTTPS-only cookies (defaults to true when `APP_ENV=production`) |
+| `ADMIN_API_KEY` | Enables `/admin/*` (sent as the `X-Admin-Key` header) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google login |
+| `STRIPE_*` | Stripe keys, webhook secret and price IDs |
+| `NBA_SEASON` | Optional override (e.g. `2025-26`); by default computed from the date |
+| `LOG_LEVEL` | Logging level (default `INFO`) |
+| `VITE_API_URL` | Frontend → API base URL (`frontend/.env`) |
 
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+## ⏱️ Worker jobs
 
-# Install dependencies (requirements-dev.txt inclui pytest)
-pip install -r requirements-dev.txt
-playwright install chromium   # usado pelo scraper de props
-
-# Set up environment variables
-cp ../.env.example ../.env
-# Edit .env: DATABASE_URL e JWT_SECRET são obrigatórios
-
-# Criar / atualizar o esquema da base de dados (Alembic)
-python db_migrate.py
-
-# Populate teams and players (optional)
-python -m scripts.player_info_data
-
-# Run the server
-uvicorn main:app --reload --port 8082
-```
-
-The backend API will be available at `http://localhost:8082`
-
-### Worker (tarefas agendadas)
-
-As tarefas periódicas correm num processo separado, **não** dentro da API:
-
-```bash
-cd backend
-python worker.py
-```
-
-| Tarefa | Intervalo | O que faz |
+| Job | Every | What it does |
 |---|---|---|
-| `refresh_live` | 10 s | placar ao vivo + boxscore/play-by-play dos jogos a decorrer → Redis |
-| `grade_bets` | 5 min | avalia apostas pendentes |
-| `refresh_gamelogs` | 1 h | gamelogs das equipas que jogaram |
-| `update_scores` | 1 h | resultados em falta |
-| `update_schedule` | 6 h | calendário (ontem + 7 dias) |
-| `refresh_props` | 30 min | scraping das props |
+| `refresh_live` | 10 s | Scoreboard + box score/play-by-play of live games → Redis |
+| `grade_bets` | 5 min | Grades pending bets |
+| `refresh_gamelogs` | 1 h | Game logs for teams that played |
+| `update_scores` | 1 h | Fills in missing final scores |
+| `update_schedule` | 6 h | Schedule for yesterday + next 7 days |
+| `refresh_props` | 30 min | Scrapes current prop lines |
 
-- No Docker é o serviço `worker` do `docker-compose.yml`.
-- A API lê os dados ao vivo do Redis (`clients/nba_live.py`): só um pedido de cada vez vai à
-  NBA por chave, e se a NBA falhar é devolvida a última cópia boa.
-- Cada tarefa tem um lock no Redis, por isso é seguro correr a API com vários workers
-  (`uvicorn --workers N`) e nunca há duas avaliações de apostas ao mesmo tempo.
-- Estado: `GET /admin/jobs` (header `X-Admin-Key`). Correr uma tarefa já:
-  `POST /admin/jobs/{id}/run`.
+Status: `GET /admin/jobs`. Run one now: `POST /admin/jobs/{id}/run` (both need `X-Admin-Key`).
 
-### Base de dados e migrações (Alembic)
-
-O esquema é gerido pelo Alembic (`backend/migrations/`). Depois de alterar o `models.py`:
+## 🗄️ Database migrations (Alembic)
 
 ```bash
 cd backend
-alembic revision --autogenerate -m "descrição da alteração"   # gera a migração
-# rever o ficheiro gerado em migrations/versions/
-python db_migrate.py                                           # aplica
+alembic revision --autogenerate -m "describe the change"   # after editing models.py
+# review the file in migrations/versions/
+python db_migrate.py                                       # apply
 ```
 
-O `db_migrate.py` corre automaticamente no arranque do container do backend. Bases de dados
-antigas (sem Alembic) são detetadas, completadas e marcadas na migração inicial.
+Databases created before Alembic are detected, completed and stamped automatically.
 
-### Testes
+## ✅ Tests
 
 ```bash
 cd backend
-pytest                                    # usa SQLite
-TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/appdb_test pytest   # Postgres
+pytest                                                    # SQLite
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/appdb_test pytest
 ```
 
-O CI (GitHub Actions) corre os testes contra Postgres e confirma que os models e as migrações
-estão sincronizados (`alembic check`).
+The suite covers betting (placement, grading, cancellation), Stripe webhooks, auth and
+Google OAuth, premium access, the worker and the Redis cache. **Snapshot tests** record the
+responses of the games/stats endpoints with a fixed dataset and a mocked NBA, so refactors
+can't silently change behaviour (`UPDATE_SNAPSHOTS=1 pytest` to regenerate on purpose).
 
-### Dependências
+CI (GitHub Actions) runs the migrations, `alembic check` and the tests against Postgres.
 
-As versões estão fixas em `requirements.txt`. Para atualizar uma biblioteca, muda a versão,
-corre os testes e faz commit. Não usar versões sem `==`.
-
-The backend API will be available at `http://localhost:8082`
-
-## 🗂️ Project Structure
+## 🗂️ Project structure
 
 ```
-PropWizard/
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── games/          # Games page components
-│   │   │   ├── game-live/      # Live game components
-│   │   │   └── ui/             # Reusable UI components
-│   │   ├── pages/              # Page components
-│   │   ├── layouts/            # Layout components
-│   │   ├── routes/             # Route configuration
-│   │   └── hooks/              # Custom React hooks
-│   └── package.json
-├── backend/
-│   ├── main.py                 # FastAPI application entry
-│   ├── games.py                # Games endpoints
-│   ├── players.py              # Players endpoints
-│   ├── teams.py                # Teams endpoints
-│   ├── lineups_scraper.py      # Rotowire scraper
-│   ├── models.py               # Database models
-│   └── requirements.txt
-└── README.md
+backend/
+  main.py            FastAPI app (routers, CORS, admin endpoints)
+  worker.py          scheduled jobs (separate process)
+  routers/           HTTP layer only
+  services/          business logic (games, bets, grading, player analysis, shot zones…)
+  clients/           NBA live/stats access through the Redis cache
+  migrations/        Alembic
+  tests/             pytest + snapshots
+  scripts/           data loading scripts (scripts/dev: one-off inspection tools)
+frontend/src/
+  api/               fetch client, TanStack Query hooks, generated OpenAPI types
+  pages/             route pages
+  components/        UI (game-live/, player-stats/, pregame/, games/, ui/)
+  context/           bet slip, wallet, sweat station, notifications, theme
 ```
-
-## 🔑 Key Components
-
-### Frontend Components
-
-- **GameCard** - Individual game card with teams, scores, and time
-- **DateNavigator** - Date selection and navigation
-- **GamesGrid** - Responsive grid of game cards
-- **GameHeader** - Live game header with scores
-- **GameScoringTimeline** - Interactive timeline of scoring plays
-
-### Backend Endpoints
-
-- `GET /games/` - List games by date
-- `GET /game/{id}/boxscore` - Get game box score
-- `GET /game/{id}/playbyplay` - Get play-by-play data
-- `GET /players/` - List all players
-- `GET /player/{id}` - Get player details
-- `GET /teams/` - List all teams
-- `GET /team/{id}` - Get team details
-
-## 🎯 Usage
-
-1. **Browse Games**: Navigate to the Games page to see today's NBA schedule
-2. **View Future Games**: Click on upcoming games to see projected lineups from Rotowire
-3. **Watch Live Games**: Click on active games to see real-time statistics and play-by-play
-4. **Explore Players**: Search and filter players, view detailed statistics
-5. **Analyze Teams**: View team rosters and performance metrics
-
-## 🔧 Configuration
-
-### Environment Variables
-
-Create a `.env` file in the backend directory (use `.env.example` as template):
-
-```env
-# Database Configuration
-DATABASE_URL=postgresql://username:password@localhost:5432/appdb
-
-# API Keys (optional, for future use)
-# NBA_API_KEY=your_api_key_here
-```
-
-**Important**: Never commit the `.env` file to git. It's already included in `.gitignore`.
-
-## 🚀 Deployment
-
-### Frontend
-```bash
-cd frontend
-npm run build
-# Deploy the 'dist' folder to your hosting service
-```
-
-### Backend
-```bash
-cd backend
-# Use gunicorn or uvicorn for production
-gunicorn main:app -w 4 -k uvicorn.workers.UvicornWorker
-```
-
-## 📝 API Documentation
-
-Once the backend is running, visit `http://localhost:8082/docs` for interactive API documentation (Swagger UI).
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
 
 ## 📄 License
 
-This project is licensed under the MIT License.
-
-## 🙏 Acknowledgments
-
-- NBA API for providing comprehensive basketball statistics
-- Rotowire for lineup projections
-- The React and FastAPI communities
-
-## 📧 Contact
-
-For questions or support, please open an issue on GitHub.
-
----
-
-**Built with ❤️ for NBA fans and analytics enthusiasts**
+MIT

@@ -133,7 +133,7 @@ function NotificationCard({
     ? "rgba(34,197,94,0.07)"
     : meta.color + "0a";
 
-  const handleDragEnd = (_: any, info: PanInfo) => {
+  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (info.offset.x > 90) onDismiss(n.id);
   };
 

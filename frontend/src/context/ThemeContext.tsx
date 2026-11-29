@@ -18,7 +18,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored === "dark-wizard" || stored === "light-mage") return stored;
-    } catch {}
+    } catch { /* localStorage indisponível */ }
     return DEFAULT_THEME;
   });
 

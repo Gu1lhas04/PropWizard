@@ -10,7 +10,11 @@ from models import User
 from dependencies import effective_tier
 import config
 import bcrypt
+import logging
 import os
+import secrets
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
 
@@ -64,27 +68,59 @@ def verify_password(password: str, hashed: str) -> bool:
 # =============================================================================
 # GOOGLE AUTH ENDPOINTS
 # =============================================================================
+OAUTH_COOKIE_MAX_AGE = 10 * 60  # o utilizador tem 10 min para concluir o login na Google
+OAUTH_COOKIE_PATH = "/api/auth/google"
+
+
+def _oauth_cookie(response, key: str, value: str) -> None:
+    response.set_cookie(
+        key=key, value=value, max_age=OAUTH_COOKIE_MAX_AGE, path=OAUTH_COOKIE_PATH,
+        httponly=True, secure=config.COOKIE_SECURE, samesite="lax",
+    )
+
+
 @router.get("/google")
 def google_login():
-    """Redireciona o utilizador para a página de login Google"""
+    """Redireciona o utilizador para a página de login Google.
+
+    Guarda o `state` (proteção CSRF) e o `code_verifier` (PKCE) em cookies HttpOnly
+    para serem verificados no callback.
+    """
     if not CLIENT_CONFIG:
         raise HTTPException(status_code=500, detail="Google OAuth não configurado")
 
     flow = Flow.from_client_config(CLIENT_CONFIG, scopes=SCOPES, redirect_uri=REDIRECT_URI)
-    auth_url, _ = flow.authorization_url(
+    auth_url, state = flow.authorization_url(
         access_type="offline",
         include_granted_scopes="true",
         prompt="select_account"
     )
-    return RedirectResponse(auth_url)
+    response = RedirectResponse(auth_url)
+    _oauth_cookie(response, "oauth_state", state)
+    if flow.code_verifier:
+        _oauth_cookie(response, "oauth_cv", flow.code_verifier)
+    return response
 
 @router.get("/google/callback")
 def google_callback(request: Request, db: Session = Depends(get_db)):
     if not CLIENT_CONFIG:
         raise HTTPException(status_code=500, detail="Google OAuth não configurado")
 
-    flow = Flow.from_client_config(CLIENT_CONFIG, scopes=SCOPES, redirect_uri=REDIRECT_URI)
-    flow.fetch_token(authorization_response=str(request.url))
+    # Proteção CSRF: o state devolvido pela Google tem de ser o que guardámos
+    expected_state = request.cookies.get("oauth_state")
+    received_state = request.query_params.get("state")
+    if not expected_state or not received_state or not secrets.compare_digest(expected_state, received_state):
+        raise HTTPException(status_code=400, detail="Pedido de login inválido ou expirado. Tenta outra vez.")
+
+    flow = Flow.from_client_config(
+        CLIENT_CONFIG, scopes=SCOPES, redirect_uri=REDIRECT_URI, state=expected_state,
+        code_verifier=request.cookies.get("oauth_cv"), autogenerate_code_verifier=False,
+    )
+    try:
+        flow.fetch_token(authorization_response=str(request.url))
+    except Exception:
+        logger.warning("Falha na troca do código OAuth da Google", exc_info=True)
+        raise HTTPException(status_code=400, detail="Não foi possível concluir o login com Google.")
     credentials = flow.credentials
     service = build("oauth2", "v2", credentials=credentials)
     user_info = service.userinfo().get().execute()
@@ -93,6 +129,9 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
 
     if not email:
         raise HTTPException(status_code=400, detail="Não foi possível obter o email do Google.")
+    if user_info.get("verified_email") is False:
+        # sem isto, uma conta Google com email não verificado entraria numa conta existente
+        raise HTTPException(status_code=400, detail="O email da conta Google não está verificado.")
 
     # Verifica se o utilizador já existe
     user = db.query(User).filter(User.email == email).first()
@@ -101,6 +140,9 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
         db.add(user)
         db.commit()
         db.refresh(user)
+    elif not user.google_id and user_info.get("id"):
+        user.google_id = user_info.get("id")
+        db.commit()
 
     # Cria JWT com id do utilizador
     token = create_access_token({"sub": str(user.id)})
@@ -108,6 +150,8 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
     # Redireciona e guarda cookie
     response = RedirectResponse(url=f"{config.FRONTEND_URL}/dashboard")
     response.set_cookie(key="token", value=token, httponly=True, secure=config.COOKIE_SECURE, samesite=config.COOKIE_SAMESITE)
+    response.delete_cookie("oauth_state", path=OAUTH_COOKIE_PATH)
+    response.delete_cookie("oauth_cv", path=OAUTH_COOKIE_PATH)
     return response
 
 # =============================================================================

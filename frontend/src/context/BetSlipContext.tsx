@@ -1,4 +1,4 @@
-import { createContext, useContext, useReducer, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useReducer, useEffect, type ReactNode } from "react";
 
 export interface BetSlipItem {
   id: string;
@@ -69,31 +69,21 @@ function reducer(state: BetSlipState, action: BetSlipAction): BetSlipState {
 const BetSlipContext = createContext<BetSlipContextValue | null>(null);
 
 export function BetSlipProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, { items: [], isOpen: false });
-  const [hydrated, setHydrated] = useState(false);
-
-  // Hydrate from localStorage on mount
-  useEffect(() => {
+  // Carrega o boletim guardado logo na inicialização (sem efeito extra)
+  const [state, dispatch] = useReducer(reducer, undefined, (): BetSlipState => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored) as BetSlipItem[];
-        if (Array.isArray(parsed)) {
-          dispatch({ type: "HYDRATE", payload: parsed });
-        }
-      }
+      const parsed = stored ? (JSON.parse(stored) as BetSlipItem[]) : [];
+      return { items: Array.isArray(parsed) ? parsed : [], isOpen: false };
     } catch {
-      // ignore invalid data
+      return { items: [], isOpen: false };  // dados inválidos
     }
-    setHydrated(true);
-  }, []);
+  });
 
   // Persist to localStorage on change
   useEffect(() => {
-    if (hydrated) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
-    }
-  }, [state.items, hydrated]);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+  }, [state.items]);
 
   const totalOdds = state.items.reduce((acc, item) => acc * item.odds, 1);
 

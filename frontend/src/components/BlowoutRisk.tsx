@@ -1,27 +1,8 @@
-import { API_URL } from "../lib/api";
-import { useEffect, useState } from "react";
+import { useBlowoutRisk } from "../api/queries";
+import type { BlowoutRiskData, FactorDetail } from "../api/types";
+import { useState } from "react";
 
-interface FactorDetail {
-  score: number;
-  [key: string]: number;
-}
 
-interface BlowoutRiskData {
-  game_id: number;
-  home_team: { id: number; name: string; image: string | null };
-  visitor_team: { id: number; name: string; image: string | null };
-  blowout_risk_pct: number;
-  risk_label: string;
-  factors: {
-    win_pct_gap: FactorDetail & { home_win_pct: number; visitor_win_pct: number };
-    blowout_history: FactorDetail & { fav_blowout_win_pct: number; dog_blowout_loss_pct: number };
-    net_ppg_gap: FactorDetail & { home_net_ppg: number; visitor_net_ppg: number };
-    home_advantage: FactorDetail & { home_margin_home: number; visitor_margin_away: number };
-    recent_form: FactorDetail & { home_last10_pct: number; visitor_last10_pct: number };
-  };
-  avg_margin: number;
-  sample_size: number;
-}
 
 interface BlowoutRiskProps {
   gameId: number | string;
@@ -76,23 +57,10 @@ function getScoreColor(score: number): string {
 }
 
 export default function BlowoutRisk({ gameId }: BlowoutRiskProps) {
-  const [data, setData] = useState<BlowoutRiskData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data } = useBlowoutRisk(gameId);
   const [expanded, setExpanded] = useState(false);
 
-  useEffect(() => {
-    setLoading(true);
-    fetch(`${API_URL}/games/${gameId}/blowout-risk`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed");
-        return res.json();
-      })
-      .then((d) => setData(d))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
-  }, [gameId]);
-
-  if (loading || !data) return null;
+  if (!data) return null;
 
   const riskPct = data.blowout_risk_pct;
   const label = data.risk_label;

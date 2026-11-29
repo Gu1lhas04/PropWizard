@@ -22,7 +22,8 @@
 
     "types": ["vite/client"],       // Tipos do Vite
     "allowJs": true,                // Caso queiras misturar JS + TS
-    "isolatedModules": true         // Para Vite + TSX funcionar bem
+    "isolatedModules": true,        // Para Vite + TSX funcionar bem
+    "noEmit": true                  // o tsc só verifica tipos; quem gera o bundle é o Vite
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist"]

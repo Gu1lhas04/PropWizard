@@ -1,43 +1,23 @@
-import { API_URL } from "../lib/api";
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React from "react";
+import { Navigate } from "react-router-dom";
+import { useMe } from "../api/session";
 
 interface Props {
   children: React.ReactNode;
 }
 
 const ProtectedRoute: React.FC<Props> = ({ children }) => {
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+  const { data: user, isLoading, isError } = useMe();
 
-  useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/auth/me`, {
-          credentials: "include", // envia cookies HttpOnly
-        });
-
-        if (!res.ok) {
-          navigate("/login"); // redireciona se não autenticado
-        } else {
-          setLoading(false); // autenticado
-        }
-      } catch (err) {
-        console.error("Erro ao verificar autenticação:", err);
-        navigate("/login");
-      }
-    };
-
-    checkAuth();
-  }, [navigate]);
-
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex justify-center items-center h-screen">
         Carregando...
       </div>
-    ); // podes colocar spinner ou skeleton
+    );
   }
+
+  if (isError || !user) return <Navigate to="/login" replace />;
 
   return <>{children}</>;
 };

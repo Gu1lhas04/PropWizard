@@ -1,5 +1,6 @@
-import { API_URL } from "../lib/api";
-import React, { useEffect, useState } from "react";
+import React from "react";
+import { ApiError } from "../api/client";
+import { useLineups } from "../api/queries";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiX, FiAlertCircle } from "react-icons/fi";
 import { Link } from "react-router-dom";
@@ -30,35 +31,13 @@ const GameDetailsModal: React.FC<GameDetailsModalProps> = ({
     isOpen,
     onClose,
 }) => {
-    const [loading, setLoading] = useState(true);
-    const [lineupsData, setLineupsData] = useState<any>(null);
-    const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (isOpen && gameId) {
-            fetchLineups();
-        }
-    }, [isOpen, gameId]);
-
-    const fetchLineups = async () => {
-        setLoading(true);
-        setError(null);
-        try {
-            const response = await fetch(`${API_URL}/games/${gameId}/lineups`);
-            if (response.ok) {
-                const data = await response.json();
-                setLineupsData(data.lineups);
-            } else {
-                setError("Não foi possível carregar as informações do jogo.");
-            }
-        } catch (err) {
-            setError("Erro ao conectar ao servidor.");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-
+    const { data, isLoading: loading, error: queryError, refetch } = useLineups(gameId, isOpen && !!gameId);
+    const lineupsData = data?.lineups ?? null;
+    const error = queryError
+        ? queryError instanceof ApiError
+            ? "Não foi possível carregar as informações do jogo."
+            : "Erro ao conectar ao servidor."
+        : null;
 
     const renderPlayerList = (players: Player[]) => {
         // Group players:
@@ -288,7 +267,7 @@ const GameDetailsModal: React.FC<GameDetailsModalProps> = ({
                                         <FiAlertCircle className="text-red-500 mb-4" size={48} />
                                         <p className="text-gray-700 font-medium">{error}</p>
                                         <button
-                                            onClick={fetchLineups}
+                                            onClick={() => refetch()}
                                             className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                                         >
                                             Tentar novamente

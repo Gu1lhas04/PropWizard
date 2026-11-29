@@ -1,4 +1,4 @@
-import { API_URL } from "../lib/api";
+import { useLogout } from "../api/session";
 import React, { useState } from "react";
 import logo from "../assets/logo.png";
 import { FiLogOut } from "react-icons/fi";
@@ -19,16 +19,14 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
   const [hovered, setHovered] = useState(false);
   const navigate = useNavigate();
 
+  const logout = useLogout();
+
   const handleLogout = async () => {
     try {
-      await fetch(`${API_URL}/api/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
+      await logout.mutateAsync();
     } catch (error) {
       console.error(error);
     } finally {
-      localStorage.removeItem("token");
       navigate("/login");
     }
   };

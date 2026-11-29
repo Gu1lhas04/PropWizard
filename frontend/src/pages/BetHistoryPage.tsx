@@ -1,5 +1,5 @@
-import { API_URL } from "../lib/api";
-import { useEffect, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
+import { useBetHistory } from "../api/bets";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -41,37 +41,18 @@ interface Bet {
 type StatusFilter = "ALL" | "PENDING" | "WON" | "LOST";
 
 export default function BetHistoryPage() {
-    const [bets, setBets] = useState<Bet[]>([]);
-    const [loading, setLoading] = useState(true);
+    const { data, isLoading: loading } = useBetHistory();
+    const bets = useMemo(() => (data ?? []) as Bet[], [data]);
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
 
-    useEffect(() => {
-        async function fetchHistory() {
-            try {
-                const res = await fetch(`${API_URL}/bets/history`, { credentials: "include" });
-                if (res.ok) {
-                    const data = await res.json();
-                    setBets(data);
-                }
-            } catch (error) {
-                console.error(error);
-            } finally {
-                setLoading(false);
-            }
-        }
-        fetchHistory();
-    }, []);
-
     const chartData = useMemo(() => {
-        let balance = 0;
         const sortedBets = [...bets].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
-        const data = sortedBets.map(bet => {
-            let change = 0;
-            if (bet.status === "WON") change = bet.payout - bet.wager;
-            else if (bet.status === "LOST") change = -bet.wager;
-
-            balance += change;
+        const changes = sortedBets.map(bet =>
+            bet.status === "WON" ? bet.payout - bet.wager : bet.status === "LOST" ? -bet.wager : 0
+        );
+        const data = sortedBets.map((bet, i) => {
+            const balance = changes.slice(0, i + 1).reduce((sum, c) => sum + c, 0);
             return {
                 key: bet.created_at,
                 label: format(new Date(bet.created_at), "dd/MM HH:mm"),

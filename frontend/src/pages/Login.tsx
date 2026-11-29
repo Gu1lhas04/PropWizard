@@ -3,6 +3,8 @@ import { API_URL } from "../lib/api";
 import React, { useState, useEffect } from "react";
 import { AuthForm } from "@/components/AuthForm";
 import { useNavigate } from "react-router-dom";
+import { ApiError } from "../api/client";
+import { useLogin } from "../api/session";
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -17,24 +19,15 @@ const Login: React.FC = () => {
     }
   }, [navigate]);
 
+  const login = useLogin();
+
   const handleLogin = async () => {
     setError("");
     try {
-      const res = await fetch(`${API_URL}/api/auth/email/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.detail || "Erro no login");
-        return;
-      }
-      localStorage.setItem("token", data.token);
+      await login.mutateAsync({ email, password });
       navigate(`/dashboard`);
-    } catch {
-      setError("Erro ao conectar ao backend");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.detail || "Erro no login" : "Erro ao conectar ao backend");
     }
   };
 

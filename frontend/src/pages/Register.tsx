@@ -3,6 +3,8 @@ import { API_URL } from "../lib/api";
 import React, { useState } from "react";
 import { AuthForm } from "@/components/AuthForm";
 import { useNavigate } from "react-router-dom";
+import { ApiError } from "../api/client";
+import { useRegister } from "../api/session";
 
 const Register: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -10,6 +12,7 @@ const Register: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const register = useRegister();
 
   const handleRegister = async () => {
     setError("");
@@ -19,19 +22,10 @@ const Register: React.FC = () => {
     }
 
     try {
-      const res = await fetch(`${API_URL}/api/auth/email/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.detail || "Erro no registo");
-        return;
-      }
+      await register.mutateAsync({ email, password });
       navigate("/login?registered=success");
-    } catch {
-      setError("Erro ao conectar ao backend");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.detail || "Erro no registo" : "Erro ao conectar ao backend");
     }
   };
 

@@ -1,20 +1,9 @@
-import { API_URL } from "../lib/api";
-import { useEffect, useState } from "react";
+import { useShotZones } from "../api/queries";
+import type { ZoneData } from "../api/types";
+import { useState } from "react";
 
-interface ZoneData {
-  zone: string;
-  attempts: number;
-  made: number;
-  points: number;
-  fg_pct: number;
-}
 
-interface ShotZoneResponse {
-  player_id: number;
-  zones: ZoneData[];
-}
 
-const API_BASE = API_URL;
 
 // ── Heat-map: azul (frio) → amarelo (médio) → vermelho (quente) ───────────
 function heatColor(fgPct: number): string {
@@ -26,14 +15,6 @@ function heatColor(fgPct: number): string {
 }
 
 const EMPTY = "#1e293b";
-
-const LEGEND = [
-  { label: "53%+",    color: "#dc2626" },
-  { label: "45–53%",  color: "#f97316" },
-  { label: "38–45%",  color: "#f59e0b" },
-  { label: "30–38%",  color: "#3b82f6" },
-  { label: "<30%",    color: "#1e3a8a" },
-];
 
 // ── Zonas renderizadas de trás para a frente ──────────────────────────────
 // Left/Right Above Break 3 = metades esquerda/direita do fundo completo.
@@ -86,43 +67,8 @@ const LABEL: Record<string, { x: number; y: number; rotate?: number; small?: boo
 };
 
 export function ShotZoneChart({ playerId }: { playerId: number }) {
-  const [data, setData] = useState<ShotZoneResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { data = null, isLoading: loading, isError: error } = useShotZones(playerId);
   const [hovered, setHovered] = useState<string | null>(null);
-
-  useEffect(() => {
-    setLoading(true);
-    setError(false);
-    setData(null);
-    let cancelled = false;
-
-    async function load(retries = 3) {
-      for (let i = 0; i < retries; i++) {
-        if (cancelled) return;
-        try {
-          const r = await fetch(`${API_BASE}/stats/player/${playerId}/shot-zones`);
-          if (!r.ok) {
-            if (r.status === 503 && i < retries - 1) {
-              await new Promise((res) => setTimeout(res, 6000 + i * 6000));
-              continue;
-            }
-            throw new Error(`${r.status}`);
-          }
-          const d: ShotZoneResponse = await r.json();
-          if (!cancelled) { setData(d); setLoading(false); }
-          return;
-        } catch {
-          if (cancelled) return;
-          if (i < retries - 1) await new Promise((res) => setTimeout(res, 6000 + i * 6000));
-        }
-      }
-      if (!cancelled) { setError(true); setLoading(false); }
-    }
-
-    load();
-    return () => { cancelled = true; };
-  }, [playerId]);
 
   const zoneMap: Record<string, ZoneData> = {};
   for (const z of data?.zones ?? []) zoneMap[z.zone] = z;

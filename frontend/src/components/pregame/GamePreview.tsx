@@ -1,3 +1,4 @@
+import type { LineupPlayer } from "../../api/types";
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import BackButton from "@/components/BackButton";
@@ -38,7 +39,7 @@ interface GamePreviewProps {
 const GamePreview: React.FC<GamePreviewProps> = ({ gameInfo }) => {
   const [selectedPlayer, setSelectedPlayer] = useState<SelectedPlayer | null>(null);
 
-  const handlePlayerSelect = (player: any) => {
+  const handlePlayerSelect = (player: LineupPlayer) => {
     if (!player.player_id) return;
     if (selectedPlayer?.player_id === player.player_id) {
       setSelectedPlayer(null);
