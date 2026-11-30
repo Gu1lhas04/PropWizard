@@ -52,6 +52,16 @@ class FakeRedis:
     def exists(self, key):
         return int(key in self.store)
 
+    def incr(self, key):
+        self.store[key] = int(self.store.get(key, 0)) + 1
+        return self.store[key]
+
+    def expire(self, key, seconds):
+        return True
+
+    def ttl(self, key):
+        return 600
+
     def rpush(self, key, value):
         self.store.setdefault(key, [])
         self.store[key].append(value)

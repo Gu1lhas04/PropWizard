@@ -19,6 +19,7 @@ JOB_IDS = (
     "refresh_props",
     "nba_requests",
     "refresh_tracking",
+    "track_injuries",
     "backfill_gamelogs",
 )
 

@@ -13,24 +13,25 @@ LINEUPS_CACHE_TTL = 30 * 60  # 30 minutos
 _lineups_lock = threading.Lock()  # evita scraping duplicado em requests concorrentes
 
 
-def scrape_nba_lineups(date_str: Optional[str] = None) -> Dict[str, any]:
+def scrape_nba_lineups(date_str: Optional[str] = None, force: bool = False) -> Dict[str, any]:
     """
     Scrape NBA lineups from Rotowire
 
     Args:
         date_str: Optional date string in format 'YYYY-MM-DD'. If None, fetches today's lineups.
+        force: ignorar a cache e ir já à Rotowire (usado pelo worker a cada 5 min)
 
     Returns:
         Dictionary with game lineups data
     """
     cache_key = f"lineups:{date_str or 'today'}"
-    cached = cache_get(cache_key)
+    cached = None if force else cache_get(cache_key)
     if cached:
         return cached
 
     with _lineups_lock:
         # Re-verificar depois de adquirir o lock — outra thread pode já ter populado
-        cached = cache_get(cache_key)
+        cached = None if force else cache_get(cache_key)
         if cached:
             return cached
 

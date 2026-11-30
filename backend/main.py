@@ -7,7 +7,10 @@ import config
 import jobs
 from logging_setup import setup_logging
 from dependencies import require_admin
+from database import get_db
+from sqlalchemy.orm import Session
 from services.errors import ServiceError
+from utils.session import SESSION_COOKIE, set_session_cookie, user_id_needing_refresh
 
 # Routers
 from routers import auth
@@ -27,6 +30,21 @@ logger = logging.getLogger(__name__)
 
 # As tarefas agendadas correm no worker (worker.py), não na API.
 app = FastAPI(title="PropWizard API")
+
+
+@app.middleware("http")
+async def refresh_session(request: Request, call_next):
+    """Renova a sessão (no máximo 1x/dia) enquanto o utilizador usa o site."""
+    response = await call_next(request)
+    if (
+        response.status_code < 400
+        and request.url.path != "/api/auth/logout"
+        and b"token=" not in b"".join(v for k, v in response.raw_headers if k.lower() == b"set-cookie")
+    ):
+        user_id = user_id_needing_refresh(request.cookies.get(SESSION_COOKIE))
+        if user_id is not None:
+            set_session_cookie(response, user_id)
+    return response
 
 
 @app.exception_handler(ServiceError)
@@ -63,6 +81,13 @@ def trigger_job(job_id: str):
     except ValueError:
         raise HTTPException(status_code=404, detail="Tarefa desconhecida")
     return {"status": "scheduled", "jobs": [job_id]}
+
+
+@app.get("/admin/history", tags=["Admin"], dependencies=[Depends(require_admin)])
+def get_history_stats(db: Session = Depends(get_db)):
+    """Quanto histórico de linhas e de estados de jogadores já foi recolhido."""
+    from services.history_tracking import history_stats
+    return history_stats(db)
 
 
 @app.get("/admin/jobs", tags=["Admin"], dependencies=[Depends(require_admin)])
