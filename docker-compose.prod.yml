@@ -1,0 +1,107 @@
+##############################
+# PropWizard — produção (um servidor com Docker)
+#
+#   cp .env.prod.example .env.prod      # preencher
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod exec worker python -m scripts.bootstrap
+#
+# Ver DEPLOY.md.
+##############################
+x-backend-env: &backend-env
+  APP_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+  REDIS_URL: redis://redis:6379/0
+  FRONTEND_URL: https://${SITE_DOMAIN}
+  CORS_ORIGINS: https://${SITE_DOMAIN}
+  GOOGLE_REDIRECT_URI: https://${API_DOMAIN}/api/auth/google/callback
+  COOKIE_SECURE: "true"
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_API_URL: https://${API_DOMAIN}
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: propwizard-backend:latest
+    restart: unless-stopped
+    env_file: .env.prod
+    environment: *backend-env
+    # migrações + API com 2 processos; --proxy-headers para saber que o pedido veio por HTTPS
+    command: >
+      sh -c "python db_migrate.py &&
+             uvicorn main:app --host 0.0.0.0 --port 8082 --workers 2
+             --proxy-headers --forwarded-allow-ips='*'"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  # Tarefas agendadas e pedidos à NBA. Se este servidor estiver num datacenter
+  # (a NBA bloqueia), define NBA_PROXY_URL no .env.prod ou corre o worker em casa
+  # (docker-compose.worker.yml) e arranca isto com --scale worker=0.
+  worker:
+    image: propwizard-backend:latest
+    restart: unless-stopped
+    env_file: .env.prod
+    environment: *backend-env
+    command: python worker.py
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "300", "1", "--appendonly", "no"]
+    volumes:
+      - redisdata:/data
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:

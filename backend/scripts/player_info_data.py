@@ -13,6 +13,8 @@ load_dotenv(dotenv_path="../../.env")
 load_dotenv(dotenv_path="../.env")
 load_dotenv()
 
+from clients.nba_proxy import nba_api_kwargs  # noqa: E402
+
 Base = declarative_base()
 
 # -----------------------------
@@ -54,7 +56,7 @@ Base.metadata.create_all(engine)
 def fetch_player_info(player_id, retries=3, pause=2):
     for attempt in range(retries):
         try:
-            info = commonplayerinfo.CommonPlayerInfo(player_id=player_id).get_normalized_dict()['CommonPlayerInfo'][0]
+            info = commonplayerinfo.CommonPlayerInfo(player_id=player_id, timeout=30, **nba_api_kwargs()).get_normalized_dict()['CommonPlayerInfo'][0]
             return info
         except Exception as e:
             print(f"Tentativa {attempt+1} falhou para jogador {player_id}: {e}")

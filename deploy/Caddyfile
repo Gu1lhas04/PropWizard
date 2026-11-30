@@ -1,0 +1,11 @@
+# HTTPS automático (Let's Encrypt) para o site e a API.
+# SITE_DOMAIN / API_DOMAIN vêm do .env.prod (ex: 1-2-3-4.sslip.io e api.1-2-3-4.sslip.io)
+{$SITE_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy frontend:80
+}
+
+{$API_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy backend:8082
+}

@@ -3,12 +3,7 @@ FROM python:3.12
 
 WORKDIR /app
 
-# dependências necessárias para libs Python como psycopg2, google-auth, etc.
-RUN apt-get update && apt-get install -y \
-    gcc \
-    libpq-dev \
-    python3-dev \
-    && rm -rf /var/lib/apt/lists/*
+# A imagem python:3.12 já traz gcc/libpq e as dependências vêm em wheels (sem apt-get)
 
 # instalar dependências Python
 COPY requirements.txt .
