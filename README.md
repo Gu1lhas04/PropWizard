@@ -106,6 +106,12 @@ npm run lint
 npm run gen:api    # regenerate src/api/schema.d.ts from the running API's OpenAPI
 ```
 
+**API types:** declare a `response_model` (in `backend/schemas.py`) on new or changed
+endpoints, then run `npm run gen:api`. The frontend uses the generated types
+(`Schemas[...]` in `src/api/types.ts`), so a backend change that breaks the frontend
+fails `npm run build` instead of failing silently in the browser. Endpoints without a
+`response_model` still use hand-written types in `src/api/types.ts`.
+
 ## ⚙️ Configuration
 
 All settings come from `.env` (see `.env.example`). The important ones:

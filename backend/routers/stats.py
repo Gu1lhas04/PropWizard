@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from dependencies import get_current_user, is_premium
 from models import Player
+from schemas import PlayerHistoryResponse
 from services import player_analysis, shot_zones
 from services.player_history import player_history, request_gamelog_update
 
@@ -25,7 +26,7 @@ def _require_premium_for_teammate_filter(request: Request, db: Session) -> None:
         raise HTTPException(status_code=401, detail="Autenticação necessária para usar filtros avançados")
 
 
-@router.get("/player/{player_id}/history")
+@router.get("/player/{player_id}/history", response_model=PlayerHistoryResponse)
 def get_player_history(
     player_id: int,
     limit: int = Query(10, ge=1, le=82),

@@ -11,6 +11,7 @@ from cache import run_once_per
 from database import get_db
 from dependencies import get_current_user
 from models import User
+from schemas import BetHistoryEntry, PlaceBetResponse
 from services import bets as bets_service
 from services.bet_grading import grade_pending_bets
 from services.bet_rules import MAX_ITEMS_PER_BET, MAX_LINE, MAX_ODDS, MAX_WAGER, MIN_ODDS, MIN_WAGER
@@ -80,12 +81,12 @@ class PlaceBetSchema(BaseModel):
         return round(v, 2)
 
 
-@router.post("/place")
+@router.post("/place", response_model=PlaceBetResponse)
 def place_bet(bet_data: PlaceBetSchema, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return bets_service.place_bet(db, user, bet_data)
 
 
-@router.get("/history")
+@router.get("/history", response_model=list[BetHistoryEntry])
 def get_bet_history(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return bets_service.bet_history(db, user)
 

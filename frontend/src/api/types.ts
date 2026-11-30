@@ -1,4 +1,9 @@
-/** Formas das respostas do backend usadas pelo frontend. */
+/**
+ * Formas das respostas do backend usadas pelo frontend.
+ * Os tipos `Schemas[...]` são gerados do OpenAPI (npm run gen:api) — não editar à mão;
+ * os restantes ainda são manuais (endpoints sem response_model).
+ */
+import type { Schemas } from "./client";
 
 export interface FactorDetail {
   score: number;
@@ -109,18 +114,9 @@ export interface DefZoneResponse {
   zones: ZoneData[];
 }
 
-export interface User {
-  id: number;
-  email: string;
-  subscription_tier: "free" | "premium";
-  subscription_expires_at: string | null;
-}
+export type User = Schemas["MeResponse"];
 
-export interface PlaceBetResponse {
-  message: string;
-  new_balance: number;
-  bet_id: number;
-}
+export type PlaceBetResponse = Schemas["PlaceBetResponse"];
 
 export interface H2HTeam {
   id: number;
@@ -291,35 +287,9 @@ export interface PlayerPropsData {
     props: Record<string, PropOutcome[]>;
 }
 
-/** Item de uma aposta como vem de /bets/history. */
-export interface BetHistoryItem {
-  player_id: number;
-  player_name: string;
-  player_image: string | null;
-  team_abbr: string;
-  team_image: string | null;
-  opponent: string;
-  opponent_image: string | null;
-  matchup: string | null;
-  stat_key: string;
-  stat: string;
-  line: number;
-  selection: string;
-  odds: number;
-  result: string | null;
-  game_date: string | null;
-  game_id: string | null;
-}
+export type BetHistoryItem = Schemas["BetHistoryItem"];
 
-export interface BetHistoryEntry {
-  id: number;
-  status: string;
-  wager: number;
-  odds: number;
-  payout: number;
-  created_at: string;
-  items: BetHistoryItem[];
-}
+export type BetHistoryEntry = Schemas["BetHistoryEntry"];
 
 /** Stats ao vivo de um jogador (/bets/live-stats), indexado por player_id. */
 export interface LivePlayerStats {
@@ -334,44 +304,11 @@ export interface LivePlayerStats {
   [key: string]: number | string;
 }
 
-export interface GameLog {
-  game_id: string;
-  game_date: string;
-  matchup: string;
-  wl: string;
-  min: number | null;
-  pts: number;
-  ast: number;
-  reb: number;
-  stl: number;
-  blk: number;
-  tov: number;
-  fg3m: number;
-  fgm?: number | null;
-  fga?: number | null;
-  fg3a?: number | null;
-  pts_ast: number;
-  pts_reb: number;
-  ast_reb: number;
-  pts_ast_reb: number;
-  opponent_team_abbr: string | null;
-}
+export type GameLog = Schemas["GameLogOut"];
 
-export interface PropLine {
-  line: number;
-  over_odds: number;
-  under_odds: number;
-}
+export type PropLine = Schemas["PropLineOut"];
 
-export interface PlayerHistoryData {
-  player_name: string;
-  history: GameLog[];
-  prop_lines?: Record<string, PropLine>;
-  opponents?: string[];
-  next_game?: NextGame | null;
-  tracking_stats?: TrackingStats;
-  fetching?: boolean;
-}
+export type PlayerHistoryData = Schemas["PlayerHistoryResponse"];
 
 export interface Teammate {
   id: number;
@@ -479,15 +416,7 @@ export interface PlayByPlayAction {
     turnoverTotal?: number;
 }
 
-export interface NextGame {
-  opponent_team: string | null;
-  opponent_team_id: number | null;
-  opponent_abbr: string | null;
-  opponent_image: string | null;
-  game_date: string | null;
-  game_id: string;
-  is_home: boolean;
-}
+export type NextGame = Schemas["NextGameOut"];
 
 export interface TrackingStats {
   potential_ast?: number;
