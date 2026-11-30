@@ -16,6 +16,7 @@ from models import Player, PlayerProp, PlayerStatusHistory, PropLineHistory
 logger = logging.getLogger(__name__)
 
 NBA_TZ = ZoneInfo("America/New_York")
+DETAILED_POSITIONS = {"PG", "SG", "SF", "PF", "C"}
 
 
 def record_prop_lines(db: Session) -> int:
@@ -60,7 +61,7 @@ def record_player_statuses(db: Session, lineups: dict, game_date: str | None = N
         h.player_name: (h.status, h.play_percentage)
         for h in db.query(PlayerStatusHistory).filter(PlayerStatusHistory.id.in_(latest_ids)).all()
     }
-    ids_by_name = {name.lower(): pid for pid, name in db.query(Player.id, Player.name).all()}
+    players_by_name = {p.name.lower(): p for p in db.query(Player).all() if p.name}
 
     added = 0
     for game in (lineups or {}).get("games", []):
@@ -71,11 +72,16 @@ def record_player_statuses(db: Session, lineups: dict, game_date: str | None = N
                 status = p.get("status")
                 if not name or not status:
                     continue
+                db_player = players_by_name.get(name.lower())
+                # Posição detalhada (PG/SG/SF/PF/C) — a NBA só dá Guard/Forward/Center
+                position = (p.get("position") or "").strip().upper()
+                if db_player and position in DETAILED_POSITIONS and db_player.position_detail != position:
+                    db_player.position_detail = position
                 current = (status, p.get("play_percentage"))
                 if latest.get(name) == current:
                     continue
                 db.add(PlayerStatusHistory(
-                    player_name=name, player_id=ids_by_name.get(name.lower()), team=team,
+                    player_name=name, player_id=db_player.id if db_player else None, team=team,
                     game_date=game_date, status=status, play_percentage=p.get("play_percentage"),
                     is_starter=p.get("is_starter"),
                 ))

@@ -45,7 +45,8 @@ class Player(Base):
     age = Column(Integer, nullable=True)
     height_cm = Column(Float, nullable=True)
     weight_kg = Column(Float, nullable=True)
-    position = Column(String, nullable=True)
+    position = Column(String, nullable=True)            # NBA: Guard / Forward / Center / Guard-Forward...
+    position_detail = Column(String, nullable=True)     # PG / SG / SF / PF / C (dos lineups da Rotowire)
 
     team_id = Column(Integer, ForeignKey("teams.id"), nullable=True)
     team = relationship("Team", back_populates="players")

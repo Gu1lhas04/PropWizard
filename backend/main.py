@@ -23,6 +23,7 @@ from routers import teams
 from routers import wallet
 from routers import bets
 from routers import payments
+from routers import rankings
 from api.search import router as search_router
 
 setup_logging()
@@ -116,3 +117,4 @@ app.include_router(search_router)
 app.include_router(wallet.router)
 app.include_router(bets.router)
 app.include_router(payments.router)
+app.include_router(rankings.router)
