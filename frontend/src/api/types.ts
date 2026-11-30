@@ -427,3 +427,12 @@ export interface TrackingStats {
   reb_conversion_rate?: number;
   adj_reb_chance_pct?: number;
 }
+
+// ── Rankings (gerados do OpenAPI) ──────────────────────────────────────────
+export type StandingsResponse = Schemas["StandingsResponse"];
+export type StandingRow = Schemas["StandingRow"];
+export type TeamDefenseResponse = Schemas["TeamDefenseResponse"];
+export type TeamDefenseRow = Schemas["TeamDefenseRow"];
+export type DvpResponse = Schemas["DvpResponse"];
+export type DvpRow = Schemas["DvpRow"];
+export type DvpPosition = DvpResponse["position"];

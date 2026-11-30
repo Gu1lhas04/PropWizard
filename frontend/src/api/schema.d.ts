@@ -941,6 +941,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rankings/standings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Standings
+         * @description Classificação por conferência (época atual).
+         */
+        get: operations["get_standings_rankings_standings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rankings/team-defense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Team Defense
+         * @description Pontos, ressaltos, assistências e triplos sofridos por jogo (1º = mais concede).
+         */
+        get: operations["get_team_defense_rankings_team_defense_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rankings/defense-vs-position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Defense Vs Position
+         * @description Quanto cada equipa concede a uma posição, por jogo (1º = mais concede).
+         */
+        get: operations["get_defense_vs_position_rankings_defense_vs_position_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1031,6 +1091,44 @@ export interface components {
         CheckoutRequest: {
             /** Plan */
             plan: string;
+        };
+        /** DvpResponse */
+        DvpResponse: {
+            /** Season */
+            season: string;
+            /**
+             * Position
+             * @enum {string}
+             */
+            position: "PG" | "SG" | "SF" | "PF" | "C" | "G" | "F";
+            /** Coverage */
+            coverage: number;
+            /** Teams */
+            teams: components["schemas"]["DvpRow"][];
+        };
+        /** DvpRow */
+        DvpRow: {
+            team: components["schemas"]["TeamRef"];
+            /** Games */
+            games: number;
+            /** Pts */
+            pts: number;
+            /** Reb */
+            reb: number;
+            /** Ast */
+            ast: number;
+            /** Fg3M */
+            fg3m: number;
+            /** Stl */
+            stl: number;
+            /** Blk */
+            blk: number;
+            /** Pra */
+            pra: number;
+            /** Ranks */
+            ranks: {
+                [key: string]: number;
+            };
         };
         /** GameLogOut */
         GameLogOut: {
@@ -1210,6 +1308,82 @@ export interface components {
             over_odds: number | null;
             /** Under Odds */
             under_odds: number | null;
+        };
+        /** StandingRow */
+        StandingRow: {
+            /** Rank */
+            rank: number;
+            team: components["schemas"]["TeamRef"];
+            /** Wins */
+            wins: number;
+            /** Losses */
+            losses: number;
+            /** Pct */
+            pct: number;
+            /** Games Behind */
+            games_behind: number;
+            /** Home */
+            home: string;
+            /** Away */
+            away: string;
+            /** Last10 */
+            last10: string;
+            /** Streak */
+            streak: string;
+        };
+        /** StandingsResponse */
+        StandingsResponse: {
+            /** Season */
+            season: string;
+            /** East */
+            east: components["schemas"]["StandingRow"][];
+            /** West */
+            west: components["schemas"]["StandingRow"][];
+        };
+        /** TeamDefenseResponse */
+        TeamDefenseResponse: {
+            /** Season */
+            season: string;
+            /** Teams */
+            teams: components["schemas"]["TeamDefenseRow"][];
+        };
+        /** TeamDefenseRow */
+        TeamDefenseRow: {
+            team: components["schemas"]["TeamRef"];
+            /** Games */
+            games: number;
+            /** Pts */
+            pts: number;
+            /** Opp Pts */
+            opp_pts: number;
+            /** Diff */
+            diff: number;
+            /** Opp Reb */
+            opp_reb: number;
+            /** Opp Ast */
+            opp_ast: number;
+            /** Opp Fg3M */
+            opp_fg3m: number;
+            /** Ranks */
+            ranks: {
+                [key: string]: number;
+            };
+        };
+        /** TeamRef */
+        TeamRef: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Image */
+            image: string | null;
+            /** Abbr */
+            abbr: string;
+            /**
+             * Conference
+             * @enum {string}
+             */
+            conference: "East" | "West";
         };
         /** UserLogin */
         UserLogin: {
@@ -2680,6 +2854,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_standings_rankings_standings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandingsResponse"];
+                };
+            };
+        };
+    };
+    get_team_defense_rankings_team_defense_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDefenseResponse"];
+                };
+            };
+        };
+    };
+    get_defense_vs_position_rankings_defense_vs_position_get: {
+        parameters: {
+            query?: {
+                /** @description PG, SG, SF, PF, C, G ou F */
+                position?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DvpResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

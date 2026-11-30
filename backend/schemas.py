@@ -114,3 +114,70 @@ class PlayerHistoryResponse(BaseModel):
     # só traz as stats que a NBA tem para o jogador (potential_ast, reb_chances…)
     tracking_stats: dict[str, float]
     fetching: bool
+
+
+# ── Rankings ─────────────────────────────────────────────────────────────────
+class TeamRef(BaseModel):
+    id: int
+    name: str
+    image: Optional[str]
+    abbr: str
+    conference: Literal["East", "West"]
+
+
+class StandingRow(BaseModel):
+    rank: int
+    team: TeamRef
+    wins: int
+    losses: int
+    pct: float
+    games_behind: float
+    home: str
+    away: str
+    last10: str
+    streak: str
+
+
+class StandingsResponse(BaseModel):
+    season: str
+    east: list[StandingRow]
+    west: list[StandingRow]
+
+
+class TeamDefenseRow(BaseModel):
+    team: TeamRef
+    games: int
+    pts: float
+    opp_pts: float
+    diff: float
+    opp_reb: float
+    opp_ast: float
+    opp_fg3m: float
+    # 1 = a equipa que mais concede
+    ranks: dict[str, int]
+
+
+class TeamDefenseResponse(BaseModel):
+    season: str
+    teams: list[TeamDefenseRow]
+
+
+class DvpRow(BaseModel):
+    team: TeamRef
+    games: int
+    pts: float
+    reb: float
+    ast: float
+    fg3m: float
+    stl: float
+    blk: float
+    pra: float
+    # 1 = a equipa que mais concede a esta posição
+    ranks: dict[str, int]
+
+
+class DvpResponse(BaseModel):
+    season: str
+    position: Literal["PG", "SG", "SF", "PF", "C", "G", "F"]
+    coverage: float
+    teams: list[DvpRow]
