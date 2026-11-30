@@ -141,6 +141,10 @@ Status: `GET /admin/jobs`. Run one now: `POST /admin/jobs/{id}/run` (both need `
 
 ## 🌍 Deploying publicly
 
+> **Production on a single server with Docker:** see [DEPLOY.md](DEPLOY.md)
+> (`docker-compose.prod.yml`: Caddy with automatic HTTPS, production frontend build,
+> API, worker, Postgres and Redis).
+
 **`stats.nba.com` blocks datacenter IPs** (AWS, GCP, Azure, Render, Railway, Heroku…).
 Requests from a cloud server just time out. The live endpoints on `cdn.nba.com` are not
 blocked.
