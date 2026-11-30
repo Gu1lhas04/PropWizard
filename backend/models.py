@@ -169,3 +169,36 @@ class BetItem(Base):
     bet = relationship("Bet", back_populates="items")
 
 
+
+
+# ── Histórico (para medir quanto as linhas demoram a reagir às lesões) ──────
+
+class PropLineHistory(Base):
+    """Uma linha nova sempre que a linha ou as odds de uma prop mudam."""
+    __tablename__ = "prop_line_history"
+
+    id = Column(Integer, primary_key=True)
+    player_name = Column(String, nullable=False, index=True)
+    player_id = Column(Integer, nullable=True, index=True)
+    market_key = Column(String, nullable=False)
+    line = Column(Float, nullable=True)
+    over_odds = Column(Float, nullable=True)
+    under_odds = Column(Float, nullable=True)
+    captured_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+class PlayerStatusHistory(Base):
+    """Uma linha nova sempre que o estado de um jogador muda num dia de jogo
+    (fonte: lineups da Rotowire — ex: questionable -> out)."""
+    __tablename__ = "player_status_history"
+
+    id = Column(Integer, primary_key=True)
+    player_name = Column(String, nullable=False, index=True)
+    player_id = Column(Integer, nullable=True, index=True)
+    team = Column(String, nullable=True)
+    game_date = Column(String, nullable=False, index=True)   # dia de jogo (ET), YYYY-MM-DD
+    status = Column(String, nullable=False)                  # confirmed / probable / questionable / doubtful / out
+    play_percentage = Column(Integer, nullable=True)
+    is_starter = Column(Boolean, nullable=True)
+    source = Column(String, nullable=False, default="rotowire")
+    observed_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)

@@ -7,6 +7,8 @@ import config
 import jobs
 from logging_setup import setup_logging
 from dependencies import require_admin
+from database import get_db
+from sqlalchemy.orm import Session
 from services.errors import ServiceError
 from utils.session import SESSION_COOKIE, set_session_cookie, user_id_needing_refresh
 
@@ -79,6 +81,13 @@ def trigger_job(job_id: str):
     except ValueError:
         raise HTTPException(status_code=404, detail="Tarefa desconhecida")
     return {"status": "scheduled", "jobs": [job_id]}
+
+
+@app.get("/admin/history", tags=["Admin"], dependencies=[Depends(require_admin)])
+def get_history_stats(db: Session = Depends(get_db)):
+    """Quanto histórico de linhas e de estados de jogadores já foi recolhido."""
+    from services.history_tracking import history_stats
+    return history_stats(db)
 
 
 @app.get("/admin/jobs", tags=["Admin"], dependencies=[Depends(require_admin)])

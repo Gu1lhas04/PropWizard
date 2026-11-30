@@ -142,8 +142,9 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | `refresh_props` | 30 min | Scrapes current prop lines |
 | `nba_requests` | 3 s | Handles on-demand NBA requests queued by the API |
 | `refresh_tracking` | 4 h | League tracking stats (passing, rebounding) → Redis |
+| `track_injuries` | 5 min | Rotowire lineups → records every player status change (history) |
 
-Status: `GET /admin/jobs`. Run one now: `POST /admin/jobs/{id}/run` (both need `X-Admin-Key`).
+Status: `GET /admin/jobs`. Collected line/status history: `GET /admin/history`. Run one now: `POST /admin/jobs/{id}/run` (both need `X-Admin-Key`).
 
 ## 🌍 Deploying publicly
 

@@ -61,7 +61,20 @@ def update_schedule() -> None:
 
 def refresh_props() -> None:
     from scripts.fetch_props import run_props_scrape_job
+    from services.history_tracking import record_prop_lines
     run_props_scrape_job()
+    n = _with_db(record_prop_lines)
+    logger.info("Histórico de linhas: %d prop(s) mudaram", n)
+
+
+def track_injuries() -> None:
+    """Lê os lineups da Rotowire e grava mudanças de estado (ex: questionable -> out)."""
+    from services.history_tracking import record_player_statuses
+    from services.lineups_scraper import scrape_nba_lineups
+    lineups = scrape_nba_lineups(force=True)
+    n = _with_db(lambda db: record_player_statuses(db, lineups))
+    if n:
+        logger.info("Histórico de estados: %d mudança(s)", n)
 
 
 BACKFILL_PLAYERS_PER_RUN = 100
@@ -195,6 +208,7 @@ JOBS = {
     "refresh_props":    (refresh_props,      30 * 60,   False, 25 * 60),
     "nba_requests":     (process_nba_requests, 3,       True,  5 * 60),
     "refresh_tracking": (refresh_tracking,   4 * 3600,  True,  30 * 60),
+    "track_injuries":   (track_injuries,     5 * 60,    True,  4 * 60),
     "backfill_gamelogs": (backfill_player_gamelogs, 15 * 60, True, 14 * 60),
 }
 assert set(JOBS) == set(jobs.JOB_IDS)
