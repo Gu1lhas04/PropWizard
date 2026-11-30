@@ -61,6 +61,17 @@ class BetHistoryEntry(BaseModel):
     items: list[BetHistoryItem]
 
 
+# ── Ranking por posição do adversário (nas props) ───────────────────────────
+class DvpInfo(BaseModel):
+    """Lugar do adversário no ranking do que concede à posição do jogador.
+    rank 1 = o que mais concede (favorável ao OVER)."""
+    position: str
+    rank: int
+    total: int
+    value: float
+    opponent_abbr: str
+
+
 # ── Histórico do jogador ─────────────────────────────────────────────────────
 class GameLogOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -113,6 +124,8 @@ class PlayerHistoryResponse(BaseModel):
     next_game: Optional[NextGameOut]
     # só traz as stats que a NBA tem para o jogador (potential_ast, reb_chances…)
     tracking_stats: dict[str, float]
+    # market_key -> ranking do próximo adversário contra a posição do jogador
+    opponent_dvp: dict[str, DvpInfo]
     fetching: bool
 
 

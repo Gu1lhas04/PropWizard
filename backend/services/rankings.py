@@ -274,3 +274,64 @@ def team_rank_vs_position(db: Session, team_abbr: str, position: str) -> dict | 
     data = defense_vs_position(db, position)
     return next((r for r in data["teams"] if r["team"]["abbr"] == team_abbr), None)
 
+
+
+# ── Ranking por posição para uma prop ────────────────────────────────────────
+
+# market_key da prop -> estatísticas do DvP que a compõem
+MARKET_TO_DVP = {
+    "player_points": ("pts",),
+    "player_rebounds": ("reb",),
+    "player_assists": ("ast",),
+    "player_threes": ("fg3m",),
+    "player_blocks": ("blk",),
+    "player_steals": ("stl",),
+    "player_points_rebounds_assists": ("pts", "reb", "ast"),
+    "player_points_assists": ("pts", "ast"),
+    "player_points_rebounds": ("pts", "reb"),
+    "player_rebounds_assists": ("reb", "ast"),
+}
+
+
+def dvp_position_for(player: Player | None) -> str | None:
+    """Posição a usar no DvP: a detalhada (PG..C) se houver; senão o grupo da NBA (G/F/C)."""
+    if player is None:
+        return None
+    if player.position_detail in DETAILED_POSITIONS:
+        return player.position_detail
+    return NBA_GROUP.get((player.position or "").split("-")[0])
+
+
+class DvpLookup:
+    """Lugar do adversário no ranking por posição, para muitas props de seguida
+    (cada posição é carregada uma vez por pedido)."""
+
+    def __init__(self, db: Session):
+        self.db = db
+        self._by_position: dict[str, dict] = {}
+        self._team_meta: dict[int, dict] | None = None
+
+    def _data(self, position: str) -> dict:
+        if position not in self._by_position:
+            self._by_position[position] = defense_vs_position(self.db, position)
+        return self._by_position[position]
+
+    def for_prop(self, player: Player | None, opponent_team_id: int | None, market_key: str) -> dict | None:
+        position = dvp_position_for(player)
+        components = MARKET_TO_DVP.get(market_key)
+        if not position or not components or not opponent_team_id:
+            return None
+        rows = self._data(position)["teams"]
+        values = {row["team"]["id"]: round(sum(row[c] for c in components), 1) for row in rows}
+        if opponent_team_id not in values:
+            return None
+        ordered = sorted(values.values(), reverse=True)
+        value = values[opponent_team_id]
+        opp = next(row["team"] for row in rows if row["team"]["id"] == opponent_team_id)
+        return {
+            "position": position,
+            "rank": ordered.index(value) + 1,      # 1 = quem mais concede (empates partilham o lugar)
+            "total": len(rows),
+            "value": value,
+            "opponent_abbr": opp["abbr"],
+        }
