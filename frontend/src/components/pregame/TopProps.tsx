@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { usePropsAnalysis } from "../../api/queries";
+import type { DvpInfo } from "../../api/types";
+import { DvpBadge } from "../DvpBadge";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 interface PropItem {
@@ -17,6 +19,7 @@ interface PropItem {
   player_avg: number;
   over_odds: number | null;
   under_odds: number | null;
+  opponent_dvp?: DvpInfo | null;
 }
 
 interface TopPropsProps {
@@ -114,7 +117,10 @@ const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
         {/* Stat + line */}
         <div className={`rounded-lg border p-3 mb-3 ${hitRateBg(current.hit_rate)}`}>
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-bold text-gray-600 uppercase">{current.stat_label}</span>
+            <span className="flex items-center gap-2">
+              <span className="text-xs font-bold text-gray-600 uppercase">{current.stat_label}</span>
+              <DvpBadge info={current.opponent_dvp} stat={current.stat_label} />
+            </span>
             <span className={`text-lg font-black ${hitRateColor(current.hit_rate)}`}>
               {(current.hit_rate * 100).toFixed(0)}%
             </span>
