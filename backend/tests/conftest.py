@@ -19,6 +19,8 @@ os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL", f"sqlite:///{_sqlite
 os.environ["JWT_SECRET"] = "test-secret-" + "x" * 40
 os.environ["ADMIN_API_KEY"] = "test-admin-key"
 os.environ["STRIPE_WEBHOOK_SECRET"] = "whsec_test"
+# Os dados de teste são da época 2025-26 — fixar para os testes não dependerem da data de hoje
+os.environ["NBA_SEASON"] = "2025-26"
 
 import cache  # noqa: E402
 import database  # noqa: E402

@@ -6,49 +6,87 @@ from sqlalchemy.orm import Session
 
 from models import Game, Player, PlayerGameLog
 from services.errors import ServiceError
+from services.season import current_season_dates
+
+
+MIN_DOMINO_GAMES = 3   # jogos mínimos COM e SEM a estrela para comparar
+
+
+def _team_abbr(team_name: str | None) -> str | None:
+    from nba_api.stats.static import teams as nba_teams_static
+    if not team_name:
+        return None
+    name = team_name.lower()
+    for t in nba_teams_static.get_teams():
+        if t["full_name"].lower() == name:
+            return t["abbreviation"]
+    return None
+
+
+def _avg_stats(logs) -> dict:
+    n = len(logs)
+    if n == 0:
+        return {"pts": 0, "ast": 0, "reb": 0, "fga": 0, "min": 0}
+    return {
+        "pts": round(sum(l.pts or 0 for l in logs) / n, 1),
+        "ast": round(sum(l.ast or 0 for l in logs) / n, 1),
+        "reb": round(sum(l.reb or 0 for l in logs) / n, 1),
+        "fga": round(sum(l.fga or 0 for l in logs) / n, 1),
+        "min": round(sum(l.min or 0 for l in logs) / n, 1),
+    }
 
 
 def domino_effect(db: Session, player_id: int) -> dict:
     """
     Domino Effect: when a star player is OUT, how do teammates' stats change?
     Compares teammate averages WITH vs WITHOUT the star player.
+
+    Só conta jogos da equipa atual da estrela, na época atual, a partir do
+    primeiro jogo dela nessa equipa (antes disso ela não estava "fora", não
+    estava lá). Um colega só conta nos jogos em que jogou PELA equipa (não
+    contra), e precisa de MIN_DOMINO_GAMES jogos com e sem a estrela.
     """
     star = db.query(Player).filter(Player.id == player_id).first()
     if not star:
         raise ServiceError("Player not found", 404)
-
     if not star.team_id:
         raise ServiceError("Player has no team", 400)
 
-    # All game_ids where the star played (deduplicated)
-    star_game_ids_q = (
-        db.query(PlayerGameLog.game_id)
-        .filter(PlayerGameLog.player_id == player_id)
-        .distinct()
-    )
-    star_game_ids = {r[0] for r in star_game_ids_q.all()}
+    star_info = {"id": star.id, "name": star.name, "image": star.image, "position": star.position}
+    empty = {"star_player": star_info, "sample_size": {"games_with": 0, "games_without": 0}, "teammates": []}
 
-    if not star_game_ids:
-        return {
-            "star_player": {
-                "id": star.id, "name": star.name,
-                "image": star.image, "position": star.position,
-            },
-            "sample_size": {"games_with": 0, "games_without": 0},
-            "teammates": [],
-        }
-
-    # All games the team played this season (home or visitor)
-    team_games_q = (
-        db.query(Game.nba_game_id)
+    # Jogos terminados da equipa nesta época
+    season_start, _ = current_season_dates()
+    team_games = (
+        db.query(Game)
         .filter(
             or_(Game.home_team_id == star.team_id, Game.visitor_team_id == star.team_id),
             Game.status == "Final",
+            Game.game_date >= season_start,
         )
+        .all()
     )
-    team_game_ids = {r[0] for r in team_games_q.all() if r[0]}
+    game_dates = {g.nba_game_id: g.game_date for g in team_games if g.nba_game_id}
+    team_abbr = _team_abbr(star.team.name if star.team else None)
 
-    # Get all teammates on the same team (excluding the star)
+    def played_for_team(log) -> bool:
+        # num jogo da equipa, quem tem o adversário = a própria equipa jogou do outro lado
+        return log.game_id in game_dates and (team_abbr is None or log.opponent_team_abbr != team_abbr)
+
+    star_game_ids = {
+        l.game_id for l in db.query(PlayerGameLog).filter(PlayerGameLog.player_id == player_id).all()
+        if played_for_team(l)
+    }
+    if not star_game_ids:
+        return empty
+
+    # Antes do primeiro jogo da estrela nesta equipa ela não estava "fora"
+    def _naive(d):
+        return d.replace(tzinfo=None) if d is not None and d.tzinfo else d
+    first_with_team = min(_naive(game_dates[g]) for g in star_game_ids)
+    eligible = {gid for gid, d in game_dates.items() if _naive(d) >= first_with_team}
+    games_without_star = eligible - star_game_ids
+
     teammates = (
         db.query(Player)
         .filter(Player.team_id == star.team_id, Player.id != player_id)
@@ -56,56 +94,31 @@ def domino_effect(db: Session, player_id: int) -> dict:
     )
 
     results = []
-    max_games_without = 0
-
     for tm in teammates:
-        # All deduplicated logs for this teammate
+        # um registo por jogo, só jogos em que jogou PELA equipa
         subq = (
             db.query(sa_func.min(PlayerGameLog.id).label("min_id"))
             .filter(PlayerGameLog.player_id == tm.id)
             .group_by(PlayerGameLog.game_id)
             .subquery()
         )
-        tm_logs = (
-            db.query(PlayerGameLog)
-            .filter(PlayerGameLog.id == subq.c.min_id)
-            .all()
-        )
-
-        # Only keep logs from games the team played (filters out games from previous teams)
-        tm_logs = [l for l in tm_logs if l.game_id in team_game_ids]
-
+        tm_logs = [
+            l for l in db.query(PlayerGameLog).filter(PlayerGameLog.id == subq.c.min_id).all()
+            if l.game_id in eligible and played_for_team(l)
+        ]
         logs_with = [l for l in tm_logs if l.game_id in star_game_ids]
-        logs_without = [l for l in tm_logs if l.game_id not in star_game_ids]
+        logs_without = [l for l in tm_logs if l.game_id in games_without_star]
 
-        # Minimum sample size
-        if len(logs_without) < 3:
+        if len(logs_with) < MIN_DOMINO_GAMES or len(logs_without) < MIN_DOMINO_GAMES:
             continue
 
-        def avg_stats(logs):
-            n = len(logs)
-            if n == 0:
-                return {"pts": 0, "ast": 0, "reb": 0, "fga": 0, "min": 0}
-            return {
-                "pts": round(sum(l.pts or 0 for l in logs) / n, 1),
-                "ast": round(sum(l.ast or 0 for l in logs) / n, 1),
-                "reb": round(sum(l.reb or 0 for l in logs) / n, 1),
-                "fga": round(sum(l.fga or 0 for l in logs) / n, 1),
-                "min": round(sum(l.min or 0 for l in logs) / n, 1),
-            }
-
-        with_stats = avg_stats(logs_with)
-        without_stats = avg_stats(logs_without)
-
-        delta = {}
-        delta_pct = {}
+        with_stats = _avg_stats(logs_with)
+        without_stats = _avg_stats(logs_without)
+        delta, delta_pct = {}, {}
         for key in ["pts", "ast", "reb", "fga", "min"]:
             d = round(without_stats[key] - with_stats[key], 1)
             delta[key] = d
             delta_pct[key] = round((d / with_stats[key]) * 100, 1) if with_stats[key] else 0
-
-        if len(logs_without) > max_games_without:
-            max_games_without = len(logs_without)
 
         results.append({
             "id": tm.id,
@@ -121,33 +134,18 @@ def domino_effect(db: Session, player_id: int) -> dict:
             "games_without": len(logs_without),
         })
 
-    # Sort by minutes gained descending (primary), then pts delta (secondary)
+    # Mais minutos ganhos primeiro, depois pontos
     results.sort(key=lambda x: (x["delta"]["min"], x["delta"]["pts"]), reverse=True)
 
-    # Mark "Next Man Up": same position + biggest minutes increase
-    if star.position:
-        for r in results:
-            if r["position"] and r["position"] == star.position and r["delta"]["min"] > 0:
-                r["is_next_man_up"] = True
-                break
-    # Fallback: if no same-position match, pick whoever gains most minutes
-    if not any(r["is_next_man_up"] for r in results):
-        for r in results:
-            if r["delta"]["min"] > 0:
-                r["is_next_man_up"] = True
-                break
+    # "Next Man Up": mesma posição com mais minutos ganhos; senão, quem ganha mais minutos
+    candidates = [r for r in results if r["delta"]["min"] > 0]
+    same_position = [r for r in candidates if star.position and r["position"] == star.position]
+    if same_position or candidates:
+        (same_position or candidates)[0]["is_next_man_up"] = True
 
     return {
-        "star_player": {
-            "id": star.id,
-            "name": star.name,
-            "image": star.image,
-            "position": star.position,
-        },
-        "sample_size": {
-            "games_with": len(star_game_ids),
-            "games_without": max_games_without,
-        },
+        "star_player": star_info,
+        "sample_size": {"games_with": len(star_game_ids), "games_without": len(games_without_star)},
         "teammates": results,
     }
 
