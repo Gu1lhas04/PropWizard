@@ -41,7 +41,10 @@ function detailText(payload: unknown, fallback: string): string {
   const detail = (payload as { detail?: unknown } | null)?.detail;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
-    return detail.map((d) => (d as { msg?: string }).msg).filter(Boolean).join("\n") || fallback;
+    return detail
+      .map((d) => (d as { msg?: string }).msg?.replace(/^Value error, /, ""))
+      .filter(Boolean)
+      .join("\n") || fallback;
   }
   return fallback;
 }

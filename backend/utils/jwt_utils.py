@@ -10,7 +10,8 @@ logger = logging.getLogger(__name__)
 
 JWT_SECRET = os.environ.get("JWT_SECRET", "").strip()
 JWT_ALGORITHM = "HS256"
-JWT_EXPIRE_MINUTES = int(os.environ.get("JWT_EXPIRE_MINUTES", "60"))
+# Sessão de 30 dias, renovada automaticamente (ver utils/session.py)
+JWT_EXPIRE_MINUTES = int(os.environ.get("JWT_EXPIRE_MINUTES", str(30 * 24 * 60)))
 
 if not JWT_SECRET:
     raise RuntimeError(
@@ -23,8 +24,8 @@ if len(JWT_SECRET) < 32:
 
 def create_access_token(data: dict) -> str:
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(minutes=JWT_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
+    now = datetime.now(timezone.utc)
+    to_encode.update({"iat": now, "exp": now + timedelta(minutes=JWT_EXPIRE_MINUTES)})
     return jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 

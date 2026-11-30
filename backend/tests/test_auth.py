@@ -10,7 +10,7 @@ from utils.jwt_utils import JWT_SECRET
 def test_registo_e_login(client):
     r = client.post("/api/auth/email/register", json={"email": "novo@teste.pt", "password": "segredo123"})
     assert r.status_code == 200
-    assert client.post("/api/auth/email/register", json={"email": "novo@teste.pt", "password": "x"}).status_code == 400
+    assert client.post("/api/auth/email/register", json={"email": "novo@teste.pt", "password": "outra-password"}).status_code == 400
 
     assert client.post("/api/auth/email/login", json={"email": "novo@teste.pt", "password": "errada"}).status_code == 401
 

@@ -1,14 +1,16 @@
 from fastapi import APIRouter, Request, HTTPException, Depends
 from fastapi.responses import RedirectResponse, JSONResponse
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy.orm import Session
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
-from utils.jwt_utils import create_access_token, verify_access_token
+from utils.jwt_utils import verify_access_token
+from utils.session import clear_session_cookie, set_session_cookie
 from database import get_db
 from models import User
 from dependencies import effective_tier
 import config
+import rate_limit
 from schemas import MeResponse
 import bcrypt
 import logging
@@ -49,9 +51,27 @@ SCOPES = [
 # =============================================================================
 # SCHEMAS (Email Auth)
 # =============================================================================
+PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_BYTES = 72   # limite do bcrypt
+
+# Limites de tentativas
+LOGIN_LIMIT_PER_EMAIL = (10, 15 * 60)    # 10 tentativas / 15 min por conta
+LOGIN_LIMIT_PER_IP = (30, 15 * 60)       # 30 tentativas / 15 min por IP
+REGISTER_LIMIT_PER_IP = (5, 60 * 60)     # 5 contas / hora por IP
+
+
 class UserRegister(BaseModel):
     email: EmailStr
     password: str
+
+    @field_validator("password")
+    @classmethod
+    def _password_policy(cls, v: str) -> str:
+        if len(v) < PASSWORD_MIN_LENGTH:
+            raise ValueError(f"A password tem de ter pelo menos {PASSWORD_MIN_LENGTH} caracteres")
+        if len(v.encode()) > PASSWORD_MAX_BYTES:
+            raise ValueError("A password é demasiado longa")
+        return v
 
 class UserLogin(BaseModel):
     email: EmailStr
@@ -60,10 +80,17 @@ class UserLogin(BaseModel):
 # =============================================================================
 # FUNÇÕES AUXILIARES
 # =============================================================================
+def _client_ip(request: Request) -> str:
+    # atrás do Caddy o uvicorn corre com --proxy-headers, por isso isto é o IP real
+    return request.client.host if request.client else "unknown"
+
+
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 def verify_password(password: str, hashed: str) -> bool:
+    if len(password.encode()) > PASSWORD_MAX_BYTES:
+        return False   # o bcrypt rebentava (500) com passwords > 72 bytes
     return bcrypt.checkpw(password.encode(), hashed.encode())
 
 # =============================================================================
@@ -145,12 +172,8 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
         user.google_id = user_info.get("id")
         db.commit()
 
-    # Cria JWT com id do utilizador
-    token = create_access_token({"sub": str(user.id)})
-
-    # Redireciona e guarda cookie
     response = RedirectResponse(url=f"{config.FRONTEND_URL}/dashboard")
-    response.set_cookie(key="token", value=token, httponly=True, secure=config.COOKIE_SECURE, samesite=config.COOKIE_SAMESITE)
+    set_session_cookie(response, user.id)
     response.delete_cookie("oauth_state", path=OAUTH_COOKIE_PATH)
     response.delete_cookie("oauth_cv", path=OAUTH_COOKIE_PATH)
     return response
@@ -159,7 +182,8 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
 # EMAIL AUTH ENDPOINTS
 # =============================================================================
 @router.post("/email/register")
-def register(user: UserRegister, db: Session = Depends(get_db)):
+def register(user: UserRegister, request: Request, db: Session = Depends(get_db)):
+    rate_limit.check(f"register:ip:{_client_ip(request)}", *REGISTER_LIMIT_PER_IP)
     if db.query(User).filter(User.email == user.email).first():
         raise HTTPException(status_code=400, detail="Utilizador já existe")
 
@@ -170,21 +194,17 @@ def register(user: UserRegister, db: Session = Depends(get_db)):
     return {"message": "Registo feito com sucesso!"}
 
 @router.post("/email/login")
-def login(user: UserLogin, db: Session = Depends(get_db)):
+def login(user: UserLogin, request: Request, db: Session = Depends(get_db)):
+    email_key = f"login:email:{user.email.lower()}"
+    rate_limit.check(f"login:ip:{_client_ip(request)}", *LOGIN_LIMIT_PER_IP)
+    rate_limit.check(email_key, *LOGIN_LIMIT_PER_EMAIL)
     db_user = db.query(User).filter(User.email == user.email).first()
     if not db_user or not db_user.password or not verify_password(user.password, db_user.password):
         raise HTTPException(status_code=401, detail="Email ou password inválidos")
 
-    token = create_access_token({"sub": str(db_user.id)})
-
+    rate_limit.reset(email_key)   # login certo: limpa as tentativas falhadas da conta
     response = JSONResponse(content={"id": db_user.id, "email": db_user.email})
-    response.set_cookie(
-        key="token",
-        value=token,
-        httponly=True,
-        secure=config.COOKIE_SECURE,
-        samesite=config.COOKIE_SAMESITE
-    )
+    set_session_cookie(response, db_user.id)
     return response
 
 # =============================================================================
@@ -194,12 +214,7 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
 def logout(request: Request):
     """Logout do utilizador removendo o cookie HttpOnly 'token'."""
     response = JSONResponse({"message": "Logout realizado com sucesso!"})
-    response.delete_cookie(
-        key="token",
-        httponly=True,
-        secure=config.COOKIE_SECURE,
-        samesite=config.COOKIE_SAMESITE
-    )
+    clear_session_cookie(response)
     return response
 
 @router.get("/me", response_model=MeResponse)
