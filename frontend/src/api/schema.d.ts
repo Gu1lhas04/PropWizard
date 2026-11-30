@@ -110,7 +110,10 @@ export interface paths {
         };
         /**
          * Google Login
-         * @description Redireciona o utilizador para a página de login Google
+         * @description Redireciona o utilizador para a página de login Google.
+         *
+         *     Guarda o `state` (proteção CSRF) e o `code_verifier` (PKCE) em cookies HttpOnly
+         *     para serem verificados no callback.
          */
         get: operations["google_login_api_auth_google_get"];
         put?: never;
@@ -922,6 +925,63 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BalanceResponse */
+        BalanceResponse: {
+            /** Balance */
+            balance: number;
+        };
+        /** BetHistoryEntry */
+        BetHistoryEntry: {
+            /** Id */
+            id: number;
+            /** Wager */
+            wager: number;
+            /** Odds */
+            odds: number;
+            /** Payout */
+            payout: number;
+            /** Status */
+            status: string;
+            /** Created At */
+            created_at: string | null;
+            /** Items */
+            items: components["schemas"]["BetHistoryItem"][];
+        };
+        /** BetHistoryItem */
+        BetHistoryItem: {
+            /** Player Id */
+            player_id: number;
+            /** Player Name */
+            player_name: string;
+            /** Player Image */
+            player_image: string | null;
+            /** Team Abbr */
+            team_abbr: string;
+            /** Team Image */
+            team_image: string | null;
+            /** Opponent */
+            opponent: string;
+            /** Opponent Image */
+            opponent_image: string | null;
+            /** Matchup */
+            matchup: string | null;
+            /** Stat Key */
+            stat_key: string;
+            /** Stat */
+            stat: string;
+            /** Line */
+            line: number;
+            /** Selection */
+            selection: string;
+            /** Odds */
+            odds: number;
+            /** Result */
+            result: string | null;
+            /** Game Date */
+            game_date: string | null;
+            /** Game Id */
+            game_id: string | null;
+        };
         /** BetItemSchema */
         BetItemSchema: {
             /** Player Id */
@@ -952,10 +1012,97 @@ export interface components {
             /** Plan */
             plan: string;
         };
+        /** GameLogOut */
+        GameLogOut: {
+            /** Id */
+            id: number;
+            /** Player Id */
+            player_id: number | null;
+            /** Game Id */
+            game_id: string | null;
+            /** Game Date */
+            game_date: string | null;
+            /** Matchup */
+            matchup: string | null;
+            /** Wl */
+            wl: string | null;
+            /** Min */
+            min: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Ast */
+            ast: number | null;
+            /** Reb */
+            reb: number | null;
+            /** Stl */
+            stl: number | null;
+            /** Blk */
+            blk: number | null;
+            /** Tov */
+            tov: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fg3M */
+            fg3m: number | null;
+            /** Fg3A */
+            fg3a: number | null;
+            /** Pts Ast */
+            pts_ast: number | null;
+            /** Pts Reb */
+            pts_reb: number | null;
+            /** Ast Reb */
+            ast_reb: number | null;
+            /** Pts Ast Reb */
+            pts_ast_reb: number | null;
+            /** Opponent Team Abbr */
+            opponent_team_abbr: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** MeResponse */
+        MeResponse: {
+            /** Id */
+            id: number;
+            /** Email */
+            email: string;
+            /**
+             * Subscription Tier
+             * @enum {string}
+             */
+            subscription_tier: "free" | "premium";
+            /** Subscription Expires At */
+            subscription_expires_at: string | null;
+        };
+        /** NextGameOut */
+        NextGameOut: {
+            /** Opponent Team */
+            opponent_team: string | null;
+            /** Opponent Team Id */
+            opponent_team_id: number | null;
+            /** Opponent Abbr */
+            opponent_abbr: string | null;
+            /** Opponent Image */
+            opponent_image: string | null;
+            /** Game Date */
+            game_date: string | null;
+            /** Game Id */
+            game_id: string;
+            /** Is Home */
+            is_home: boolean;
+        };
+        /** PlaceBetResponse */
+        PlaceBetResponse: {
+            /** Message */
+            message: string;
+            /** New Balance */
+            new_balance: number;
+            /** Bet Id */
+            bet_id: number;
         };
         /** PlaceBetSchema */
         PlaceBetSchema: {
@@ -963,6 +1110,26 @@ export interface components {
             wager: number;
             /** Items */
             items: components["schemas"]["BetItemSchema"][];
+        };
+        /** PlayerHistoryResponse */
+        PlayerHistoryResponse: {
+            /** Player Name */
+            player_name: string;
+            /** History */
+            history: components["schemas"]["GameLogOut"][];
+            /** Prop Lines */
+            prop_lines: {
+                [key: string]: components["schemas"]["PropLineOut"];
+            };
+            /** Opponents */
+            opponents: string[];
+            next_game: components["schemas"]["NextGameOut"] | null;
+            /** Tracking Stats */
+            tracking_stats: {
+                [key: string]: number;
+            };
+            /** Fetching */
+            fetching: boolean;
         };
         /** PropAnalysis */
         PropAnalysis: {
@@ -1014,6 +1181,15 @@ export interface components {
             game_id?: string | null;
             /** Is Home */
             is_home?: boolean | null;
+        };
+        /** PropLineOut */
+        PropLineOut: {
+            /** Line */
+            line: number;
+            /** Over Odds */
+            over_odds: number | null;
+            /** Under Odds */
+            under_odds: number | null;
         };
         /** UserLogin */
         UserLogin: {
@@ -1344,7 +1520,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MeResponse"];
                 };
             };
         };
@@ -1528,7 +1704,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PlayerHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2221,7 +2397,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BalanceResponse"];
                 };
             };
         };
@@ -2265,7 +2441,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["PlaceBetResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2294,7 +2470,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["BetHistoryEntry"][];
                 };
             };
         };

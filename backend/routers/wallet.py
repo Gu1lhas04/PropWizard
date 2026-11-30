@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import Wallet, User
 from dependencies import get_current_user
+from schemas import BalanceResponse
 
 router = APIRouter(prefix="/wallet", tags=["Wallet"])
 
@@ -16,7 +17,7 @@ def get_or_create_wallet(db: Session, user_id: int):
         db.refresh(wallet)
     return wallet
 
-@router.get("/balance")
+@router.get("/balance", response_model=BalanceResponse)
 def get_balance(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     wallet = get_or_create_wallet(db, user.id)
     return {"balance": wallet.balance}

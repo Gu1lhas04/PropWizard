@@ -57,6 +57,8 @@ def player_history(
     # Converter para dicionário por mercado
     prop_lines = {}
     for prop in props:
+        if prop.line is None:  # prop sem linha não serve para comparar
+            continue
         prop_lines[prop.market_key] = {
             "line": prop.line,
             "over_odds": prop.over_odds,

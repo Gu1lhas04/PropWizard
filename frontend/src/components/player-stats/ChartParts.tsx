@@ -46,7 +46,7 @@ export const CustomTooltip = ({ active, payload, selectedStat, propLineValue }: 
 
   const gameDate = (() => {
     try {
-      return format(new Date(entry.game_date), "dd MMM yyyy", { locale: ptBR });
+      return entry.game_date ? format(new Date(entry.game_date), "dd MMM yyyy", { locale: ptBR }) : "";
     } catch {
       return entry.game_date;
     }

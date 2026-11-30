@@ -9,6 +9,7 @@ from database import get_db
 from models import User
 from dependencies import effective_tier
 import config
+from schemas import MeResponse
 import bcrypt
 import logging
 import os
@@ -201,7 +202,7 @@ def logout(request: Request):
     )
     return response
 
-@router.get("/me")
+@router.get("/me", response_model=MeResponse)
 def get_me(request: Request, db: Session = Depends(get_db)):
     """Lê o cookie HttpOnly 'token' e retorna os dados do utilizador autenticado."""
     token = request.cookies.get("token")
