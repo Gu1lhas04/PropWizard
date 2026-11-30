@@ -11,6 +11,7 @@ import TeamDetails from "@/pages/TeamPage";
 import GamesPage from "@/pages/GamesPage";
 import GamePage from "@/pages/GamePage";
 import PropsAnalysisPage from "@/pages/PropsAnalysisPage";
+import RankingsPage from "@/pages/RankingsPage";
 import BetHistoryPage from "@/pages/BetHistoryPage";
 import PremiumPage from "@/pages/PremiumPage";
 import PremiumSuccessPage from "@/pages/PremiumSuccessPage";
@@ -83,6 +84,17 @@ export default function AppRoutes() {
             <ProtectedRoute>
               <MainLayout>
                 <PropsAnalysisPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/rankings"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <RankingsPage />
               </MainLayout>
             </ProtectedRoute>
           }

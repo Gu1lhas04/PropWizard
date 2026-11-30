@@ -16,6 +16,11 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 - Domino effect (who gains when a star sits), rotation predictor, blowout bench
 - Shot zones and the next opponent's defensive zones
 
+**Rankings**
+- Standings by conference (W-L, GB, home/away, last 10, streak)
+- Team defense: points, rebounds, assists and threes allowed per game, ranked
+- Defense vs position (PG/SG/SF/PF/C or G/F): what each team allows to each position
+
 **Props & betting (play money)**
 - Props analysis with hit rates over the last 10/20 games or the whole season (premium)
 - Bet slip with singles and parlays, €1000 virtual wallet, bet history and P&L chart

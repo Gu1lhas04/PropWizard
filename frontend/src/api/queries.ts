@@ -10,6 +10,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@t
 import { api, type Schemas } from "./client";
 import type { Player } from "../components/PlayerCard";
 import type {
+  DvpPosition, DvpResponse, StandingsResponse, TeamDefenseResponse,
   GameBoxscore, GameInfo, PlayByPlayAction, PlayerHistoryData, Shot, PlayerListEntry, PlayerPropsData, Teammate, ScheduleGame, SearchPlayer, SearchTeam, TeamDetails, TeamSummary,
   BlowoutBenchData, BlowoutRiskData, DefZoneResponse, DominoData, H2HData, LineupsResponse, RotationData, ShotZoneResponse,
 } from "./types";
@@ -262,4 +263,28 @@ export const usePlayByPlay = (gameId: Id | undefined, refetchInterval: number | 
       api<{ plays: PlayByPlayAction[] }>(`/games/${gameId}/playbyplay`, { signal }).then((d) => d.plays ?? []),
     enabled: !!gameId,
     refetchInterval,
+  });
+
+// ── Rankings ───────────────────────────────────────────────────────────────
+export const useStandings = () =>
+  useQuery({
+    queryKey: ["rankings", "standings"],
+    queryFn: ({ signal }) => api<StandingsResponse>("/rankings/standings", { signal }),
+    staleTime: 10 * 60_000,
+  });
+
+export const useTeamDefense = () =>
+  useQuery({
+    queryKey: ["rankings", "team-defense"],
+    queryFn: ({ signal }) => api<TeamDefenseResponse>("/rankings/team-defense", { signal }),
+    staleTime: 10 * 60_000,
+  });
+
+export const useDefenseVsPosition = (position: DvpPosition) =>
+  useQuery({
+    queryKey: ["rankings", "dvp", position],
+    queryFn: ({ signal }) =>
+      api<DvpResponse>("/rankings/defense-vs-position", { signal, query: { position } }),
+    staleTime: 10 * 60_000,
+    placeholderData: keepPreviousData,
   });
