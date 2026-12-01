@@ -30,6 +30,8 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 
 **Premium** — Stripe subscriptions (weekly, monthly, yearly).
 
+**Player projection** — for each prop: predicted minutes × per-minute production (recent form weighted) × opponent factor (defense vs position, damped and capped ±15%), adjusted for blowout risk. Over/under probability blends a normal model with the bookmakers' no-vig probability; +EV is shown when the best odds pay more than that.
+
 **Recommendation record** — every prop the analysis recommends (80%+ hit rate over the last 10 games) is saved before the game with its line and best odds, graded afterwards from the game log, and shown in *Props → Historial* (hit rate, units, ROI, by market / side).
 
 **Leagues** — public username, overall leaderboard of the simulated bets (profit and ROI over 7 days, 30 days or all time) and private leagues between friends (invite code / link).

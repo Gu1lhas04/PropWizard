@@ -5,6 +5,8 @@ from typing import Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+import logging
+
 import nba_requests
 from cache import cache_get
 from models import Game, Player, PlayerGameLog, PlayerProp
@@ -13,9 +15,37 @@ from services.line_movement import line_histories, summarize
 from services.rankings import MARKET_TO_DVP, DvpLookup
 from services.tracking_stats import TrackingStatsService
 
+logger = logging.getLogger(__name__)
+
 def request_gamelog_update(player_id: int) -> None:
     """Pede ao worker para atualizar os gamelogs do jogador (a API não vai à NBA)."""
     nba_requests.request("player_gamelog", dedupe_seconds=20, player_id=player_id)
+
+
+def _add_projections(db: Session, player: Player, prop_lines: dict, next_game_data: Optional[dict]) -> None:
+    from services.blowout_props import BlowoutLookup
+    from services.markets import STAT_MAP
+    from services.projection import opponent_factor, project
+
+    if not prop_lines:
+        return
+    logs = (
+        db.query(PlayerGameLog).filter(PlayerGameLog.player_id == player.id)
+        .order_by(PlayerGameLog.game_date.desc()).all()
+    )
+    opp_id = next_game_data.get("opponent_team_id") if next_game_data else None
+    game = db.query(Game).filter(Game.nba_game_id == next_game_data["game_id"]).first() if next_game_data else None
+    blowout = BlowoutLookup(db, {player.id}).for_player(player.id, game)
+    dvp = DvpLookup(db)
+    for market, line in prop_lines.items():
+        if market not in STAT_MAP:
+            continue
+        inputs = dvp.opponent_factor_inputs(player, opp_id, market)
+        line["projection"] = project(
+            logs, STAT_MAP[market]["key"], line["line"],
+            opp_factor=opponent_factor(*inputs) if inputs else 1.0, blowout=blowout,
+            over_odds=line.get("over_odds"), under_odds=line.get("under_odds"),
+        )
 
 
 def player_history(
@@ -116,6 +146,12 @@ def player_history(
                     opponent_dvp[market] = info
         except Exception:
             opponent_dvp = {}
+
+    # Projeção própria para cada mercado com linha (época toda, adversário e goleada)
+    try:
+        _add_projections(db, player, prop_lines, next_game_data)
+    except Exception:
+        logger.warning("Projeções indisponíveis para o jogador %s", player.id, exc_info=True)
 
     # Tracking stats: lidas do Redis (o worker atualiza-as a cada 4h)
     try:

@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { usePropsAnalysis } from "../../api/queries";
-import type { BlowoutInfo, DvpInfo } from "../../api/types";
+import type { BlowoutInfo, DvpInfo, Projection } from "../../api/types";
+import { EvBadge } from "../ProjectionBadge";
+import { bestEv, projectionTitle } from "../../lib/projection";
 import { BlowoutBadge } from "../BlowoutBadge";
 import { DvpBadge } from "../DvpBadge";
 import { BookLogo } from "../BookLogo";
@@ -23,6 +25,7 @@ interface PropItem {
   under_odds: number | null;
   over_book?: string | null;
   blowout?: BlowoutInfo | null;
+  projection?: Projection | null;
   under_book?: string | null;
   opponent_dvp?: DvpInfo | null;
 }
@@ -127,6 +130,7 @@ const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
               <span className="text-xs font-bold text-gray-600 uppercase">{current.stat_label}</span>
               <DvpBadge info={current.opponent_dvp} stat={current.stat_label} />
               <BlowoutBadge info={current.blowout} />
+              {(() => { const ev = bestEv(current.projection); return ev ? <EvBadge side={ev.side} ev={ev.ev} /> : null; })()}
             </span>
             <span className={`text-lg font-black ${hitRateColor(current.hit_rate)}`}>
               {(current.hit_rate * 100).toFixed(0)}%
@@ -139,6 +143,11 @@ const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
             <span className="text-gray-600">
               Média: <span className="font-bold text-gray-900">{current.player_avg}</span>
             </span>
+            {current.projection && (
+              <span className="text-gray-600" title={projectionTitle(current.projection)}>
+                Proj.: <span className="font-bold text-gray-900">{current.projection.value}</span>
+              </span>
+            )}
           </div>
           <div className="text-xs text-gray-400 mt-1">
             {current.hits}/{current.total_games} jogos acima da linha

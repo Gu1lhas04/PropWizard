@@ -11,7 +11,8 @@ from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
 from dependencies import get_current_user, is_premium, require_admin
 from services.markets import STAT_MAP
-from schemas import BlowoutInfo, BookOffer, DvpInfo, LineMovement, PickRecordResponse
+from schemas import BlowoutInfo, BookOffer, DvpInfo, LineMovement, PickRecordResponse, Projection
+from services.projection import opponent_factor, project
 from services import picks
 from services.blowout_props import BlowoutLookup
 from services.history_tracking import nba_today
@@ -54,6 +55,8 @@ class PropAnalysis(BaseModel):
     movement: Optional[LineMovement] = None
     # risco de goleada do próximo jogo e minutos do jogador em goleadas
     blowout: Optional[BlowoutInfo] = None
+    # projeção própria e probabilidade/valor esperado de cada lado
+    projection: Optional[Projection] = None
     # True nas props da amostra grátis (utilizadores sem Premium)
     is_sample: bool = False
     opponent_team: Optional[str] = None
@@ -68,6 +71,20 @@ class PropAnalysis(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+def _safe_projection(logs, market_key, prop, dvp: DvpLookup, player, opponent_team_id, blowout):
+    """A projeção é um extra: se falhar, a prop aparece na mesma."""
+    try:
+        inputs = dvp.opponent_factor_inputs(player, opponent_team_id, market_key)
+        return project(
+            logs, STAT_MAP[market_key]["key"], prop.line,
+            opp_factor=opponent_factor(*inputs) if inputs else 1.0, blowout=blowout,
+            over_odds=prop.over_odds, under_odds=prop.under_odds,
+        )
+    except Exception:
+        logger.warning("Projeção indisponível para %s", market_key, exc_info=True)
+        return None
 
 
 def _safe_dvp(dvp: DvpLookup, player, opponent_team_id, market_key):
@@ -163,6 +180,9 @@ def _analysis(db: Session, lookback: int, team_id: Optional[int]) -> List[PropAn
     for log in all_logs:
         logs_by_player[log.player_id].append(log)
 
+    # A projeção usa a época toda, independentemente do lookback escolhido
+    season_logs_by_player = dict(logs_by_player)
+
     # Aplicar lookback por jogador em Python (evita subquery complexa)
     if lookback > 0:
         logs_by_player = {pid: logs[:lookback] for pid, logs in logs_by_player.items()}
@@ -230,6 +250,7 @@ def _analysis(db: Session, lookback: int, team_id: Optional[int]) -> List[PropAn
         under_hit_rate = under_hits / total_games if total_games > 0 else 0
 
         ng_data = next_game_by_team.get(player.team_id) if player.team_id else None
+        blowout = blowouts.for_player(player.id, ng_data["game"] if ng_data else None)
 
         results.append(PropAnalysis(
             player_id=player.id,
@@ -253,7 +274,11 @@ def _analysis(db: Session, lookback: int, team_id: Optional[int]) -> List[PropAn
             under_book=prop.under_book,
             offers=prop.offers or [],
             movement=summarize(histories.get((prop.player_id, market_key), [])),
-            blowout=blowouts.for_player(player.id, ng_data["game"] if ng_data else None),
+            blowout=blowout,
+            projection=_safe_projection(
+                season_logs_by_player.get(prop.player_id, []), market_key, prop, dvp, player,
+                ng_data["opponent_team_id"] if ng_data else None, blowout,
+            ),
             opponent_team=ng_data["opponent_team"] if ng_data else None,
             opponent_team_id=ng_data["opponent_team_id"] if ng_data else None,
             opponent_image=ng_data["opponent_image"] if ng_data else None,

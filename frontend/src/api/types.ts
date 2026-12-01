@@ -450,3 +450,4 @@ export type LeagueDetail = Schemas["LeagueDetail"];
 export type PickRecord = Schemas["PickRecordResponse"];
 export type PickGroup = Schemas["PickGroup"];
 export type PickOut = Schemas["PickOut"];
+export type Projection = Schemas["Projection"];
