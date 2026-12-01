@@ -237,4 +237,5 @@ def get_me(request: Request, db: Session = Depends(get_db)):
         "email": user.email,
         "subscription_tier": effective_tier(user),
         "subscription_expires_at": user.subscription_expires_at.isoformat() if user.subscription_expires_at else None,
+        "username": user.username,
     }

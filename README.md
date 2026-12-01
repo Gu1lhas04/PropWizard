@@ -30,6 +30,8 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 
 **Premium** — Stripe subscriptions (weekly, monthly, yearly).
 
+**Leagues** — public username, overall leaderboard of the simulated bets (profit and ROI over 7 days, 30 days or all time) and private leagues between friends (invite code / link).
+
 **Telegram alerts** — users link their account in *Alertas* (bell icon) and pick which alerts they get: graded bets, confirmed starting lineups (Rotowire) and (premium) players with props today going OUT.
 
 **Mobile app (PWA)** — installable from the browser (Android: "Instalar" banner; iPhone: Share → Add to Home Screen). The service worker (`frontend/public/sw.js`) only caches the app shell, never API data; bump `VERSION` there when changing it.

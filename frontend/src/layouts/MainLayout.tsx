@@ -10,7 +10,7 @@ import { useTheme } from "@/context/ThemeContext";
 
 import { FiHome, FiUser, FiStar, FiCalendar, FiTrendingUp, FiZap, FiBarChart2 } from "react-icons/fi";
 import { FiFileText, FiActivity } from "react-icons/fi";
-import { FiSun, FiMoon, FiBell } from "react-icons/fi";
+import { FiSun, FiMoon, FiBell, FiAward } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import { useSweatStation } from "@/context/SweatStationContext";
 import SweatStationPanel from "@/components/SweatStationPanel";
@@ -72,6 +72,17 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           <div className="flex-1">
             <SearchBarWithResults />
           </div>
+
+          {/* Ligas e classificação */}
+          <button
+            onClick={() => navigate("/ligas")}
+            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer"
+            style={{ backgroundColor: "var(--pw-accent-soft)", color: "var(--pw-accent)" }}
+            title="Ligas"
+            aria-label="Ligas"
+          >
+            <FiAward className="w-5 h-5" />
+          </button>
 
           {/* Alertas (Telegram) */}
           <button
