@@ -1,3 +1,4 @@
+import hashlib
 from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -12,6 +13,7 @@ from dependencies import get_current_user, is_premium, require_admin
 from services.markets import STAT_MAP
 from schemas import BlowoutInfo, BookOffer, DvpInfo, LineMovement
 from services.blowout_props import BlowoutLookup
+from services.history_tracking import nba_today
 from services.line_movement import line_histories, summarize
 from services.rankings import DvpLookup
 import logging
@@ -51,6 +53,8 @@ class PropAnalysis(BaseModel):
     movement: Optional[LineMovement] = None
     # risco de goleada do próximo jogo e minutos do jogador em goleadas
     blowout: Optional[BlowoutInfo] = None
+    # True nas props da amostra grátis (utilizadores sem Premium)
+    is_sample: bool = False
     opponent_team: Optional[str] = None
     opponent_team_id: Optional[int] = None
     opponent_image: Optional[str] = None
@@ -85,17 +89,44 @@ def get_props_analysis(
     Retorna todas as props com hit rate calculado.
     lookback: 10, 20, ou 0 (season inteira)
     team_id: filtro opcional por equipa
+
+    Sem Premium: só a amostra grátis do dia (FREE_SAMPLE_SIZE props ao acaso,
+    as mesmas para todos durante o dia) e sem a comparação das casas.
     """
-    # Props analysis é premium
     try:
         user = get_current_user(request, db)
-        if not is_premium(user):
-            raise HTTPException(status_code=403, detail="Props Analysis requer plano Premium")
-    except HTTPException as e:
-        if e.status_code == 403:
-            raise
+    except HTTPException:
         raise HTTPException(status_code=401, detail="Autenticação necessária")
 
+    if is_premium(user):
+        return _analysis(db, lookback, team_id)
+
+    sample = free_sample(_analysis(db, lookback, None))
+    if team_id is not None:
+        sample = [p for p in sample if p.team_id == team_id]
+    return sample
+
+
+FREE_SAMPLE_SIZE = 3
+
+
+def free_sample(props: List[PropAnalysis], day: Optional[str] = None) -> List[PropAnalysis]:
+    """FREE_SAMPLE_SIZE props ao acaso, iguais durante o dia inteiro (dia da NBA).
+
+    Ao acaso de propósito: não dar de graça as de maior taxa de acerto. Cada
+    prop tem uma "sorte" fixa no dia (hash do dia + jogador + mercado), por isso
+    recarregar a página não mostra outras e a amostra só muda se uma prop sair.
+    """
+    day = day or nba_today()
+
+    def luck(p: PropAnalysis) -> str:
+        return hashlib.sha256(f"{day}:{p.player_id}:{p.market_key}".encode()).hexdigest()
+
+    picked = sorted(props, key=luck)[:FREE_SAMPLE_SIZE]
+    return [p.model_copy(update={"is_sample": True, "offers": []}) for p in picked]
+
+
+def _analysis(db: Session, lookback: int, team_id: Optional[int]) -> List[PropAnalysis]:
     cache_key = f"analysis:{lookback}:{team_id}"
     cached = cache_get(cache_key)
     if cached:
