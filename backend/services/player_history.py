@@ -63,7 +63,10 @@ def player_history(
         prop_lines[prop.market_key] = {
             "line": prop.line,
             "over_odds": prop.over_odds,
-            "under_odds": prop.under_odds
+            "under_odds": prop.under_odds,
+            "over_book": prop.over_book,
+            "under_book": prop.under_book,
+            "offers": prop.offers or [],
         }
 
     # Next game info

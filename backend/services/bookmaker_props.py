@@ -8,7 +8,10 @@ Substitui o scraper do covers.com. O que faz:
 2. Faz o match do nome da casa com o jogador da nossa BD, só entre os
    plantéis das duas equipas do jogo. As casas escrevem os nomes de formas
    diferentes ("Haliburton, Tyrese", "Booker Devin", "Brook Robert Lopez").
-3. Grava em `player_props` (uma linha por jogador e mercado) e apaga as
+3. Compara as casas: na linha principal guarda a melhor odd do over e a
+   melhor do under (podem ser de casas diferentes) e, para cada casa, a
+   linha dela mais próxima da principal, para mostrar lado a lado.
+4. Grava em `player_props` (uma linha por jogador e mercado) e apaga as
    props que já não estão em nenhuma casa (jogos que já aconteceram,
    mercados retirados, por exemplo por lesão).
 """
@@ -64,6 +67,43 @@ def pick_main_line(options: list[dict]) -> dict:
     return min(options, key=lambda p: (abs(p["over"] - p["under"]), p["line"]))
 
 
+BOOKMAKER_NAMES = {"leon": "Leon", "22bet": "22Bet", "lsbet": "LSbet", "betonblack": "BetOnBlack", "bet7": "Bet7"}
+
+
+def bookmaker_name(key: str) -> str:
+    return BOOKMAKER_NAMES.get(key, key)
+
+
+def compare_bookmakers(options: list[dict], line: float) -> dict:
+    """Melhor over e melhor under na linha principal e a oferta de cada casa.
+
+    Só se comparam odds na mesma linha (um over 24.5 a 1.80 não é pior do que
+    um over 25.5 a 1.90). A oferta de cada casa é a da linha dela mais
+    próxima da principal; em empate, a mais baixa.
+    """
+    at_line = [o for o in options if float(o["line"]) == line]
+    best_over = max(at_line, key=lambda o: o["over"])
+    best_under = max(at_line, key=lambda o: o["under"])
+
+    per_book: dict[str, dict] = {}
+    for o in options:
+        key = (abs(float(o["line"]) - line), float(o["line"]), -o["over"])
+        current = per_book.get(o["bookmaker"])
+        if current is None or key < current[0]:
+            per_book[o["bookmaker"]] = (key, o)
+    offers = [
+        {"bookmaker": bookmaker_name(o["bookmaker"]), "line": float(o["line"]),
+         "over_odds": o["over"], "under_odds": o["under"]}
+        for _, o in per_book.values()
+    ]
+    offers.sort(key=lambda o: (o["line"] != line, o["bookmaker"]))
+    return {
+        "over_odds": best_over["over"], "over_book": bookmaker_name(best_over["bookmaker"]),
+        "under_odds": best_under["under"], "under_book": bookmaker_name(best_under["bookmaker"]),
+        "offers": offers,
+    }
+
+
 def _team_rosters(db: Session) -> dict[str, list[Player]]:
     rosters = defaultdict(list)
     teams = {t.id: t.name for t in db.query(Team).all()}
@@ -104,12 +144,11 @@ def save_props(db: Session, props: list[dict]) -> dict:
 
     rows = {}
     for (player_name, market), options in grouped.items():
-        main = pick_main_line(options)
+        line = float(pick_main_line(options)["line"])
         rows[(player_name, market)] = {
             "player_id": player_ids[player_name],
-            "line": float(main["line"]),
-            "over_odds": main["over"],
-            "under_odds": main["under"],
+            "line": line,
+            **compare_bookmakers(options, line),
         }
 
     existing = {(p.player_name, p.market_key): p for p in db.query(PlayerProp).all()}

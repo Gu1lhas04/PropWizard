@@ -10,7 +10,7 @@ from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
 from dependencies import get_current_user, is_premium, require_admin
 from services.markets import STAT_MAP
-from schemas import DvpInfo
+from schemas import BookOffer, DvpInfo
 from services.rankings import DvpLookup
 import logging
 
@@ -39,8 +39,12 @@ class PropAnalysis(BaseModel):
     under_hits: int
     total_games: int
     player_avg: float
+    # melhor odd entre as casas na linha principal, a casa que a dá e a comparação
     over_odds: Optional[float]
     under_odds: Optional[float]
+    over_book: Optional[str] = None
+    under_book: Optional[str] = None
+    offers: List[BookOffer] = []
     opponent_team: Optional[str] = None
     opponent_team_id: Optional[int] = None
     opponent_image: Optional[str] = None
@@ -204,6 +208,9 @@ def get_props_analysis(
             player_avg=round(player_avg, 1),
             over_odds=prop.over_odds,
             under_odds=prop.under_odds,
+            over_book=prop.over_book,
+            under_book=prop.under_book,
+            offers=prop.offers or [],
             opponent_team=ng_data["opponent_team"] if ng_data else None,
             opponent_team_id=ng_data["opponent_team_id"] if ng_data else None,
             opponent_image=ng_data["opponent_image"] if ng_data else None,

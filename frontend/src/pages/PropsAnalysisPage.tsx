@@ -1,5 +1,7 @@
 import { usePropsAnalysis, useTeams } from "../api/queries";
-import type { DvpInfo } from "../api/types";
+import type { BookOffer, DvpInfo } from "../api/types";
+import { OddsCompareButton } from "../components/OddsCompare";
+import { BookLogo } from "../components/BookLogo";
 import { DvpBadge } from "../components/DvpBadge";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -26,6 +28,9 @@ interface PropAnalysis {
     player_avg: number;
     over_odds: number | null;
     under_odds: number | null;
+    over_book?: string | null;
+    under_book?: string | null;
+    offers?: BookOffer[];
     opponent_team: string | null;
     opponent_team_id: number | null;
     opponent_image: string | null;
@@ -428,7 +433,8 @@ export default function PropsAnalysisPage() {
                                                     </td>
                                                     {/* Line */}
                                                     <td className="px-4 py-3 text-center font-semibold" style={{ color: "var(--pw-text)" }}>
-                                                        {prop.line}
+                                                        <div>{prop.line}</div>
+                                                        <OddsCompareButton offers={prop.offers} line={prop.line} />
                                                     </td>
                                                     {/* Avg */}
                                                     <td className="px-4 py-3 text-center font-semibold" style={{ color: "var(--pw-text)" }}>
@@ -479,10 +485,16 @@ export default function PropsAnalysisPage() {
                                                     {/* Over Odds */}
                                                     <td className="px-4 py-3 text-center font-medium" style={{ color: "var(--pw-green-text)" }}>
                                                         {formatOdds(prop.over_odds)}
+                                                        {prop.over_book && (
+                                                            <div className="mt-0.5"><BookLogo name={prop.over_book} size={14} /></div>
+                                                        )}
                                                     </td>
                                                     {/* Under Odds */}
                                                     <td className="px-4 py-3 text-center font-medium" style={{ color: "var(--pw-red-text)" }}>
                                                         {formatOdds(prop.under_odds)}
+                                                        {prop.under_book && (
+                                                            <div className="mt-0.5"><BookLogo name={prop.under_book} size={14} /></div>
+                                                        )}
                                                     </td>
                                                     {/* Bet Buttons */}
                                                     <td className="px-3 py-3">

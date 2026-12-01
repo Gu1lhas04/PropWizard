@@ -95,3 +95,6 @@ dmypy.json
 
 # Cython debug symbols
 cython_debug/
+
+# Redis (cópia local da base de dados)
+dump.rdb

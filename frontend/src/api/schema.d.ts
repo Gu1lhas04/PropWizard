@@ -1087,6 +1087,20 @@ export interface components {
             /** Game Id */
             game_id?: string | null;
         };
+        /**
+         * BookOffer
+         * @description A linha e as odds de uma casa de apostas para uma prop.
+         */
+        BookOffer: {
+            /** Bookmaker */
+            bookmaker: string;
+            /** Line */
+            line: number;
+            /** Over Odds */
+            over_odds: number | null;
+            /** Under Odds */
+            under_odds: number | null;
+        };
         /** CheckoutRequest */
         CheckoutRequest: {
             /** Plan */
@@ -1306,6 +1320,15 @@ export interface components {
             over_odds: number | null;
             /** Under Odds */
             under_odds: number | null;
+            /** Over Book */
+            over_book?: string | null;
+            /** Under Book */
+            under_book?: string | null;
+            /**
+             * Offers
+             * @default []
+             */
+            offers: components["schemas"]["BookOffer"][];
             /** Opponent Team */
             opponent_team?: string | null;
             /** Opponent Team Id */
@@ -1330,6 +1353,15 @@ export interface components {
             over_odds: number | null;
             /** Under Odds */
             under_odds: number | null;
+            /** Over Book */
+            over_book?: string | null;
+            /** Under Book */
+            under_book?: string | null;
+            /**
+             * Offers
+             * @default []
+             */
+            offers: components["schemas"]["BookOffer"][];
         };
         /** StandingRow */
         StandingRow: {

@@ -100,10 +100,22 @@ class GameLogOut(BaseModel):
     opponent_team_abbr: Optional[str]
 
 
-class PropLineOut(BaseModel):
+class BookOffer(BaseModel):
+    """A linha e as odds de uma casa de apostas para uma prop."""
+    bookmaker: str
     line: float
     over_odds: Optional[float]
     under_odds: Optional[float]
+
+
+class PropLineOut(BaseModel):
+    line: float
+    # melhor odd entre as casas nesta linha e a casa que a dá
+    over_odds: Optional[float]
+    under_odds: Optional[float]
+    over_book: Optional[str] = None
+    under_book: Optional[str] = None
+    offers: list[BookOffer] = []
 
 
 class NextGameOut(BaseModel):
