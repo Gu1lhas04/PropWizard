@@ -283,7 +283,9 @@
  "player_name": "LeBron James",
  "prop_lines": {
   "player_assists": {
+   "history": [],
    "line": 7.5,
+   "movement": null,
    "offers": [],
    "over_book": null,
    "over_odds": 1.9,
@@ -291,7 +293,9 @@
    "under_odds": 1.9
   },
   "player_points": {
+   "history": [],
    "line": 24.5,
+   "movement": null,
    "offers": [],
    "over_book": null,
    "over_odds": 1.85,

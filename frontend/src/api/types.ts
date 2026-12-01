@@ -438,3 +438,5 @@ export type DvpRow = Schemas["DvpRow"];
 export type DvpPosition = DvpResponse["position"];
 export type DvpInfo = Schemas["DvpInfo"];
 export type BookOffer = Schemas["BookOffer"];
+export type LineMovement = Schemas["LineMovement"];
+export type LinePoint = Schemas["LinePoint"];
