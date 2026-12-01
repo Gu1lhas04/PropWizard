@@ -10,6 +10,8 @@ from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
 from dependencies import get_current_user, is_premium, require_admin
 from services.markets import STAT_MAP
+from schemas import DvpInfo
+from services.rankings import DvpLookup
 import logging
 
 logger = logging.getLogger(__name__)
@@ -46,9 +48,20 @@ class PropAnalysis(BaseModel):
     game_datetime: Optional[str] = None  # full ISO timestamp for timezone-correct filtering
     game_id: Optional[str] = None
     is_home: Optional[bool] = None
+    # ranking do adversário contra a posição do jogador neste mercado (1 = mais concede)
+    opponent_dvp: Optional[DvpInfo] = None
 
     class Config:
         from_attributes = True
+
+
+def _safe_dvp(dvp: DvpLookup, player, opponent_team_id, market_key):
+    """O ranking por posição é um extra: se falhar, a prop aparece na mesma."""
+    try:
+        return dvp.for_prop(player, opponent_team_id, market_key)
+    except Exception:
+        logger.warning("DvP indisponível para %s", market_key, exc_info=True)
+        return None
 
 
 @router.get("/analysis", response_model=List[PropAnalysis])
@@ -138,6 +151,7 @@ def get_props_analysis(
                     "is_home": is_home,
                 }
 
+    dvp = DvpLookup(db)
     for prop in active_props:
         market_key = prop.market_key
         if market_key not in STAT_MAP:
@@ -197,6 +211,7 @@ def get_props_analysis(
             game_datetime=ng_data["game_datetime"] if ng_data else None,
             game_id=ng_data["game_id"] if ng_data else None,
             is_home=ng_data["is_home"] if ng_data else None,
+            opponent_dvp=_safe_dvp(dvp, player, ng_data["opponent_team_id"] if ng_data else None, market_key),
         ))
 
     results.sort(key=lambda x: x.hit_rate, reverse=True)

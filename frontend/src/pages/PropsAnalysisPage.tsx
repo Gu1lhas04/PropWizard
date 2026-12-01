@@ -1,4 +1,6 @@
 import { usePropsAnalysis, useTeams } from "../api/queries";
+import type { DvpInfo } from "../api/types";
+import { DvpBadge } from "../components/DvpBadge";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -30,6 +32,7 @@ interface PropAnalysis {
     game_date: string | null;
     game_id: string | null;
     is_home: boolean | null;
+    opponent_dvp?: DvpInfo | null;
 }
 
 
@@ -419,6 +422,9 @@ export default function PropsAnalysisPage() {
                                                         >
                                                             {prop.stat_label}
                                                         </span>
+                                                        <div className="mt-1">
+                                                            <DvpBadge info={prop.opponent_dvp} stat={prop.stat_label} />
+                                                        </div>
                                                     </td>
                                                     {/* Line */}
                                                     <td className="px-4 py-3 text-center font-semibold" style={{ color: "var(--pw-text)" }}>

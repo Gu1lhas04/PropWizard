@@ -1092,6 +1092,23 @@ export interface components {
             /** Plan */
             plan: string;
         };
+        /**
+         * DvpInfo
+         * @description Lugar do adversário no ranking do que concede à posição do jogador.
+         *     rank 1 = o que mais concede (favorável ao OVER).
+         */
+        DvpInfo: {
+            /** Position */
+            position: string;
+            /** Rank */
+            rank: number;
+            /** Total */
+            total: number;
+            /** Value */
+            value: number;
+            /** Opponent Abbr */
+            opponent_abbr: string;
+        };
         /** DvpResponse */
         DvpResponse: {
             /** Season */
@@ -1246,6 +1263,10 @@ export interface components {
             tracking_stats: {
                 [key: string]: number;
             };
+            /** Opponent Dvp */
+            opponent_dvp: {
+                [key: string]: components["schemas"]["DvpInfo"];
+            };
             /** Fetching */
             fetching: boolean;
         };
@@ -1299,6 +1320,7 @@ export interface components {
             game_id?: string | null;
             /** Is Home */
             is_home?: boolean | null;
+            opponent_dvp?: components["schemas"]["DvpInfo"] | null;
         };
         /** PropLineOut */
         PropLineOut: {

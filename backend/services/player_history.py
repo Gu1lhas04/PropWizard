@@ -9,6 +9,7 @@ import nba_requests
 from cache import cache_get
 from models import Game, Player, PlayerGameLog, PlayerProp
 from services.nba_stats import NBAStatsService
+from services.rankings import MARKET_TO_DVP, DvpLookup
 from services.tracking_stats import TrackingStatsService
 
 def request_gamelog_update(player_id: int) -> None:
@@ -96,6 +97,18 @@ def player_history(
                 "is_home": is_home,
             }
 
+    # Ranking do próximo adversário contra a posição do jogador, por mercado
+    opponent_dvp = {}
+    if next_game_data and next_game_data.get("opponent_team_id"):
+        try:
+            lookup = DvpLookup(db)
+            for market in MARKET_TO_DVP:
+                info = lookup.for_prop(player, next_game_data["opponent_team_id"], market)
+                if info:
+                    opponent_dvp[market] = info
+        except Exception:
+            opponent_dvp = {}
+
     # Tracking stats: lidas do Redis (o worker atualiza-as a cada 4h)
     try:
         tracking_stats = TrackingStatsService().get_player_tracking_stats(player_id)
@@ -109,6 +122,7 @@ def player_history(
         "opponents": opponents,
         "next_game": next_game_data,
         "tracking_stats": tracking_stats,
+        "opponent_dvp": opponent_dvp,
         # a carregar = o worker ainda não trouxe a época completa. Pode já haver alguns
         # jogos (do resumo diário de resultados) — o frontend mostra-os e volta a pedir.
         # Um jogador que não jogou esta época deixa de estar "a carregar" quando o worker confirma.

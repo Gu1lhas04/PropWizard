@@ -127,3 +127,52 @@ def test_rotowire_preenche_a_posicao_detalhada(epoca):
     history_tracking.record_player_statuses(epoca, lineups, "2026-12-01")
     assert epoca.get(models.Player, 3).position_detail == "SG"
     assert epoca.get(models.Player, 3).position == "Guard"     # a posição da NBA não é alterada
+
+
+# ── Ranking por posição nas props ────────────────────────────────────────────
+
+def test_dvp_para_uma_prop(epoca):
+    lookup = rankings.DvpLookup(epoca)
+    sg = epoca.get(models.Player, 2)                     # SG dos Celtics
+    info = lookup.for_prop(sg, LAL, "player_rebounds")
+    # SG contra os Lakers: 5 REB/jogo; contra os Warriors: 2 -> Lakers 1º de 2
+    assert info == {"position": "SG", "rank": 1, "total": 2, "value": 5.0, "opponent_abbr": "LAL"}
+    assert lookup.for_prop(sg, GSW, "player_rebounds")["rank"] == 2
+
+
+def test_dvp_mercado_combinado(epoca):
+    sg = epoca.get(models.Player, 2)
+    info = rankings.DvpLookup(epoca).for_prop(sg, LAL, "player_points_rebounds_assists")
+    # Lakers vs SG: pts 20 + reb 5 + ast 3 = 28
+    assert info["value"] == 28.0 and info["rank"] == 1
+
+
+def test_dvp_usa_grupo_da_nba_sem_posicao_detalhada(epoca):
+    guard = epoca.get(models.Player, 3)                  # "Guard" sem posição detalhada
+    info = rankings.DvpLookup(epoca).for_prop(guard, LAL, "player_points")
+    assert info["position"] == "G"
+
+
+def test_dvp_sem_adversario_ou_mercado(epoca):
+    lookup = rankings.DvpLookup(epoca)
+    sg = epoca.get(models.Player, 2)
+    assert lookup.for_prop(sg, None, "player_points") is None
+    assert lookup.for_prop(sg, LAL, "player_turnovers") is None
+
+
+def test_props_e_historico_trazem_o_dvp(client, epoca, make_user, login):
+    # próximo jogo dos Celtics: contra os Lakers
+    epoca.add(models.Game(nba_game_id="NEXT", game_date=datetime(2099, 1, 1), status="8:00 pm ET",
+                          home_team_id=LAL, visitor_team_id=BOS))
+    epoca.add(models.PlayerProp(player_name="Extremo Celtics", player_id=2, market_key="player_rebounds",
+                                line=4.5, over_odds=1.9, under_odds=1.9))
+    epoca.commit()
+
+    login(make_user(tier="premium"))
+    props = client.get("/props/analysis").json()
+    assert props[0]["opponent_dvp"]["rank"] == 1
+    assert props[0]["opponent_dvp"]["opponent_abbr"] == "LAL"
+
+    history = client.get("/stats/player/2/history").json()
+    assert history["opponent_dvp"]["player_rebounds"]["position"] == "SG"
+    assert history["opponent_dvp"]["player_points"]["rank"] == 1

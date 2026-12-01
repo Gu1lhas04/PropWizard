@@ -6,6 +6,7 @@ import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { CustomTooltip, TeamLogoTick } from "./player-stats/ChartParts";
 import { STAT_OPTIONS, type StatOption } from "./player-stats/statOptions";
 import { TeammateFilters } from "./player-stats/TeammateFilters";
+import { DvpBadge } from "./DvpBadge";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/context/UserContext";
 import {
@@ -88,6 +89,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
   const avg = logs.length > 0 ? logs.reduce((sum, log) => sum + (log[selectedStat.key] as number), 0) / logs.length : 0;
 
   const propLine = data?.prop_lines && selectedStat.market_key ? data.prop_lines[selectedStat.market_key] : null;
+  const opponentDvp = selectedStat.market_key ? data?.opponent_dvp?.[selectedStat.market_key] : null;
   const lineValue = customPropLine ?? propLine?.line;
 
   // Hit rate calculations
@@ -158,6 +160,8 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
               H2H
             </button>
           )}
+
+          <DvpBadge info={opponentDvp} stat={selectedStat.label} />
 
           <TeammateFilters
             teammates={teammates}

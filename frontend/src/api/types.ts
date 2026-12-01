@@ -436,3 +436,4 @@ export type TeamDefenseRow = Schemas["TeamDefenseRow"];
 export type DvpResponse = Schemas["DvpResponse"];
 export type DvpRow = Schemas["DvpRow"];
 export type DvpPosition = DvpResponse["position"];
+export type DvpInfo = Schemas["DvpInfo"];
