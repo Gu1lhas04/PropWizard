@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { BookOffer } from "../api/types";
+import { BookLogo } from "./BookLogo";
 
 /** Melhor odd de cada lado na linha principal (só se comparam odds na mesma linha). */
 function bestAtLine(offers: BookOffer[], line: number) {
@@ -38,7 +39,12 @@ export function OddsCompareTable({ offers, line }: { offers: BookOffer[]; line: 
       <tbody style={{ color: "var(--pw-text)" }}>
         {offers.map((o) => (
           <tr key={o.bookmaker}>
-            <td className="px-2 py-1 font-semibold">{o.bookmaker}</td>
+            <td className="px-2 py-1">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <BookLogo name={o.bookmaker} size={18} />
+                <span className="sr-only">{o.bookmaker}</span>
+              </span>
+            </td>
             <td
               className="px-2 py-1 text-center tabular-nums"
               style={o.line !== line ? { color: "var(--pw-text-muted)" } : undefined}

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { usePropsAnalysis } from "../../api/queries";
 import type { DvpInfo } from "../../api/types";
 import { DvpBadge } from "../DvpBadge";
+import { BookLogo } from "../BookLogo";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 interface PropItem {
@@ -155,7 +156,7 @@ const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
             </span>
             {recOdds && (
               <span className="text-xs text-gray-500 font-medium">
-                @ {recOdds.toFixed(2)}{recBook ? ` · ${recBook}` : ""}
+                @ {recOdds.toFixed(2)}{recBook && <BookLogo name={recBook} size={14} className="ml-1" />}
               </span>
             )}
           </div>

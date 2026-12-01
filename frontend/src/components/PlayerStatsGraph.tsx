@@ -8,6 +8,7 @@ import { STAT_OPTIONS, type StatOption } from "./player-stats/statOptions";
 import { TeammateFilters } from "./player-stats/TeammateFilters";
 import { DvpBadge } from "./DvpBadge";
 import { OddsCompareTable } from "./OddsCompare";
+import { BookLogo } from "./BookLogo";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/context/UserContext";
 import {
@@ -410,7 +411,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                 <p className="text-xs text-gray-500 uppercase font-medium tracking-wider mb-3">Odds</p>
                 <div className="flex justify-between mb-4">
                   <div className="text-center">
-                    <p className="text-xs text-gray-500 mb-1">Over{propLine.over_book ? ` · ${propLine.over_book}` : ""}</p>
+                    <p className="text-xs text-gray-500 mb-1 flex items-center justify-center gap-1">Over{propLine.over_book && <BookLogo name={propLine.over_book} size={14} />}</p>
                     <input
                       type="number"
                       step="0.01"
@@ -425,7 +426,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                   </div>
                   <div className="w-px bg-gray-200"></div>
                   <div className="text-center">
-                    <p className="text-xs text-gray-500 mb-1">Under{propLine.under_book ? ` · ${propLine.under_book}` : ""}</p>
+                    <p className="text-xs text-gray-500 mb-1 flex items-center justify-center gap-1">Under{propLine.under_book && <BookLogo name={propLine.under_book} size={14} />}</p>
                     <input
                       type="number"
                       step="0.01"
