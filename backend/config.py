@@ -37,3 +37,7 @@ ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "").strip()
 # Margem após o fim do período pago antes de retirar o Premium
 # (o webhook de renovação do Stripe pode chegar com algum atraso).
 PREMIUM_GRACE_HOURS = int(os.getenv("PREMIUM_GRACE_HOURS", "24"))
+
+# pt-odds-api (scrapers das casas de apostas) — fonte das linhas de props da NBA.
+# Ex: http://localhost:8002 (uvicorn pt_odds_api.api:app --port 8002). Se vazio, o worker usa o scraper antigo do covers.com.
+PT_ODDS_URL = os.getenv("PT_ODDS_URL", "").strip().rstrip("/")
