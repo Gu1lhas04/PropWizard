@@ -1088,6 +1088,22 @@ export interface components {
             game_id?: string | null;
         };
         /**
+         * BlowoutInfo
+         * @description Risco de goleada do próximo jogo e minutos do jogador em goleadas (margem >= 15).
+         */
+        BlowoutInfo: {
+            /** Risk Pct */
+            risk_pct: number;
+            /** Risk Label */
+            risk_label: string;
+            /** Minutes Normal */
+            minutes_normal: number | null;
+            /** Minutes Blowout */
+            minutes_blowout: number | null;
+            /** Blowout Games */
+            blowout_games: number;
+        };
+        /**
          * BookOffer
          * @description A linha e as odds de uma casa de apostas para uma prop.
          */
@@ -1362,6 +1378,7 @@ export interface components {
              */
             offers: components["schemas"]["BookOffer"][];
             movement?: components["schemas"]["LineMovement"] | null;
+            blowout?: components["schemas"]["BlowoutInfo"] | null;
             /** Opponent Team */
             opponent_team?: string | null;
             /** Opponent Team Id */

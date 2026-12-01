@@ -1,5 +1,6 @@
 import { usePropsAnalysis, useTeams } from "../api/queries";
-import type { BookOffer, DvpInfo, LineMovement } from "../api/types";
+import type { BlowoutInfo, BookOffer, DvpInfo, LineMovement } from "../api/types";
+import { BlowoutBadge } from "../components/BlowoutBadge";
 import { LineMoveBadge, OddsMoveArrow } from "../components/LineMovement";
 import { OddsCompareButton } from "../components/OddsCompare";
 import { BookLogo } from "../components/BookLogo";
@@ -33,6 +34,7 @@ interface PropAnalysis {
     under_book?: string | null;
     offers?: BookOffer[];
     movement?: LineMovement | null;
+    blowout?: BlowoutInfo | null;
     opponent_team: string | null;
     opponent_team_id: number | null;
     opponent_image: string | null;
@@ -429,8 +431,9 @@ export default function PropsAnalysisPage() {
                                                         >
                                                             {prop.stat_label}
                                                         </span>
-                                                        <div className="mt-1">
+                                                        <div className="mt-1 flex flex-col items-start gap-1">
                                                             <DvpBadge info={prop.opponent_dvp} stat={prop.stat_label} />
+                                                            <BlowoutBadge info={prop.blowout} />
                                                         </div>
                                                     </td>
                                                     {/* Line */}

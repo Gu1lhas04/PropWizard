@@ -108,6 +108,15 @@ class BookOffer(BaseModel):
     under_odds: Optional[float]
 
 
+class BlowoutInfo(BaseModel):
+    """Risco de goleada do próximo jogo e minutos do jogador em goleadas (margem >= 15)."""
+    risk_pct: float
+    risk_label: str                    # BAIXO / MÉDIO / ALTO
+    minutes_normal: Optional[float]    # média de minutos nos outros jogos
+    minutes_blowout: Optional[float]   # média em goleadas (None com menos de 2)
+    blowout_games: int
+
+
 class LinePoint(BaseModel):
     """Linha e odds de uma prop num momento (prop_line_history)."""
     at: str
