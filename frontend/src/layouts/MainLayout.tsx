@@ -14,6 +14,7 @@ import { FiSun, FiMoon } from "react-icons/fi";
 import { useSweatStation } from "@/context/SweatStationContext";
 import SweatStationPanel from "@/components/SweatStationPanel";
 import InstallPrompt from "@/components/InstallPrompt";
+import MobileAppPromo from "@/components/MobileAppPromo";
 
 
 interface MenuItem {
@@ -106,6 +107,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           <BottomNav menuItems={menuItems} />
           <InstallPrompt />
         </div>
+        <MobileAppPromo />
       </div>
 
       {/* Floating Sweat Station Button */}
