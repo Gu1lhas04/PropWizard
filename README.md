@@ -30,6 +30,8 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 
 **Premium** — Stripe subscriptions (weekly, monthly, yearly).
 
+**Mobile app (PWA)** — installable from the browser (Android: "Instalar" banner; iPhone: Share → Add to Home Screen). The service worker (`frontend/public/sw.js`) only caches the app shell, never API data; bump `VERSION` there when changing it.
+
 ## 🧱 Architecture
 
 ```
