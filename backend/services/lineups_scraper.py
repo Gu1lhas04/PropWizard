@@ -88,7 +88,10 @@ def parse_game_container(container) -> Optional[Dict]:
             "home_team": None,
             "away_players": [],
             "home_players": [],
-            "game_time": None
+            "game_time": None,
+            # Rotowire marca o cinco inicial como "Confirmed Lineup" ou "Expected Lineup"
+            "away_confirmed": None,
+            "home_confirmed": None,
         }
         
         # Find team names - usually in elements with class containing "team" or "abbr"
@@ -169,6 +172,12 @@ def parse_game_container(container) -> Optional[Dict]:
 
             players = parse_player_list(section, is_expected_lineup_section=is_expected_lineup_section)
 
+            if is_expected_lineup_section:
+                confirmed = lineup_confirmed(section)
+                side = "away" if belongs_to_away else "home"
+                if confirmed is not None and game_data.get(f"{side}_confirmed") is not True:
+                    game_data[f"{side}_confirmed"] = confirmed
+
             if belongs_to_away:
                 away_players.extend(players)
             elif belongs_to_home:
@@ -191,6 +200,24 @@ def parse_game_container(container) -> Optional[Dict]:
     except Exception as e:
         logger.error(f"Error parsing game container: {e}")
         return None
+
+
+def lineup_confirmed(section) -> Optional[bool]:
+    """True com "Confirmed Lineup", False com "Expected Lineup", None se não houver indicação.
+
+    Na Rotowire é o primeiro item da lista da equipa:
+    <li class="lineup__status is-confirmed">Confirmed Lineup</li> (ou is-expected).
+    """
+    status = section.find(class_=lambda x: x and 'lineup__status' in x if x else False)
+    if status is None:
+        return None
+    classes = ' '.join(status.get('class', [])).lower()
+    text = status.get_text(strip=True).upper()
+    if 'is-confirmed' in classes or 'CONFIRMED' in text:
+        return True
+    if 'is-expected' in classes or 'EXPECTED' in text:
+        return False
+    return None
 
 
 def parse_player_list(player_list_element, is_expected_lineup_section=True) -> List[Dict]:

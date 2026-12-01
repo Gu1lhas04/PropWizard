@@ -1594,6 +1594,11 @@ export interface components {
              */
             bets: boolean;
             /**
+             * Lineups
+             * @default false
+             */
+            lineups: boolean;
+            /**
              * Prop Injuries
              * @default true
              */

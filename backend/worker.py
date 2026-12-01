@@ -88,7 +88,8 @@ def track_injuries() -> None:
     from models import PlayerStatusHistory
     from services.history_tracking import record_player_statuses
     from services.lineups_scraper import scrape_nba_lineups
-    from services.telegram_alerts import notify_status_changes
+    from services.history_tracking import nba_today
+    from services.telegram_alerts import notify_confirmed_lineups, notify_status_changes
 
     lineups = scrape_nba_lineups(force=True)
     last_id = _with_db(lambda db: db.query(func.max(PlayerStatusHistory.id)).scalar() or 0)
@@ -98,6 +99,9 @@ def track_injuries() -> None:
         sent = _with_db(lambda db: notify_status_changes(db, last_id))
         if sent:
             logger.info("Telegram: %d aviso(s) de lesões", sent)
+    sent = _with_db(lambda db: notify_confirmed_lineups(db, lineups, nba_today()))
+    if sent:
+        logger.info("Telegram: %d aviso(s) de cinco inicial confirmado", sent)
 
 
 def telegram_updates() -> None:

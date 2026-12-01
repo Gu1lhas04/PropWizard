@@ -10,6 +10,10 @@ import type { TelegramPrefs } from "../api/types";
 const ALERTS: { key: keyof TelegramPrefs; title: string; text: string; premium?: boolean }[] = [
   { key: "bets", title: "Apostas corrigidas", text: "Quando uma aposta tua é ganha, perdida ou anulada." },
   {
+    key: "lineups", title: "Cinco inicial confirmado",
+    text: "Quando uma equipa confirma os titulares do jogo (com os 5 nomes). Cerca de duas mensagens por jogo.",
+  },
+  {
     key: "prop_injuries", premium: true, title: "Ausências com props",
     text: "Quando um jogador com props hoje passa a OUT — as linhas dos colegas podem ainda não ter mexido.",
   },

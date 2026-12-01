@@ -155,10 +155,60 @@ def test_endpoints(client, db, make_user, login, bot, monkeypatch):
     assert client.post("/telegram/test").json()["linked"]
     assert bot["sent"][-1][0] == CHAT
 
-    prefs = {"bets": False, "prop_injuries": False}
+    prefs = {"bets": False, "lineups": True, "prop_injuries": False}
     assert client.put("/telegram/prefs", json=prefs).json()["prefs"] == prefs
     assert client.delete("/telegram/link").json()["linked"] is False
 
     monkeypatch.setattr(config, "TELEGRAM_BOT_TOKEN", "")
     assert client.get("/telegram").json()["available"] is False
     assert client.post("/telegram/link").status_code == 503
+
+
+ROTOWIRE_GAME = """
+<div class="lineup is-nba">
+  <div class="lineup__abbr">BOS</div><div class="lineup__abbr">LAL</div>
+  <ul class="lineup__list is-visit">
+    <li class="lineup__status is-confirmed">Confirmed Lineup</li>
+    <li class="lineup__player is-pct-play-100"><div class="lineup__pos">PG</div><a title="Jrue Holiday">J. Holiday</a></li>
+    <li class="lineup__player is-pct-play-100"><div class="lineup__pos">SG</div><a title="Derrick White">D. White</a></li>
+    <li class="lineup__player is-pct-play-100"><div class="lineup__pos">SF</div><a title="Jaylen Brown">J. Brown</a></li>
+    <li class="lineup__player is-pct-play-100"><div class="lineup__pos">PF</div><a title="Jayson Tatum">J. Tatum</a></li>
+    <li class="lineup__player is-pct-play-100"><div class="lineup__pos">C</div><a title="Kristaps Porzingis">K. Porzingis</a></li>
+  </ul>
+  <ul class="lineup__list is-home">
+    <li class="lineup__status is-expected">Expected Lineup</li>
+    <li class="lineup__player is-pct-play-100"><div class="lineup__pos">PG</div><a title="Austin Reaves">A. Reaves</a></li>
+  </ul>
+</div>
+"""
+
+
+def test_scraper_distingue_confirmado_de_previsto():
+    from bs4 import BeautifulSoup
+
+    from services.lineups_scraper import parse_game_container
+
+    game = parse_game_container(BeautifulSoup(ROTOWIRE_GAME, "html.parser").find("div", class_="lineup"))
+    assert (game["away_team"], game["away_confirmed"]) == ("BOS", True)
+    assert (game["home_team"], game["home_confirmed"]) == ("LAL", False)
+
+
+def test_aviso_de_cinco_inicial_confirmado(db, make_user, bot):
+    from bs4 import BeautifulSoup
+
+    from services.lineups_scraper import parse_game_container
+
+    quer = make_user()
+    nao_quer = make_user()                                   # por defeito está desligado
+    quer.telegram_chat_id, nao_quer.telegram_chat_id = 201, 202
+    quer.telegram_alerts = {**ta.DEFAULT_PREFS, "lineups": True}
+    db.commit()
+    lineups = {"games": [parse_game_container(BeautifulSoup(ROTOWIRE_GAME, "html.parser").find("div", class_="lineup"))]}
+
+    assert ta.notify_confirmed_lineups(db, lineups, "2026-12-01") == 1
+    (chat, text), = bot["sent"]
+    assert chat == 201 and "BOS" in text and "@ LAL" in text and "PG Jrue Holiday" in text and "Porzingis" in text
+    assert "Reaves" not in text                              # os Lakers ainda são só previstos
+
+    # a mesma equipa não é avisada duas vezes no mesmo dia
+    assert ta.notify_confirmed_lineups(db, lineups, "2026-12-01") == 0

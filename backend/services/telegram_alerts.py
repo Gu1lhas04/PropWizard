@@ -7,6 +7,8 @@ conta. "/parar" desliga.
 
 Alertas (cada um pode ser desligado na app):
 - bets:          uma aposta foi corrigida (ganha / perdida / anulada);
+- lineups:       a Rotowire confirmou o cinco inicial de uma equipa (desligado
+                 por defeito: são duas mensagens por jogo);
 - prop_injuries: (Premium) um jogador com props hoje passou a OUT — as linhas
                  dos colegas podem ainda não ter mexido.
 """
@@ -17,7 +19,7 @@ import secrets
 from sqlalchemy.orm import Session
 
 import config
-from cache import cache_delete, cache_get, cache_set
+from cache import cache_delete, cache_exists, cache_get, cache_set
 from clients import telegram
 from models import Bet, BetItem, PlayerProp, PlayerStatusHistory, User
 
@@ -26,7 +28,7 @@ logger = logging.getLogger(__name__)
 LINK_TTL_SECONDS = 10 * 60
 LINK_PREFIX = "telegram:link:"
 OFFSET_KEY = "telegram:offset"
-DEFAULT_PREFS = {"bets": True, "prop_injuries": True}
+DEFAULT_PREFS = {"bets": True, "lineups": False, "prop_injuries": True}
 PREMIUM_ONLY = {"prop_injuries"}
 
 
@@ -179,5 +181,40 @@ def notify_status_changes(db: Session, after_id: int) -> int:
     sent = 0
     for user in db.query(User).filter(User.telegram_chat_id.isnot(None)).all():
         if wants(user, "prop_injuries"):
+            sent += _send(db, user, text)
+    return sent
+
+
+LINEUP_SENT_PREFIX = "telegram:lineup:"
+
+
+def notify_confirmed_lineups(db: Session, lineups: dict, game_date: str) -> int:
+    """Avisa quando o cinco inicial de uma equipa passa a confirmado (uma vez por equipa e dia)."""
+    if not telegram.configured():
+        return 0
+    blocks = []
+    for game in (lineups or {}).get("games", []):
+        for side, other in (("away", "home"), ("home", "away")):
+            team = game.get(f"{side}_team")
+            if not team or game.get(f"{side}_confirmed") is not True:
+                continue
+            key = f"{LINEUP_SENT_PREFIX}{game_date}:{team}"
+            if cache_exists(key):
+                continue
+            cache_set(key, 1, 2 * 24 * 3600)
+            starters = [p for p in game.get(f"{side}_players") or [] if p.get("is_starter") and p.get("name")][:5]
+            vs = "@" if side == "away" else "vs"
+            lines = [f"✅ <b>{html.escape(team)}</b> {vs} {html.escape(game.get(f'{other}_team') or '')}"]
+            for p in starters:
+                pos = f"{html.escape(p['position'])} " if p.get("position") else ""
+                lines.append(f"   {pos}{html.escape(p['name'])}")
+            blocks.append("\n".join(lines))
+    if not blocks:
+        return 0
+
+    text = "<b>Cinco inicial confirmado</b>\n\n" + "\n\n".join(blocks)
+    sent = 0
+    for user in db.query(User).filter(User.telegram_chat_id.isnot(None)).all():
+        if wants(user, "lineups"):
             sent += _send(db, user, text)
     return sent
