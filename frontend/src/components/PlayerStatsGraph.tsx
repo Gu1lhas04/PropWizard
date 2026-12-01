@@ -9,6 +9,7 @@ import { TeammateFilters } from "./player-stats/TeammateFilters";
 import { DvpBadge } from "./DvpBadge";
 import { OddsCompareTable } from "./OddsCompare";
 import { BookLogo } from "./BookLogo";
+import { LineMovementChart } from "./LineMovement";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/context/UserContext";
 import {
@@ -448,6 +449,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                     ↺ Restaurar odds originais
                   </button>
                 )}
+                <LineMovementChart history={propLine.history} movement={propLine.movement} />
                 {propLine.offers.length > 0 && (
                   <div className="mb-4 -mx-2">
                     <p className="text-[11px] text-gray-400 px-2 mb-1">

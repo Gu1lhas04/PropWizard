@@ -10,7 +10,8 @@ from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
 from dependencies import get_current_user, is_premium, require_admin
 from services.markets import STAT_MAP
-from schemas import BookOffer, DvpInfo
+from schemas import BookOffer, DvpInfo, LineMovement
+from services.line_movement import line_histories, summarize
 from services.rankings import DvpLookup
 import logging
 
@@ -45,6 +46,8 @@ class PropAnalysis(BaseModel):
     over_book: Optional[str] = None
     under_book: Optional[str] = None
     offers: List[BookOffer] = []
+    # linha de abertura vs agora (None se ainda não mexeu)
+    movement: Optional[LineMovement] = None
     opponent_team: Optional[str] = None
     opponent_team_id: Optional[int] = None
     opponent_image: Optional[str] = None
@@ -156,6 +159,7 @@ def get_props_analysis(
                 }
 
     dvp = DvpLookup(db)
+    histories = line_histories(db, filtered_player_ids)
     for prop in active_props:
         market_key = prop.market_key
         if market_key not in STAT_MAP:
@@ -211,6 +215,7 @@ def get_props_analysis(
             over_book=prop.over_book,
             under_book=prop.under_book,
             offers=prop.offers or [],
+            movement=summarize(histories.get((prop.player_id, market_key), [])),
             opponent_team=ng_data["opponent_team"] if ng_data else None,
             opponent_team_id=ng_data["opponent_team_id"] if ng_data else None,
             opponent_image=ng_data["opponent_image"] if ng_data else None,

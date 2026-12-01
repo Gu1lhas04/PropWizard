@@ -108,6 +108,24 @@ class BookOffer(BaseModel):
     under_odds: Optional[float]
 
 
+class LinePoint(BaseModel):
+    """Linha e odds de uma prop num momento (prop_line_history)."""
+    at: str
+    line: Optional[float]
+    over_odds: Optional[float]
+    under_odds: Optional[float]
+
+
+class LineMovement(BaseModel):
+    """Linha de abertura vs agora (desde a manhã a seguir ao último jogo)."""
+    open_line: float
+    open_over_odds: Optional[float]
+    open_under_odds: Optional[float]
+    opened_at: str
+    line_change: float      # agora - abertura (ex: +1.0 subiu um ponto)
+    changes: int            # quantas vezes a linha ou as odds mudaram
+
+
 class PropLineOut(BaseModel):
     line: float
     # melhor odd entre as casas nesta linha e a casa que a dá
@@ -116,6 +134,8 @@ class PropLineOut(BaseModel):
     over_book: Optional[str] = None
     under_book: Optional[str] = None
     offers: list[BookOffer] = []
+    movement: Optional[LineMovement] = None
+    history: list[LinePoint] = []
 
 
 class NextGameOut(BaseModel):

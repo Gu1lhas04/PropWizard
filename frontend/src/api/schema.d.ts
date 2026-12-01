@@ -1213,6 +1213,38 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * LineMovement
+         * @description Linha de abertura vs agora (desde a manhã a seguir ao último jogo).
+         */
+        LineMovement: {
+            /** Open Line */
+            open_line: number;
+            /** Open Over Odds */
+            open_over_odds: number | null;
+            /** Open Under Odds */
+            open_under_odds: number | null;
+            /** Opened At */
+            opened_at: string;
+            /** Line Change */
+            line_change: number;
+            /** Changes */
+            changes: number;
+        };
+        /**
+         * LinePoint
+         * @description Linha e odds de uma prop num momento (prop_line_history).
+         */
+        LinePoint: {
+            /** At */
+            at: string;
+            /** Line */
+            line: number | null;
+            /** Over Odds */
+            over_odds: number | null;
+            /** Under Odds */
+            under_odds: number | null;
+        };
         /** MeResponse */
         MeResponse: {
             /** Id */
@@ -1329,6 +1361,7 @@ export interface components {
              * @default []
              */
             offers: components["schemas"]["BookOffer"][];
+            movement?: components["schemas"]["LineMovement"] | null;
             /** Opponent Team */
             opponent_team?: string | null;
             /** Opponent Team Id */
@@ -1362,6 +1395,12 @@ export interface components {
              * @default []
              */
             offers: components["schemas"]["BookOffer"][];
+            movement?: components["schemas"]["LineMovement"] | null;
+            /**
+             * History
+             * @default []
+             */
+            history: components["schemas"]["LinePoint"][];
         };
         /** StandingRow */
         StandingRow: {

@@ -9,6 +9,7 @@ import nba_requests
 from cache import cache_get
 from models import Game, Player, PlayerGameLog, PlayerProp
 from services.nba_stats import NBAStatsService
+from services.line_movement import line_histories, summarize
 from services.rankings import MARKET_TO_DVP, DvpLookup
 from services.tracking_stats import TrackingStatsService
 
@@ -57,6 +58,7 @@ def player_history(
 
     # Converter para dicionário por mercado
     prop_lines = {}
+    histories = line_histories(db, {player.id})
     for prop in props:
         if prop.line is None:  # prop sem linha não serve para comparar
             continue
@@ -67,6 +69,8 @@ def player_history(
             "over_book": prop.over_book,
             "under_book": prop.under_book,
             "offers": prop.offers or [],
+            "movement": summarize(histories.get((player.id, prop.market_key), [])),
+            "history": histories.get((player.id, prop.market_key), []),
         }
 
     # Next game info

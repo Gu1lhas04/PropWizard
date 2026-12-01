@@ -1,5 +1,6 @@
 import { usePropsAnalysis, useTeams } from "../api/queries";
-import type { BookOffer, DvpInfo } from "../api/types";
+import type { BookOffer, DvpInfo, LineMovement } from "../api/types";
+import { LineMoveBadge, OddsMoveArrow } from "../components/LineMovement";
 import { OddsCompareButton } from "../components/OddsCompare";
 import { BookLogo } from "../components/BookLogo";
 import { DvpBadge } from "../components/DvpBadge";
@@ -31,6 +32,7 @@ interface PropAnalysis {
     over_book?: string | null;
     under_book?: string | null;
     offers?: BookOffer[];
+    movement?: LineMovement | null;
     opponent_team: string | null;
     opponent_team_id: number | null;
     opponent_image: string | null;
@@ -434,6 +436,7 @@ export default function PropsAnalysisPage() {
                                                     {/* Line */}
                                                     <td className="px-4 py-3 text-center font-semibold" style={{ color: "var(--pw-text)" }}>
                                                         <div>{prop.line}</div>
+                                                        <LineMoveBadge movement={prop.movement} />
                                                         <OddsCompareButton offers={prop.offers} line={prop.line} />
                                                     </td>
                                                     {/* Avg */}
@@ -485,6 +488,7 @@ export default function PropsAnalysisPage() {
                                                     {/* Over Odds */}
                                                     <td className="px-4 py-3 text-center font-medium" style={{ color: "var(--pw-green-text)" }}>
                                                         {formatOdds(prop.over_odds)}
+                                                        <OddsMoveArrow now={prop.over_odds} open={prop.movement?.open_over_odds} sameLine={prop.movement?.line_change === 0} />
                                                         {prop.over_book && (
                                                             <div className="mt-0.5"><BookLogo name={prop.over_book} size={14} /></div>
                                                         )}
@@ -492,6 +496,7 @@ export default function PropsAnalysisPage() {
                                                     {/* Under Odds */}
                                                     <td className="px-4 py-3 text-center font-medium" style={{ color: "var(--pw-red-text)" }}>
                                                         {formatOdds(prop.under_odds)}
+                                                        <OddsMoveArrow now={prop.under_odds} open={prop.movement?.open_under_odds} sameLine={prop.movement?.line_change === 0} />
                                                         {prop.under_book && (
                                                             <div className="mt-0.5"><BookLogo name={prop.under_book} size={14} /></div>
                                                         )}
