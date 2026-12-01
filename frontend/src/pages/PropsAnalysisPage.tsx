@@ -35,6 +35,7 @@ interface PropAnalysis {
     offers?: BookOffer[];
     movement?: LineMovement | null;
     blowout?: BlowoutInfo | null;
+    is_sample?: boolean;
     opponent_team: string | null;
     opponent_team_id: number | null;
     opponent_image: string | null;
@@ -48,7 +49,7 @@ interface PropAnalysis {
 
 export default function PropsAnalysisPage() {
     const [lookback, setLookback] = useState(10);
-    const { isPremium, loading: userLoading } = useUser();
+    const { user, isPremium, loading: userLoading } = useUser();
     const [selectedTeamId, setSelectedTeamId] = useState<string>("");
     const [selectedStat, setSelectedStat] = useState<string>("all");
     const [collapsedTeams, setCollapsedTeams] = useState<Set<string>>(new Set());
@@ -58,7 +59,8 @@ export default function PropsAnalysisPage() {
     const { data: teams = [] } = useTeams();
     const { data: propsData, isLoading: loading } = usePropsAnalysis(
         { lookback, teamId: selectedTeamId ? Number(selectedTeamId) : null },
-        { enabled: isPremium },
+        // sem Premium, a API devolve só a amostra grátis do dia
+        { enabled: !!user },
     );
     const propsList = (propsData ?? []) as PropAnalysis[];
 
@@ -93,7 +95,8 @@ export default function PropsAnalysisPage() {
 
     const filtered = propsList.filter((p) => {
         if (selectedStat !== "all" && p.stat_label !== selectedStat) return false;
-        if (Math.max(p.hit_rate, p.under_hit_rate) < 0.8) return false;
+        // a amostra grátis é ao acaso: mostra-se mesmo abaixo dos 80%
+        if (isPremium && Math.max(p.hit_rate, p.under_hit_rate) < 0.8) return false;
         if (minOdds > 0) {
             const bestOdds = Math.max(p.over_odds ?? 0, p.under_odds ?? 0);
             if (bestOdds < minOdds) return false;
@@ -158,7 +161,7 @@ export default function PropsAnalysisPage() {
         );
     }
 
-    if (!isPremium) {
+    if (!user) {
         return (
             <div className="min-h-screen flex flex-col items-center justify-center gap-5 p-6"
                 style={{ backgroundColor: "var(--pw-bg)" }}>
@@ -169,15 +172,24 @@ export default function PropsAnalysisPage() {
                     Props Analysis é Premium
                 </h2>
                 <p className="text-sm text-center max-w-sm" style={{ color: "var(--pw-text-muted)" }}>
-                    Acede à análise completa de props com hit rates, médias e filtros avançados.
+                    Entra na tua conta para veres 3 props grátis por dia, ou vê os planos para teres acesso a todas.
                 </p>
-                <button
-                    onClick={() => navigate("/premium")}
-                    className="px-6 py-2.5 rounded-lg font-semibold hover:opacity-80 transition-opacity"
-                    style={{ backgroundColor: "var(--pw-accent)", color: "#fff" }}
-                >
-                    Ver planos
-                </button>
+                <div className="flex gap-3">
+                    <button
+                        onClick={() => navigate("/login")}
+                        className="px-6 py-2.5 rounded-lg font-semibold hover:opacity-80 transition-opacity border"
+                        style={{ borderColor: "var(--pw-accent)", color: "var(--pw-accent)" }}
+                    >
+                        Entrar
+                    </button>
+                    <button
+                        onClick={() => navigate("/premium")}
+                        className="px-6 py-2.5 rounded-lg font-semibold hover:opacity-80 transition-opacity"
+                        style={{ backgroundColor: "var(--pw-accent)", color: "#fff" }}
+                    >
+                        Ver planos
+                    </button>
+                </div>
             </div>
         );
     }
@@ -193,6 +205,32 @@ export default function PropsAnalysisPage() {
                     Todas as props com taxa de acerto
                 </p>
             </div>
+
+            {!isPremium && (
+                <div
+                    className="rounded-xl border p-4 mb-6 flex flex-col sm:flex-row sm:items-center gap-3 justify-between"
+                    style={{ backgroundColor: "var(--pw-accent-subtle)", borderColor: "var(--pw-accent)" }}
+                >
+                    <div className="flex items-start gap-3">
+                        <FiLock className="mt-0.5 shrink-0" style={{ color: "var(--pw-accent)" }} />
+                        <div>
+                            <p className="font-semibold text-sm" style={{ color: "var(--pw-text)" }}>
+                                Amostra grátis: 3 props escolhidas ao acaso, novas todos os dias
+                            </p>
+                            <p className="text-xs" style={{ color: "var(--pw-text-secondary)" }}>
+                                Com Premium vês todas as props, as de maior taxa de acerto e a comparação das casas de apostas.
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        onClick={() => navigate("/premium")}
+                        className="px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-80 transition-opacity shrink-0"
+                        style={{ backgroundColor: "var(--pw-accent)", color: "#fff" }}
+                    >
+                        Ver planos
+                    </button>
+                </div>
+            )}
 
             {/* Filters */}
             <div

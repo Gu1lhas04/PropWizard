@@ -22,7 +22,8 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 - Defense vs position (PG/SG/SF/PF/C or G/F): what each team allows to each position
 
 **Props & betting (play money)**
-- Props analysis with hit rates over the last 10/20 games or the whole season (premium)
+- Props analysis with hit rates over the last 10/20 games or the whole season (premium; free
+  accounts get 3 random props a day)
 - Bet slip with singles and parlays, €1000 virtual wallet, bet history and P&L chart
 - Sweat Station: live progress of pending bets with notifications
 - Bets are graded automatically from box scores / game logs

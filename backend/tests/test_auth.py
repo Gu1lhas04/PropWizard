@@ -64,10 +64,11 @@ def test_me_mostra_tier_efetivo(make_user, login):
     assert client.get("/api/auth/me").json()["subscription_tier"] == "free"
 
 
-def test_props_analysis_exige_premium(client, make_user, login):
+def test_props_analysis_exige_sessao(client, make_user, login):
     assert client.get("/props/analysis").status_code == 401
     login(make_user(tier="free"))
-    assert client.get("/props/analysis").status_code == 403
+    # sem Premium: só a amostra grátis (aqui vazia, porque não há props)
+    assert client.get("/props/analysis").json() == []
 
 
 def test_admin_exige_chave(client):

@@ -247,6 +247,9 @@ export interface paths {
          * @description Retorna todas as props com hit rate calculado.
          *     lookback: 10, 20, ou 0 (season inteira)
          *     team_id: filtro opcional por equipa
+         *
+         *     Sem Premium: só a amostra grátis do dia (FREE_SAMPLE_SIZE props ao acaso,
+         *     as mesmas para todos durante o dia) e sem a comparação das casas.
          */
         get: operations["get_props_analysis_props_analysis_get"];
         put?: never;
@@ -1379,6 +1382,11 @@ export interface components {
             offers: components["schemas"]["BookOffer"][];
             movement?: components["schemas"]["LineMovement"] | null;
             blowout?: components["schemas"]["BlowoutInfo"] | null;
+            /**
+             * Is Sample
+             * @default false
+             */
+            is_sample: boolean;
             /** Opponent Team */
             opponent_team?: string | null;
             /** Opponent Team Id */
