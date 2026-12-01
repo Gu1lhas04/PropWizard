@@ -1,7 +1,8 @@
 import { useLogout } from "../api/session";
 import React, { useState } from "react";
 import logo from "../assets/logo.png";
-import { FiLogOut } from "react-icons/fi";
+import { FiLogOut, FiSmartphone } from "react-icons/fi";
+import { MobileAppModal } from "../components/MobileAppPromo";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -17,6 +18,7 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
   const [hovered, setHovered] = useState(false);
+  const [appOpen, setAppOpen] = useState(false);
   const navigate = useNavigate();
 
   const logout = useLogout();
@@ -106,8 +108,38 @@ const Sidebar: React.FC<SidebarProps> = ({ menuItems }) => {
         ))}
       </nav>
 
+      {/* App para telemóvel */}
+      <div className="mt-auto px-2">
+        <div
+          onClick={() => setAppOpen(true)}
+          className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer text-white w-full transition-colors duration-150"
+          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "var(--pw-sidebar-hover)")}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+          title="App para telemóvel"
+        >
+          <span className="text-xl shrink-0" style={{ color: "var(--pw-accent)" }}>
+            <FiSmartphone />
+          </span>
+          <AnimatePresence>
+            {hovered && (
+              <motion.span
+                key="app-label"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                transition={{ duration: 0.3, delay: 0.05 * menuItems.length }}
+                className="font-medium whitespace-nowrap"
+              >
+                App para telemóvel
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+      {appOpen && <MobileAppModal onClose={() => setAppOpen(false)} />}
+
       {/* Logout */}
-      <div className="mt-auto px-2 py-3">
+      <div className="px-2 py-3">
         <div
           onClick={handleLogout}
           className="flex items-center gap-4 px-4 py-3 rounded-lg cursor-pointer text-white w-full transition-colors duration-150"

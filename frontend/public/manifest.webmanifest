@@ -1,0 +1,17 @@
+{
+  "name": "PropWizard — NBA Props",
+  "short_name": "PropWizard",
+  "description": "Análise de props da NBA: taxas de acerto, comparação de casas e apostas simuladas.",
+  "lang": "pt-PT",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1117",
+  "theme_color": "#0f1117",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
