@@ -34,13 +34,13 @@ const SearchBarWithResults: React.FC = () => {
           border: "1px solid var(--pw-input-border)",
         }}
       >
-        <FiSearch className="w-5 h-5" style={{ color: "var(--pw-text-muted)" }} />
+        <FiSearch className="w-5 h-5 shrink-0" style={{ color: "var(--pw-text-muted)" }} />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Pesquisar jogadores ou equipas..."
-          className="flex-1 bg-transparent focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent focus:outline-none text-ellipsis"
           style={{ color: "var(--pw-text)" }}
         />
       </div>
