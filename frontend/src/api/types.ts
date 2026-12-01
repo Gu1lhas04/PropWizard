@@ -440,3 +440,4 @@ export type DvpInfo = Schemas["DvpInfo"];
 export type BookOffer = Schemas["BookOffer"];
 export type LineMovement = Schemas["LineMovement"];
 export type LinePoint = Schemas["LinePoint"];
+export type BlowoutInfo = Schemas["BlowoutInfo"];

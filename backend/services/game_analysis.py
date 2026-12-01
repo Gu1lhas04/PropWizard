@@ -177,7 +177,8 @@ def top_props(db: Session, game: Game, lookback: int = 10) -> list:
             "under_odds": prop.under_odds,
         })
 
-    results.sort(key=lambda x: x["hit_rate"], reverse=True)
+    # desempate fixo (sem ele a ordem dos empates depende da base de dados)
+    results.sort(key=lambda x: (-x["hit_rate"], x["player_id"], x["market_key"]))
     return results[:20]
 
 

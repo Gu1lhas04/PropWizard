@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { usePropsAnalysis } from "../../api/queries";
-import type { DvpInfo } from "../../api/types";
+import type { BlowoutInfo, DvpInfo } from "../../api/types";
+import { BlowoutBadge } from "../BlowoutBadge";
 import { DvpBadge } from "../DvpBadge";
 import { BookLogo } from "../BookLogo";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
@@ -21,6 +22,7 @@ interface PropItem {
   over_odds: number | null;
   under_odds: number | null;
   over_book?: string | null;
+  blowout?: BlowoutInfo | null;
   under_book?: string | null;
   opponent_dvp?: DvpInfo | null;
 }
@@ -124,6 +126,7 @@ const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
             <span className="flex items-center gap-2">
               <span className="text-xs font-bold text-gray-600 uppercase">{current.stat_label}</span>
               <DvpBadge info={current.opponent_dvp} stat={current.stat_label} />
+              <BlowoutBadge info={current.blowout} />
             </span>
             <span className={`text-lg font-black ${hitRateColor(current.hit_rate)}`}>
               {(current.hit_rate * 100).toFixed(0)}%
