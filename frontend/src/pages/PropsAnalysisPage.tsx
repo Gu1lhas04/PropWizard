@@ -204,7 +204,10 @@ export default function PropsAnalysisPage() {
                     Analise de Props
                 </h1>
                 <p style={{ color: "var(--pw-text-secondary)" }}>
-                    Todas as props com taxa de acerto
+                    Todas as props com taxa de acerto ·{" "}
+                    <button onClick={() => navigate("/props-analysis/historial")} className="font-semibold hover:underline" style={{ color: "var(--pw-accent)" }}>
+                        Ver o historial das recomendações →
+                    </button>
                 </p>
             </div>
 

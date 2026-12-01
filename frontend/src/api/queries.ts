@@ -13,6 +13,7 @@ import type {
   DvpPosition, DvpResponse, StandingsResponse, TeamDefenseResponse,
   GameBoxscore, GameInfo, PlayByPlayAction, PlayerHistoryData, Shot, PlayerListEntry, PlayerPropsData, Teammate, ScheduleGame, SearchPlayer, SearchTeam, TeamDetails, TeamSummary,
   BlowoutBenchData, BlowoutRiskData, DefZoneResponse, DominoData, H2HData, LineupsResponse, RotationData, ShotZoneResponse,
+  PickRecord,
 } from "./types";
 
 type Id = number | string;
@@ -287,4 +288,12 @@ export const useDefenseVsPosition = (position: DvpPosition) =>
       api<DvpResponse>("/rankings/defense-vs-position", { signal, query: { position } }),
     staleTime: 10 * 60_000,
     placeholderData: keepPreviousData,
+  });
+
+/** Historial das recomendações (props com >= 80% guardadas antes do jogo e corrigidas depois). */
+export const usePickRecord = (period: "7d" | "30d" | "all") =>
+  useQuery({
+    queryKey: ["props", "record", period],
+    queryFn: ({ signal }) => api<PickRecord>("/props/record", { signal, query: { period } }),
+    staleTime: 5 * 60_000,
   });

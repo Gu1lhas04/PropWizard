@@ -260,6 +260,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/props/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pick Record
+         * @description Historial das recomendações: taxa de acerto e lucro das props recomendadas (só jogos acabados).
+         */
+        get: operations["get_pick_record_props_record_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/props/player/{player_id}": {
         parameters: {
             query?: never;
@@ -1550,6 +1570,81 @@ export interface components {
             /** Is Home */
             is_home: boolean;
         };
+        /** PickGroup */
+        PickGroup: {
+            /** Picks */
+            picks: number;
+            /** Won */
+            won: number;
+            /** Hit Rate */
+            hit_rate: number;
+            /** Units */
+            units: number;
+            /** Roi */
+            roi: number;
+            /** Avg Odds */
+            avg_odds: number | null;
+            /** Key */
+            key: string;
+        };
+        /** PickOut */
+        PickOut: {
+            /** Player Name */
+            player_name: string;
+            /** Team Name */
+            team_name: string | null;
+            /** Opponent */
+            opponent: string | null;
+            /** Stat Label */
+            stat_label: string;
+            /** Line */
+            line: number;
+            /** Side */
+            side: string;
+            /** Hit Rate */
+            hit_rate: number;
+            /** Odds */
+            odds: number | null;
+            /** Book */
+            book: string | null;
+            /** Result */
+            result: string | null;
+            /** Actual */
+            actual: number | null;
+            /** Game Time */
+            game_time: string | null;
+        };
+        /** PickRecordResponse */
+        PickRecordResponse: {
+            /** Period */
+            period: string;
+            summary: components["schemas"]["PickSummary"];
+            /** By Market */
+            by_market: components["schemas"]["PickGroup"][];
+            /** By Side */
+            by_side: components["schemas"]["PickGroup"][];
+            /** By Hit Rate */
+            by_hit_rate: components["schemas"]["PickGroup"][];
+            /** Pending */
+            pending: number;
+            /** Recent */
+            recent: components["schemas"]["PickOut"][];
+        };
+        /** PickSummary */
+        PickSummary: {
+            /** Picks */
+            picks: number;
+            /** Won */
+            won: number;
+            /** Hit Rate */
+            hit_rate: number;
+            /** Units */
+            units: number;
+            /** Roi */
+            roi: number;
+            /** Avg Odds */
+            avg_odds: number | null;
+        };
         /** PlaceBetResponse */
         PlaceBetResponse: {
             /** Message */
@@ -2182,6 +2277,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PropAnalysis"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pick_record_props_record_get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickRecordResponse"];
                 };
             };
             /** @description Validation Error */

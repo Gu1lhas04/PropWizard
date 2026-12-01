@@ -303,3 +303,42 @@ class CreateLeagueRequest(BaseModel):
 
 class JoinLeagueRequest(BaseModel):
     code: str
+
+
+# ── Historial das recomendações ─────────────────────────────────────────────
+class PickSummary(BaseModel):
+    picks: int                    # recomendações decididas (ganhas + perdidas)
+    won: int
+    hit_rate: float               # 0–1
+    units: float                  # lucro em unidades (1 unidade por recomendação)
+    roi: float                    # %
+    avg_odds: Optional[float]
+
+
+class PickGroup(PickSummary):
+    key: str
+
+
+class PickOut(BaseModel):
+    player_name: str
+    team_name: Optional[str]
+    opponent: Optional[str]
+    stat_label: str
+    line: float
+    side: str
+    hit_rate: float
+    odds: Optional[float]
+    book: Optional[str]
+    result: Optional[str]
+    actual: Optional[float]
+    game_time: Optional[str]
+
+
+class PickRecordResponse(BaseModel):
+    period: str
+    summary: PickSummary
+    by_market: list[PickGroup]
+    by_side: list[PickGroup]
+    by_hit_rate: list[PickGroup]
+    pending: int
+    recent: list[PickOut]

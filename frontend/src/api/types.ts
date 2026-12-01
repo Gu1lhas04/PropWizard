@@ -447,3 +447,6 @@ export type LeaderRow = Schemas["LeaderRow"];
 export type LeaderboardResponse = Schemas["LeaderboardResponse"];
 export type LeagueSummary = Schemas["LeagueSummary"];
 export type LeagueDetail = Schemas["LeagueDetail"];
+export type PickRecord = Schemas["PickRecordResponse"];
+export type PickGroup = Schemas["PickGroup"];
+export type PickOut = Schemas["PickOut"];
