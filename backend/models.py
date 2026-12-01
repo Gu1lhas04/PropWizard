@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Column, Integer, String, Boolean, DateTime, Float, ForeignKey
+from sqlalchemy import JSON, BigInteger, Column, Integer, String, Boolean, DateTime, Float, ForeignKey
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship, declarative_base
 from database import Base
@@ -19,6 +19,10 @@ class User(Base):
     stripe_customer_id = Column(String, unique=True, nullable=True)
     stripe_subscription_id = Column(String, unique=True, nullable=True)
     subscription_expires_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Alertas no Telegram: conversa com o bot e que alertas quer receber
+    telegram_chat_id = Column(BigInteger, unique=True, nullable=True)
+    telegram_alerts = Column(JSON, nullable=True)
 
 
 class Team(Base):

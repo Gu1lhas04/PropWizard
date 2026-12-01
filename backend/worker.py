@@ -40,8 +40,16 @@ def refresh_live_games() -> None:
 
 
 def grade_bets() -> None:
+    from models import Bet
     from services.bet_grading import run_grading_job
+    from services.telegram_alerts import notify_graded_bets
+
+    pending = _with_db(lambda db: [b.id for b in db.query(Bet.id).filter(Bet.status == "PENDING")])
     run_grading_job()
+    if pending:
+        sent = _with_db(lambda db: notify_graded_bets(db, pending))
+        if sent:
+            logger.info("Telegram: %d aviso(s) de apostas corrigidas", sent)
 
 
 def refresh_gamelogs() -> None:
@@ -75,12 +83,27 @@ def refresh_props() -> None:
 
 def track_injuries() -> None:
     """Lê os lineups da Rotowire e grava mudanças de estado (ex: questionable -> out)."""
+    from sqlalchemy import func
+
+    from models import PlayerStatusHistory
     from services.history_tracking import record_player_statuses
     from services.lineups_scraper import scrape_nba_lineups
+    from services.telegram_alerts import notify_status_changes
+
     lineups = scrape_nba_lineups(force=True)
+    last_id = _with_db(lambda db: db.query(func.max(PlayerStatusHistory.id)).scalar() or 0)
     n = _with_db(lambda db: record_player_statuses(db, lineups))
     if n:
         logger.info("Histórico de estados: %d mudança(s)", n)
+        sent = _with_db(lambda db: notify_status_changes(db, last_id))
+        if sent:
+            logger.info("Telegram: %d aviso(s) de lesões", sent)
+
+
+def telegram_updates() -> None:
+    """Mensagens enviadas ao bot (/start <código> liga a conta, /parar desliga)."""
+    from services.telegram_alerts import process_updates
+    _with_db(process_updates)
 
 
 BACKFILL_PLAYERS_PER_RUN = 100
@@ -216,6 +239,7 @@ JOBS = {
     "refresh_tracking": (refresh_tracking,   4 * 3600,  True,  30 * 60),
     "track_injuries":   (track_injuries,     5 * 60,    True,  4 * 60),
     "backfill_gamelogs": (backfill_player_gamelogs, 15 * 60, True, 14 * 60),
+    "telegram_updates": (telegram_updates,   5,         True,  60),
 }
 assert set(JOBS) == set(jobs.JOB_IDS)
 

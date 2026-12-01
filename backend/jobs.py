@@ -21,6 +21,7 @@ JOB_IDS = (
     "refresh_tracking",
     "track_injuries",
     "backfill_gamelogs",
+    "telegram_updates",
 )
 
 

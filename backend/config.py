@@ -41,3 +41,7 @@ PREMIUM_GRACE_HOURS = int(os.getenv("PREMIUM_GRACE_HOURS", "24"))
 # pt-odds-api (scrapers das casas de apostas) — fonte das linhas de props da NBA.
 # Ex: http://localhost:8002 (uvicorn pt_odds_api.api:app --port 8002). Se vazio, o worker usa o scraper antigo do covers.com.
 PT_ODDS_URL = os.getenv("PT_ODDS_URL", "").strip().rstrip("/")
+
+# Alertas no Telegram: token e nome do bot criados no @BotFather. Sem token, os alertas ficam desligados.
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")

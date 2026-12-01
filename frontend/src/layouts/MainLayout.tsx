@@ -10,7 +10,8 @@ import { useTheme } from "@/context/ThemeContext";
 
 import { FiHome, FiUser, FiStar, FiCalendar, FiTrendingUp, FiZap, FiBarChart2 } from "react-icons/fi";
 import { FiFileText, FiActivity } from "react-icons/fi";
-import { FiSun, FiMoon } from "react-icons/fi";
+import { FiSun, FiMoon, FiBell } from "react-icons/fi";
+import { useNavigate } from "react-router-dom";
 import { useSweatStation } from "@/context/SweatStationContext";
 import SweatStationPanel from "@/components/SweatStationPanel";
 import InstallPrompt from "@/components/InstallPrompt";
@@ -43,6 +44,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
   const { balance } = useWallet();
   const { theme, toggleTheme } = useTheme();
   const { activeBets, toggleSweat } = useSweatStation();
+  const navigate = useNavigate();
 
   return (
     <div
@@ -70,6 +72,17 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           <div className="flex-1">
             <SearchBarWithResults />
           </div>
+
+          {/* Alertas (Telegram) */}
+          <button
+            onClick={() => navigate("/alertas")}
+            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer"
+            style={{ backgroundColor: "var(--pw-accent-soft)", color: "var(--pw-accent)" }}
+            title="Alertas"
+            aria-label="Alertas"
+          >
+            <FiBell className="w-5 h-5" />
+          </button>
 
           {/* Theme Toggle */}
           <button
