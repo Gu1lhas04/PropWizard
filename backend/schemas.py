@@ -244,7 +244,6 @@ class DvpResponse(BaseModel):
 # ── Alertas no Telegram ─────────────────────────────────────────────────────
 class TelegramPrefs(BaseModel):
     bets: bool = True             # aposta corrigida (ganha/perdida/anulada)
-    my_injuries: bool = True      # jogador de uma aposta pendente passou a OUT/duvidoso
     prop_injuries: bool = True    # (Premium) jogador com props hoje passou a OUT
 
 

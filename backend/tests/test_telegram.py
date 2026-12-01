@@ -112,28 +112,26 @@ def _status(db, name, pid, status):
     return h
 
 
-def test_avisos_de_lesoes(db, make_user, bot):
-    com_aposta = make_user()
+def test_aviso_de_ausencias_com_props(db, make_user, bot):
     premium = make_user(tier="premium")
     free = make_user()
-    for i, u in enumerate((com_aposta, premium, free)):
-        u.telegram_chat_id = 100 + i
+    sem_alerta = make_user(tier="premium")
+    premium.telegram_chat_id, free.telegram_chat_id, sem_alerta.telegram_chat_id = 101, 102, 103
+    sem_alerta.telegram_alerts = {**ta.DEFAULT_PREFS, "prop_injuries": False}
     db.add(models.Player(id=203076, name="Anthony Davis"))
     db.flush()
     db.add(models.PlayerProp(player_name="Anthony Davis", player_id=203076, market_key="player_rebounds",
                              line=11.5, over_odds=1.9, under_odds=1.9))
     db.commit()
-    _bet(db, com_aposta)                                   # aposta pendente no LeBron
 
-    _status(db, "Austin Reaves", 1630559, "questionable")  # não interessa
-    _status(db, "LeBron James", 2544, "doubtful")          # quem tem aposta nele
-    _status(db, "Anthony Davis", 203076, "out")            # tem props: Premium
+    _status(db, "Austin Reaves", 1630559, "out")          # sem props: não interessa
+    _status(db, "LeBron James", 2544, "doubtful")         # duvidoso não chega
+    _status(db, "Anthony Davis", 203076, "out")           # tem props
 
-    assert ta.notify_status_changes(db, 0) == 2
-    sent = dict(bot["sent"])
-    assert "LeBron James" in sent[100] and "duvidoso" in sent[100] and "tens uma aposta" in sent[100]
-    assert "Anthony Davis" in sent[101] and "OUT" in sent[101]
-    assert 102 not in sent                                 # sem Premium não recebe o alerta das props
+    assert ta.notify_status_changes(db, 0) == 1
+    (chat, text), = bot["sent"]
+    assert chat == 101 and "Anthony Davis" in text and "OUT" in text
+    assert "Reaves" not in text and "LeBron" not in text
 
     # só os registos novos (id > after_id)
     bot["sent"].clear()
@@ -157,7 +155,7 @@ def test_endpoints(client, db, make_user, login, bot, monkeypatch):
     assert client.post("/telegram/test").json()["linked"]
     assert bot["sent"][-1][0] == CHAT
 
-    prefs = {"bets": False, "my_injuries": True, "prop_injuries": False}
+    prefs = {"bets": False, "prop_injuries": False}
     assert client.put("/telegram/prefs", json=prefs).json()["prefs"] == prefs
     assert client.delete("/telegram/link").json()["linked"] is False
 

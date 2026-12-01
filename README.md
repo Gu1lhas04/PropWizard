@@ -30,7 +30,7 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 
 **Premium** — Stripe subscriptions (weekly, monthly, yearly).
 
-**Telegram alerts** — users link their account in *Alertas* (bell icon) and pick which alerts they get: graded bets, injuries of players in their pending bets and (premium) players with props today going OUT.
+**Telegram alerts** — users link their account in *Alertas* (bell icon) and pick which alerts they get: graded bets and (premium) players with props today going OUT.
 
 **Mobile app (PWA)** — installable from the browser (Android: "Instalar" banner; iPhone: Share → Add to Home Screen). The service worker (`frontend/public/sw.js`) only caches the app shell, never API data; bump `VERSION` there when changing it.
 
@@ -154,7 +154,7 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | `refresh_props` | 30 min | Scrapes current prop lines |
 | `nba_requests` | 3 s | Handles on-demand NBA requests queued by the API |
 | `refresh_tracking` | 4 h | League tracking stats (passing, rebounding) → Redis |
-| `track_injuries` | 5 min | Rotowire lineups → records every player status change (history) + Telegram injury alerts |
+| `track_injuries` | 5 min | Rotowire lineups → records every player status change (history) + Telegram alert when a player with props goes OUT |
 | `telegram_updates` | 5 s | Reads messages sent to the Telegram bot (`/start <code>` links an account, `/parar` unlinks) |
 
 Status: `GET /admin/jobs`. Collected line/status history: `GET /admin/history`. Run one now: `POST /admin/jobs/{id}/run` (both need `X-Admin-Key`).

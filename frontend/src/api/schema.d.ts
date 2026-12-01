@@ -1594,11 +1594,6 @@ export interface components {
              */
             bets: boolean;
             /**
-             * My Injuries
-             * @default true
-             */
-            my_injuries: boolean;
-            /**
              * Prop Injuries
              * @default true
              */

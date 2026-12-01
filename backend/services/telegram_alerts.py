@@ -7,14 +7,12 @@ conta. "/parar" desliga.
 
 Alertas (cada um pode ser desligado na app):
 - bets:          uma aposta foi corrigida (ganha / perdida / anulada);
-- my_injuries:   um jogador de uma aposta pendente passou a OUT ou duvidoso;
 - prop_injuries: (Premium) um jogador com props hoje passou a OUT — as linhas
                  dos colegas podem ainda não ter mexido.
 """
 import html
 import logging
 import secrets
-from collections import defaultdict
 
 from sqlalchemy.orm import Session
 
@@ -28,8 +26,7 @@ logger = logging.getLogger(__name__)
 LINK_TTL_SECONDS = 10 * 60
 LINK_PREFIX = "telegram:link:"
 OFFSET_KEY = "telegram:offset"
-ALERT_STATUSES = {"out": "OUT", "doubtful": "duvidoso"}
-DEFAULT_PREFS = {"bets": True, "my_injuries": True, "prop_injuries": True}
+DEFAULT_PREFS = {"bets": True, "prop_injuries": True}
 PREMIUM_ONLY = {"prop_injuries"}
 
 
@@ -154,60 +151,33 @@ def notify_graded_bets(db: Session, bet_ids: list[int]) -> int:
 
 
 def notify_status_changes(db: Session, after_id: int) -> int:
-    """Avisa sobre jogadores que passaram a OUT/duvidoso (registos com id > after_id)."""
+    """Premium: jogadores com props que passaram a OUT (registos com id > after_id)."""
     if not telegram.configured():
         return 0
-    changes = (
+    outs = (
         db.query(PlayerStatusHistory)
-        .filter(PlayerStatusHistory.id > after_id, PlayerStatusHistory.status.in_(ALERT_STATUSES))
+        .filter(PlayerStatusHistory.id > after_id, PlayerStatusHistory.status == "out")
         .order_by(PlayerStatusHistory.id)
         .all()
     )
-    if not changes:
+    prop_players = {pid for (pid,) in db.query(PlayerProp.player_id).filter(PlayerProp.player_id.isnot(None))}
+    prop_names = {n for (n,) in db.query(PlayerProp.player_name).all()}
+    outs = [h for h in outs if h.player_id in prop_players or h.player_name in prop_names]
+    if not outs:
         return 0
 
-    def label(h: PlayerStatusHistory) -> str:
+    lines, seen = [], set()
+    for h in outs:
+        if h.player_name in seen:
+            continue
+        seen.add(h.player_name)
         team = f" ({html.escape(h.team)})" if h.team else ""
-        return f"<b>{html.escape(h.player_name)}</b>{team} → {ALERT_STATUSES[h.status]}"
-
-    messages: dict[int, list[str]] = defaultdict(list)   # user_id -> linhas
-    users: dict[int, User] = {}
-
-    # 1) jogadores das apostas pendentes de cada utilizador
-    ids = {h.player_id for h in changes if h.player_id}
-    names = {h.player_name for h in changes}
-    pending = (
-        db.query(BetItem, Bet)
-        .join(Bet, Bet.id == BetItem.bet_id)
-        .filter(Bet.status == "PENDING", BetItem.result.is_(None))
-        .filter((BetItem.player_id.in_(ids)) | (BetItem.player_name.in_(names)))
-        .all()
-    )
-    for h in changes:
-        for item, bet in pending:
-            if item.player_id == h.player_id or item.player_name == h.player_name:
-                user = users.setdefault(bet.user_id, db.get(User, bet.user_id))
-                if user and wants(user, "my_injuries"):
-                    line = f"⚠️ {label(h)} — tens uma aposta: {_pick(item)}"
-                    if line not in messages[user.id]:
-                        messages[user.id].append(line)
-
-    # 2) Premium: jogadores com props hoje que passaram a OUT
-    prop_players = {p.player_id for p in db.query(PlayerProp.player_id).filter(PlayerProp.player_id.isnot(None))}
-    prop_names = {n for (n,) in db.query(PlayerProp.player_name).all()}
-    outs = [h for h in changes if h.status == "out" and (h.player_id in prop_players or h.player_name in prop_names)]
-    if outs:
-        for user in db.query(User).filter(User.telegram_chat_id.isnot(None)).all():
-            if not wants(user, "prop_injuries"):
-                continue
-            users[user.id] = user
-            for h in outs:
-                line = f"🚨 {label(h)} — as props dos colegas podem ainda não ter mexido"
-                if not any(h.player_name in m for m in messages[user.id]):
-                    messages[user.id].append(line)
+        lines.append(f"🚨 <b>{html.escape(h.player_name)}</b>{team} → OUT")
+    text = ("<b>Ausências com props</b>\n" + "\n".join(lines)
+            + "\n\nAs props dos colegas podem ainda não ter mexido.")
 
     sent = 0
-    for user_id, lines in messages.items():
-        if lines:
-            sent += _send(db, users[user_id], "<b>Lesões / ausências</b>\n" + "\n".join(lines))
+    for user in db.query(User).filter(User.telegram_chat_id.isnot(None)).all():
+        if wants(user, "prop_injuries"):
+            sent += _send(db, user, text)
     return sent
