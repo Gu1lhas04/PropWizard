@@ -19,6 +19,8 @@ interface PropItem {
   player_avg: number;
   over_odds: number | null;
   under_odds: number | null;
+  over_book?: string | null;
+  under_book?: string | null;
   opponent_dvp?: DvpInfo | null;
 }
 
@@ -74,6 +76,7 @@ const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
   const isOver = current.player_avg >= current.line;
   const recommendation = isOver ? "OVER" : "UNDER";
   const recOdds = isOver ? current.over_odds : current.under_odds;
+  const recBook = isOver ? current.over_book : current.under_book;
 
   const prev = () => setIndex((i) => (i === 0 ? props.length - 1 : i - 1));
   const next = () => setIndex((i) => (i === props.length - 1 ? 0 : i + 1));
@@ -152,7 +155,7 @@ const TopProps: React.FC<TopPropsProps> = ({ homeTeamId, visitorTeamId }) => {
             </span>
             {recOdds && (
               <span className="text-xs text-gray-500 font-medium">
-                @ {recOdds.toFixed(2)}
+                @ {recOdds.toFixed(2)}{recBook ? ` · ${recBook}` : ""}
               </span>
             )}
           </div>

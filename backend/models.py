@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Float, ForeignKey
+from sqlalchemy import JSON, Column, Integer, String, Boolean, DateTime, Float, ForeignKey
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship, declarative_base
 from database import Base
@@ -80,6 +80,13 @@ class PlayerProp(Base):
     line = Column(Float)           # A linha (ex: 25.5)
     over_odds = Column(Float)      # Odd decimal Over (ex: 1.70)
     under_odds = Column(Float)     # Odd decimal Under (ex: 2.10)
+    # Casas de apostas (pt-odds-api): over_odds/under_odds são a melhor odd
+    # entre as casas nesta linha, e over_book/under_book a casa que a dá.
+    over_book = Column(String, nullable=True)
+    under_book = Column(String, nullable=True)
+    # Comparação: [{"bookmaker", "line", "over_odds", "under_odds"}], uma por casa
+    # (a linha da casa mais próxima da principal). Vazio no scraper do covers.com.
+    offers = Column(JSON, nullable=True)
 
     last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

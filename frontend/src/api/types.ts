@@ -437,3 +437,4 @@ export type DvpResponse = Schemas["DvpResponse"];
 export type DvpRow = Schemas["DvpRow"];
 export type DvpPosition = DvpResponse["position"];
 export type DvpInfo = Schemas["DvpInfo"];
+export type BookOffer = Schemas["BookOffer"];

@@ -164,12 +164,18 @@
  "prop_lines": {
   "player_assists": {
    "line": 7.5,
+   "offers": [],
+   "over_book": null,
    "over_odds": 1.9,
+   "under_book": null,
    "under_odds": 1.9
   },
   "player_points": {
    "line": 24.5,
+   "offers": [],
+   "over_book": null,
    "over_odds": 1.85,
+   "under_book": null,
    "under_odds": 1.95
   }
  },

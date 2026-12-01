@@ -7,6 +7,7 @@ import { CustomTooltip, TeamLogoTick } from "./player-stats/ChartParts";
 import { STAT_OPTIONS, type StatOption } from "./player-stats/statOptions";
 import { TeammateFilters } from "./player-stats/TeammateFilters";
 import { DvpBadge } from "./DvpBadge";
+import { OddsCompareTable } from "./OddsCompare";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/context/UserContext";
 import {
@@ -409,7 +410,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                 <p className="text-xs text-gray-500 uppercase font-medium tracking-wider mb-3">Odds</p>
                 <div className="flex justify-between mb-4">
                   <div className="text-center">
-                    <p className="text-xs text-gray-500 mb-1">Over</p>
+                    <p className="text-xs text-gray-500 mb-1">Over{propLine.over_book ? ` · ${propLine.over_book}` : ""}</p>
                     <input
                       type="number"
                       step="0.01"
@@ -424,7 +425,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                   </div>
                   <div className="w-px bg-gray-200"></div>
                   <div className="text-center">
-                    <p className="text-xs text-gray-500 mb-1">Under</p>
+                    <p className="text-xs text-gray-500 mb-1">Under{propLine.under_book ? ` · ${propLine.under_book}` : ""}</p>
                     <input
                       type="number"
                       step="0.01"
@@ -445,6 +446,14 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                   >
                     ↺ Restaurar odds originais
                   </button>
+                )}
+                {propLine.offers.length > 0 && (
+                  <div className="mb-4 -mx-2">
+                    <p className="text-[11px] text-gray-400 px-2 mb-1">
+                      Melhor odd em cada lado (na linha {propLine.line})
+                    </p>
+                    <OddsCompareTable offers={propLine.offers} line={propLine.line} />
+                  </div>
                 )}
                 {/* Bet Slip Buttons */}
                 <div className="flex gap-2">

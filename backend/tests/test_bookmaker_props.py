@@ -143,3 +143,55 @@ def test_cliente_sem_url_falha_de_forma_explicita(monkeypatch):
     monkeypatch.setattr(config, "PT_ODDS_URL", "")
     with pytest.raises(pt_odds.PtOddsUnavailable):
         pt_odds.fetch_nba_props()
+
+
+def test_melhor_odd_de_cada_lado_e_comparacao_por_casa(db, rosters):
+    save_props(db, [
+        _prop("Donovan Mitchell", "player_points", 26.5, 1.87, 1.90),
+        _prop("Donovan Mitchell", "player_points", 25.5, 1.70, 2.10),
+        _prop("Donovan Mitchell", "player_points", 26.5, 1.95, 1.80, bookmaker="22bet"),
+        _prop("Donovan Mitchell", "player_points", 27.5, 2.20, 1.62, bookmaker="22bet"),
+    ])
+
+    row = db.query(models.PlayerProp).one()
+    # a linha principal é 26.5 (a mais equilibrada); a melhor odd de cada lado
+    # pode vir de casas diferentes
+    assert row.line == 26.5
+    assert (row.over_odds, row.over_book) == (1.95, "22Bet")
+    assert (row.under_odds, row.under_book) == (1.90, "Leon")
+    assert row.offers == [
+        {"bookmaker": "22Bet", "line": 26.5, "over_odds": 1.95, "under_odds": 1.80},
+        {"bookmaker": "Leon", "line": 26.5, "over_odds": 1.87, "under_odds": 1.90},
+    ]
+
+
+def test_casa_sem_a_linha_principal_mostra_a_mais_proxima(db, rosters):
+    save_props(db, [
+        _prop("James Harden", "player_assists", 7.5, 1.85, 1.85),
+        _prop("James Harden", "player_assists", 6.5, 1.55, 2.30, bookmaker="22bet"),
+        _prop("James Harden", "player_assists", 9.5, 2.60, 1.45, bookmaker="22bet"),
+    ])
+
+    row = db.query(models.PlayerProp).one()
+    # a 22Bet não tem 7.5: não entra na melhor odd, mas aparece com a linha dela
+    assert (row.line, row.over_book, row.under_book) == (7.5, "Leon", "Leon")
+    assert row.offers == [
+        {"bookmaker": "Leon", "line": 7.5, "over_odds": 1.85, "under_odds": 1.85},
+        {"bookmaker": "22Bet", "line": 6.5, "over_odds": 1.55, "under_odds": 2.30},
+    ]
+
+
+def test_analysis_e_historico_devolvem_a_comparacao(client, db, rosters, make_user, login):
+    save_props(db, [
+        _prop("Donovan Mitchell", "player_points", 26.5, 1.87, 1.90),
+        _prop("Donovan Mitchell", "player_points", 26.5, 1.95, 1.80, bookmaker="22bet"),
+    ])
+
+    login(make_user(tier="premium"))
+    body = client.get("/props/analysis").json()
+    assert body[0]["over_odds"] == 1.95 and body[0]["over_book"] == "22Bet"
+    assert [o["bookmaker"] for o in body[0]["offers"]] == ["22Bet", "Leon"]
+
+    line = client.get("/stats/player/10/history").json()["prop_lines"]["player_points"]
+    assert (line["under_odds"], line["under_book"]) == (1.90, "Leon")
+    assert len(line["offers"]) == 2
