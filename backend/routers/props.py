@@ -1,6 +1,6 @@
 import hashlib
 from collections import defaultdict
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import List, Optional
@@ -11,7 +11,8 @@ from models import Player, PlayerProp, PlayerGameLog, Game
 from cache import cache_get, cache_set, cache_delete_pattern
 from dependencies import get_current_user, is_premium, require_admin
 from services.markets import STAT_MAP
-from schemas import BlowoutInfo, BookOffer, DvpInfo, LineMovement
+from schemas import BlowoutInfo, BookOffer, DvpInfo, LineMovement, PickRecordResponse
+from services import picks
 from services.blowout_props import BlowoutLookup
 from services.history_tracking import nba_today
 from services.line_movement import line_histories, summarize
@@ -266,6 +267,20 @@ def _analysis(db: Session, lookback: int, team_id: Optional[int]) -> List[PropAn
     results.sort(key=lambda x: (-x.hit_rate, x.player_id, x.market_key))
     cache_set(cache_key, [r.model_dump() for r in results], ANALYSIS_CACHE_TTL)
     return results
+
+
+@router.get("/record", response_model=PickRecordResponse)
+def get_pick_record(
+    period: str = Query("30d", pattern="^(7d|30d|all)$"),
+    db: Session = Depends(get_db),
+    request: Request = None,
+):
+    """Historial das recomendações: taxa de acerto e lucro das props recomendadas (só jogos acabados)."""
+    try:
+        get_current_user(request, db)
+    except HTTPException:
+        raise HTTPException(status_code=401, detail="Autenticação necessária")
+    return picks.record(db, period)
 
 
 @router.get("/player/{player_id}")

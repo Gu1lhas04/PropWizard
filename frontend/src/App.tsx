@@ -17,6 +17,7 @@ import PremiumPage from "@/pages/PremiumPage";
 import PremiumSuccessPage from "@/pages/PremiumSuccessPage";
 import AlertsPage from "@/pages/AlertsPage";
 import LeaguesPage from "@/pages/LeaguesPage";
+import PickRecordPage from "@/pages/PickRecordPage";
 
 export default function AppRoutes() {
   return (
@@ -86,6 +87,17 @@ export default function AppRoutes() {
             <ProtectedRoute>
               <MainLayout>
                 <PropsAnalysisPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/props-analysis/historial"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <PickRecordPage />
               </MainLayout>
             </ProtectedRoute>
           }

@@ -30,6 +30,8 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 
 **Premium** — Stripe subscriptions (weekly, monthly, yearly).
 
+**Recommendation record** — every prop the analysis recommends (80%+ hit rate over the last 10 games) is saved before the game with its line and best odds, graded afterwards from the game log, and shown in *Props → Historial* (hit rate, units, ROI, by market / side).
+
 **Leagues** — public username, overall leaderboard of the simulated bets (profit and ROI over 7 days, 30 days or all time) and private leagues between friends (invite code / link).
 
 **Telegram alerts** — users link their account in *Alertas* (bell icon) and pick which alerts they get: graded bets, confirmed starting lineups (Rotowire) and (premium) players with props today going OUT.
@@ -149,7 +151,7 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | Job | Every | What it does |
 |---|---|---|
 | `refresh_live` | 10 s | Scoreboard + box score/play-by-play of live games → Redis |
-| `grade_bets` | 5 min | Grades pending bets + Telegram alert to the owner |
+| `grade_bets` | 5 min | Grades pending bets and recommendations + Telegram alert to the owner |
 | `refresh_gamelogs` | 1 h | Game logs for teams that played |
 | `update_scores` | 1 h | Fills in missing final scores |
 | `update_schedule` | 6 h | Schedule for yesterday + next 7 days |
@@ -157,6 +159,7 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | `nba_requests` | 3 s | Handles on-demand NBA requests queued by the API |
 | `refresh_tracking` | 4 h | League tracking stats (passing, rebounding) → Redis |
 | `track_injuries` | 5 min | Rotowire lineups → records every player status change (history) + Telegram alerts (confirmed starting lineups, players with props going OUT) |
+| `snapshot_picks` | 30 min | Saves the recommended props (80%+) of games that haven't started (record) |
 | `telegram_updates` | 5 s | Reads messages sent to the Telegram bot (`/start <code>` links an account, `/parar` unlinks) |
 
 Status: `GET /admin/jobs`. Collected line/status history: `GET /admin/history`. Run one now: `POST /admin/jobs/{id}/run` (both need `X-Admin-Key`).

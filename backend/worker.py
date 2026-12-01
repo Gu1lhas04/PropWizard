@@ -44,8 +44,13 @@ def grade_bets() -> None:
     from services.bet_grading import run_grading_job
     from services.telegram_alerts import notify_graded_bets
 
+    from services.picks import grade_picks
+
     pending = _with_db(lambda db: [b.id for b in db.query(Bet.id).filter(Bet.status == "PENDING")])
     run_grading_job()
+    n = _with_db(grade_picks)
+    if n:
+        logger.info("Historial: %d recomendação(ões) corrigida(s)", n)
     if pending:
         sent = _with_db(lambda db: notify_graded_bets(db, pending))
         if sent:
@@ -102,6 +107,14 @@ def track_injuries() -> None:
     sent = _with_db(lambda db: notify_confirmed_lineups(db, lineups, nba_today()))
     if sent:
         logger.info("Telegram: %d aviso(s) de cinco inicial confirmado", sent)
+
+
+def snapshot_picks() -> None:
+    """Guarda as props recomendadas (>= 80%) dos jogos que ainda não começaram."""
+    from services.picks import snapshot_picks as snapshot
+    n = _with_db(snapshot)
+    if n:
+        logger.info("Historial: %d recomendação(ões) nova(s)", n)
 
 
 def telegram_updates() -> None:
@@ -244,6 +257,7 @@ JOBS = {
     "track_injuries":   (track_injuries,     5 * 60,    True,  4 * 60),
     "backfill_gamelogs": (backfill_player_gamelogs, 15 * 60, True, 14 * 60),
     "telegram_updates": (telegram_updates,   5,         True,  60),
+    "snapshot_picks":   (snapshot_picks,     30 * 60,   True,  10 * 60),
 }
 assert set(JOBS) == set(jobs.JOB_IDS)
 

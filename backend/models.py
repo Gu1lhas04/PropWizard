@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, BigInteger, Column, Integer, String, Boolean, DateTime, Float, ForeignKey
+from sqlalchemy import JSON, BigInteger, Column, Integer, String, Boolean, DateTime, Float, ForeignKey, UniqueConstraint
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship, declarative_base
 from database import Base
@@ -237,3 +237,29 @@ class LeagueMember(Base):
     league_id = Column(Integer, ForeignKey("leagues.id", ondelete="CASCADE"), primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True, index=True)
     joined_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class PropPick(Base):
+    """Uma prop recomendada (taxa de acerto alta na análise) guardada antes do jogo
+    e depois corrigida com o game log, para medir se as recomendações acertam."""
+    __tablename__ = "prop_picks"
+    __table_args__ = (UniqueConstraint("game_id", "player_id", "market_key", name="uq_prop_picks_game_player_market"),)
+
+    id = Column(Integer, primary_key=True)
+    game_id = Column(String, nullable=False, index=True)        # NBA game id
+    game_time = Column(DateTime(timezone=True), nullable=True, index=True)
+    player_id = Column(Integer, nullable=False)
+    player_name = Column(String, nullable=False)
+    team_name = Column(String, nullable=True)
+    opponent = Column(String, nullable=True)
+    market_key = Column(String, nullable=False)
+    stat_label = Column(String, nullable=False)
+    line = Column(Float, nullable=False)
+    side = Column(String, nullable=False)                        # OVER / UNDER
+    hit_rate = Column(Float, nullable=False)                     # do lado recomendado, últimos 10 jogos
+    odds = Column(Float, nullable=True)                          # melhor odd quando foi guardada
+    book = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    result = Column(String, nullable=True)                       # WON / LOST / PUSH / VOID; None = por decidir
+    actual = Column(Float, nullable=True)                        # o que o jogador fez
+    graded_at = Column(DateTime(timezone=True), nullable=True)
