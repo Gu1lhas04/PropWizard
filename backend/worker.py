@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 
-import config  # noqa: F401  (carrega o .env)
+import config  # carrega o .env
 import jobs
 from cache import cache_set, release_lock, run_once_per, try_lock
 from logging_setup import setup_logging
@@ -60,9 +60,15 @@ def update_schedule() -> None:
 
 
 def refresh_props() -> None:
-    from scripts.fetch_props import run_props_scrape_job
     from services.history_tracking import record_prop_lines
-    run_props_scrape_job()
+    if config.PT_ODDS_URL:
+        # Linhas das casas de apostas (Leon, 22Bet, ...) via pt-odds-api
+        from services.bookmaker_props import run_bookmaker_props_job
+        _with_db(run_bookmaker_props_job)
+    elif run_once_per("covers_props", 30 * 60):
+        # scraper antigo do covers.com: pesado (um Chromium por jogo), no máximo de 30 em 30 min
+        from scripts.fetch_props import run_props_scrape_job
+        run_props_scrape_job()
     n = _with_db(record_prop_lines)
     logger.info("Histórico de linhas: %d prop(s) mudaram", n)
 
@@ -205,7 +211,7 @@ JOBS = {
     "refresh_gamelogs": (refresh_gamelogs,   60 * 60,   True,  50 * 60),
     "update_scores":    (update_scores,      60 * 60,   True,  50 * 60),
     "update_schedule":  (update_schedule,    6 * 3600,  True,  60 * 60),
-    "refresh_props":    (refresh_props,      30 * 60,   False, 25 * 60),
+    "refresh_props":    (refresh_props,      10 * 60,   False, 9 * 60),
     "nba_requests":     (process_nba_requests, 3,       True,  5 * 60),
     "refresh_tracking": (refresh_tracking,   4 * 3600,  True,  30 * 60),
     "track_injuries":   (track_injuries,     5 * 60,    True,  4 * 60),

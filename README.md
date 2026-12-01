@@ -133,6 +133,7 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | `NBA_SEASON` | Optional override (e.g. `2025-26`); by default computed from the date |
 | `LOG_LEVEL` | Logging level (default `INFO`) |
 | `NBA_PROXY_URL` | Optional residential proxy for stats.nba.com (worker in the cloud) |
+| `PT_ODDS_URL` | URL of pt-odds-api (bookmaker scrapers), source of the NBA prop lines. Empty = old covers.com scraper |
 | `VITE_API_URL` | Frontend → API base URL (`frontend/.env`) |
 
 ## ⏱️ Worker jobs
