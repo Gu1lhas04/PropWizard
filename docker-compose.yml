@@ -65,6 +65,9 @@ services:
     container_name: worker
     restart: always
     command: python worker.py
+    # o pt-odds-api corre no PC (fora do Docker); com os DNS fixos abaixo este nome só existe assim
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     env_file:
       - .env
     environment:
