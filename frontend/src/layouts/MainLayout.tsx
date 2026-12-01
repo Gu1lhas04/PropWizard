@@ -69,14 +69,14 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
             boxShadow: "var(--pw-glow)",
           }}
         >
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <SearchBarWithResults />
           </div>
 
           {/* Ligas e classificação */}
           <button
             onClick={() => navigate("/ligas")}
-            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer"
+            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer hidden md:inline-flex"
             style={{ backgroundColor: "var(--pw-accent-soft)", color: "var(--pw-accent)" }}
             title="Ligas"
             aria-label="Ligas"
@@ -87,7 +87,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           {/* Alertas (Telegram) */}
           <button
             onClick={() => navigate("/alertas")}
-            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer"
+            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer hidden md:inline-flex"
             style={{ backgroundColor: "var(--pw-accent-soft)", color: "var(--pw-accent)" }}
             title="Alertas"
             aria-label="Alertas"
@@ -98,7 +98,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
           {/* Theme Toggle */}
           <button
             onClick={toggleTheme}
-            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer"
+            className="ml-3 p-2 rounded-lg transition-colors duration-200 cursor-pointer hidden md:inline-flex"
             style={{
               backgroundColor: "var(--pw-accent-soft)",
               color: "var(--pw-accent)",
@@ -110,7 +110,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
           {/* Wallet Balance Display */}
           <div
-            className="ml-3 flex items-center gap-2 px-4 py-2 rounded-full transition-colors duration-300"
+            className="ml-3 shrink-0 whitespace-nowrap flex items-center gap-2 px-3 md:px-4 py-2 rounded-full transition-colors duration-300"
             style={{
               backgroundColor: "var(--pw-wallet-bg)",
               border: "1px solid var(--pw-wallet-border)",
@@ -134,11 +134,11 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         <MobileAppPromo />
       </div>
 
-      {/* Floating Sweat Station Button */}
+      {/* Floating Sweat Station Button (no telemóvel, por cima da barra de baixo) */}
       {activeBets.length > 0 && (
         <button
           onClick={toggleSweat}
-          className="fixed bottom-22 right-6 z-30 rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+          className="fixed bottom-44 right-5 md:bottom-22 md:right-6 z-30 rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
           style={{
             backgroundColor: "var(--pw-surface-alt)",
             color: "var(--pw-accent)",
@@ -159,7 +159,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       {/* Floating Bet Slip Button */}
       <button
         onClick={toggleSlip}
-        className="fixed bottom-6 right-6 z-30 rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+        className="fixed bottom-28 right-5 md:bottom-6 md:right-6 z-30 rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
         style={{
           backgroundColor: "var(--pw-accent)",
           color: "var(--pw-accent-text)",

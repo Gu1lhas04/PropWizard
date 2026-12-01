@@ -35,7 +35,7 @@ export default function InstallPrompt() {
 
   return (
     <div
-      className="md:hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-40 w-[92%] max-w-md rounded-2xl border shadow-xl px-4 py-3 flex items-center gap-3"
+      className="md:hidden fixed left-1/2 -translate-x-1/2 top-20 z-40 w-[92%] max-w-md rounded-2xl border shadow-xl px-4 py-3 flex items-center gap-3"
       style={{ backgroundColor: "var(--pw-surface)", borderColor: "var(--pw-border)" }}
     >
       <img src="/icons/icon-192.png" alt="" className="w-10 h-10 rounded-xl shrink-0" />
