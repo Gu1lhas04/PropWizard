@@ -239,3 +239,22 @@ class DvpResponse(BaseModel):
     position: Literal["PG", "SG", "SF", "PF", "C", "G", "F"]
     coverage: float
     teams: list[DvpRow]
+
+
+# ── Alertas no Telegram ─────────────────────────────────────────────────────
+class TelegramPrefs(BaseModel):
+    bets: bool = True             # aposta corrigida (ganha/perdida/anulada)
+    lineups: bool = False         # cinco inicial confirmado (Rotowire)
+    prop_injuries: bool = True    # (Premium) jogador com props hoje passou a OUT
+
+
+class TelegramStatus(BaseModel):
+    available: bool               # o bot está configurado no servidor
+    linked: bool
+    bot_username: Optional[str]
+    premium: bool
+    prefs: TelegramPrefs
+
+
+class TelegramLinkResponse(BaseModel):
+    url: str

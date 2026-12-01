@@ -15,6 +15,7 @@ import RankingsPage from "@/pages/RankingsPage";
 import BetHistoryPage from "@/pages/BetHistoryPage";
 import PremiumPage from "@/pages/PremiumPage";
 import PremiumSuccessPage from "@/pages/PremiumSuccessPage";
+import AlertsPage from "@/pages/AlertsPage";
 
 export default function AppRoutes() {
   return (
@@ -84,6 +85,17 @@ export default function AppRoutes() {
             <ProtectedRoute>
               <MainLayout>
                 <PropsAnalysisPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/alertas"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <AlertsPage />
               </MainLayout>
             </ProtectedRoute>
           }

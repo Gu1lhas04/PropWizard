@@ -441,3 +441,5 @@ export type BookOffer = Schemas["BookOffer"];
 export type LineMovement = Schemas["LineMovement"];
 export type LinePoint = Schemas["LinePoint"];
 export type BlowoutInfo = Schemas["BlowoutInfo"];
+export type TelegramStatus = Schemas["TelegramStatus"];
+export type TelegramPrefs = Schemas["TelegramPrefs"];
