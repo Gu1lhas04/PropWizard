@@ -232,7 +232,7 @@ def get_props_analysis(
             opponent_dvp=_safe_dvp(dvp, player, ng_data["opponent_team_id"] if ng_data else None, market_key),
         ))
 
-    results.sort(key=lambda x: x.hit_rate, reverse=True)
+    results.sort(key=lambda x: (-x.hit_rate, x.player_id, x.market_key))
     cache_set(cache_key, [r.model_dump() for r in results], ANALYSIS_CACHE_TTL)
     return results
 
