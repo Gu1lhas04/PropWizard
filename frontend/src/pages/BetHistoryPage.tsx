@@ -13,6 +13,8 @@ import {
 } from "recharts";
 import { motion } from "framer-motion";
 import { FiTrendingUp, FiTrendingDown, FiClock, FiTarget, FiDollarSign, FiPercent } from "react-icons/fi";
+import { ShareBetButton } from "../components/ShareBetButton";
+import type { ShareBet } from "../lib/shareBetImage";
 
 interface BetItem {
     player_name: string;
@@ -25,6 +27,8 @@ interface BetItem {
     selection: string;
     odds: number;
     game_date?: string;
+    game_time?: string | null;
+    is_home?: boolean | null;
     result?: string | null;
 }
 
@@ -39,6 +43,26 @@ interface Bet {
 }
 
 type StatusFilter = "ALL" | "PENDING" | "WON" | "LOST";
+
+/** A aposta do histórico no formato da imagem para partilhar (só odds, sem valores). */
+function toShareBet(bet: Bet): ShareBet {
+    return {
+        total_odds: bet.odds,
+        status: (["WON", "LOST", "CANCELLED"].includes(bet.status) ? bet.status : "PENDING") as ShareBet["status"],
+        selections: bet.items.map((item) => ({
+            player_name: item.player_name,
+            player_image: item.player_image,
+            stat: item.stat,
+            line: item.line,
+            selection: item.selection === "UNDER" ? "UNDER" : "OVER",
+            odds: item.odds,
+            result: item.result,
+            opponent: item.opponent,
+            is_home: item.is_home,
+            game_time: item.game_time ?? item.game_date?.slice(0, 10),
+        })),
+    };
+}
 
 export default function BetHistoryPage() {
     const { data, isLoading: loading } = useBetHistory();
@@ -324,6 +348,8 @@ export default function BetHistoryPage() {
                                             </span>
                                         )}
                                     </div>
+                                    <div className="flex items-center gap-3">
+                                        {bet.status !== "CANCELLED" && <ShareBetButton bet={toShareBet(bet)} />}
                                     <div className="text-right">
                                         <div className="text-sm font-semibold flex items-center gap-1">
                                             <span style={{ color: "var(--pw-text)" }}>€{bet.wager.toFixed(2)}</span>
@@ -335,6 +361,7 @@ export default function BetHistoryPage() {
                                                 €{bet.payout.toFixed(2)}
                                             </span>
                                         </div>
+                                    </div>
                                     </div>
                                 </div>
 

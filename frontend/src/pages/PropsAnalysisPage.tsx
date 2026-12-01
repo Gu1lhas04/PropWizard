@@ -40,6 +40,7 @@ interface PropAnalysis {
     opponent_team_id: number | null;
     opponent_image: string | null;
     game_date: string | null;
+    game_datetime?: string | null;
     game_id: string | null;
     is_home: boolean | null;
     opponent_dvp?: DvpInfo | null;
@@ -137,6 +138,7 @@ export default function PropsAnalysisPage() {
             opponent_team_id: prop.opponent_team_id ?? null,
             opponent_image: prop.opponent_image,
             game_date: prop.game_date,
+            game_datetime: prop.game_datetime ?? null,
             game_id: prop.game_id ?? null,
             is_home: prop.is_home,
         };

@@ -484,6 +484,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                               opponent_team_id: data?.next_game?.opponent_team_id ?? null,
                               opponent_image: data?.next_game?.opponent_image ?? null,
                               game_date: data?.next_game?.game_date ?? null,
+                              game_datetime: data?.next_game?.game_datetime ?? null,
                               game_id: data?.next_game?.game_id ?? null,
                               is_home: data?.next_game?.is_home ?? null,
                             });
@@ -523,6 +524,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                               opponent_team_id: data?.next_game?.opponent_team_id ?? null,
                               opponent_image: data?.next_game?.opponent_image ?? null,
                               game_date: data?.next_game?.game_date ?? null,
+                              game_datetime: data?.next_game?.game_datetime ?? null,
                               game_id: data?.next_game?.game_id ?? null,
                               is_home: data?.next_game?.is_home ?? null,
                             });

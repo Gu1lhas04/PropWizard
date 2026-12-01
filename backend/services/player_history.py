@@ -100,6 +100,7 @@ def player_history(
                 "opponent_abbr": opp_abbr,
                 "opponent_image": opp.image if opp else None,
                 "game_date": ng.game_date.strftime("%Y-%m-%d") if ng.game_date else None,
+                "game_datetime": ng.game_date.isoformat() if ng.game_date else None,
                 "game_id": ng.nba_game_id or str(ng.id),
                 "is_home": is_home,
             }

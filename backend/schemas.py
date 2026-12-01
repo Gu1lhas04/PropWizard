@@ -49,6 +49,9 @@ class BetHistoryItem(BaseModel):
     result: Optional[str]
     game_date: Optional[str]
     game_id: Optional[str]
+    # hora real do jogo (ISO, com fuso) e se o jogador joga em casa
+    game_time: Optional[str] = None
+    is_home: Optional[bool] = None
 
 
 class BetHistoryEntry(BaseModel):
@@ -153,6 +156,7 @@ class NextGameOut(BaseModel):
     opponent_abbr: Optional[str]
     opponent_image: Optional[str]
     game_date: Optional[str]
+    game_datetime: Optional[str] = None   # ISO com hora (para mostrar a hora local)
     game_id: str
     is_home: bool
 

@@ -6,6 +6,8 @@
    {
     "game_date": "2026-01-15T00:00:00",
     "game_id": "0022600010",
+    "game_time": "2026-01-15T00:00:00",
+    "is_home": true,
     "line": 24.5,
     "matchup": null,
     "odds": 1.85,
@@ -24,6 +26,8 @@
    {
     "game_date": "2025-12-03T00:00:00",
     "game_id": null,
+    "game_time": null,
+    "is_home": null,
     "line": 27.5,
     "matchup": null,
     "odds": 1.9,

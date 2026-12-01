@@ -1,14 +1,26 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiX, FiTrash2, FiCheck, FiAlertCircle } from "react-icons/fi";
 import { useBetSlip } from "@/context/BetSlipContext";
 import { useWallet } from "@/context/WalletContext";
+import { ShareBetButton } from "./ShareBetButton";
+import type { ShareBet } from "../lib/shareBetImage";
 
 export default function BetSlip() {
   const { items, isOpen, setOpen, removeItem, clearSlip, totalOdds } = useBetSlip();
   const { placeBet, balance } = useWallet();
   const [stake, setStake] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
+  // aposta acabada de fazer, para o botão de partilhar (o boletim esvazia-se)
+  const [placed, setPlaced] = useState<ShareBet | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Ao fechar o boletim (também à mão, depois de partilhar), limpar a confirmação.
+  if (!isOpen && placed) {
+    setShowSuccess(false);
+    setPlaced(null);
+    setStake("");
+  }
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -29,12 +41,28 @@ export default function BetSlip() {
     setIsProcessing(false);
 
     if (success) {
+      setPlaced({
+        total_odds: totalOdds,
+        status: "PENDING",
+        selections: items.map((i) => ({
+          player_name: i.player_name,
+          player_image: i.player_image,
+          stat: i.stat_label,
+          line: i.line,
+          selection: i.selection === "under" ? "UNDER" : "OVER",
+          odds: i.odds,
+          opponent: i.opponent_team,
+          is_home: i.is_home,
+          game_time: i.game_datetime ?? i.game_date,
+        })),
+      });
       setShowSuccess(true);
-      setTimeout(() => {
+      closeTimer.current = setTimeout(() => {
         setStake("");
         setShowSuccess(false);
+        setPlaced(null);
         setOpen(false);
-      }, 1500);
+      }, 4000);
     }
   };
 
@@ -103,6 +131,16 @@ export default function BetSlip() {
               >
                 <FiCheck className="w-5 h-5" />
                 Aposta registada!
+                {placed && (
+                  <span
+                    onClickCapture={() => {
+                      // quem vai partilhar não quer que o boletim feche a meio
+                      if (closeTimer.current) clearTimeout(closeTimer.current);
+                    }}
+                  >
+                    <ShareBetButton bet={placed} className="ml-2" />
+                  </span>
+                )}
               </div>
             )}
             {errorMsg && (

@@ -148,6 +148,7 @@
  ],
  "next_game": {
   "game_date": "2099-01-01",
+  "game_datetime": "2099-01-01T00:00:00",
   "game_id": "0022699999",
   "is_home": false,
   "opponent_abbr": "BOS",
