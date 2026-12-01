@@ -3,7 +3,8 @@
  *
  * Desenhada à mão num <canvas>, sem bibliotecas: assim controlamos o aspeto e
  * uma foto de jogador que não deixe ser usada no canvas (CORS) só passa a
- * iniciais em vez de estragar a imagem toda. Mostra só as odds, nunca valores.
+ * iniciais em vez de estragar a imagem toda. Mostra só as odds, nunca valores,
+ * e não tem rodapé.
  */
 import logoUrl from "../assets/logo.png";
 
@@ -225,13 +226,6 @@ export async function renderBetImage(bet: ShareBet): Promise<Blob> {
   ctx.font = "900 120px system-ui, sans-serif";
   ctx.fillText(bet.total_odds.toFixed(2), W / 2, totalTop + 175);
 
-  // Rodapé
-  ctx.fillStyle = C.muted;
-  ctx.font = "500 34px system-ui, sans-serif";
-  ctx.fillText("Apostas simuladas · sem dinheiro real", W / 2, H - 170);
-  ctx.fillStyle = C.accent;
-  ctx.font = "700 38px system-ui, sans-serif";
-  ctx.fillText(window.location.host, W / 2, H - 110);
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("canvas vazio"))), "image/png"),
