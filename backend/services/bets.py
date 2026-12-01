@@ -100,6 +100,16 @@ def place_bet(db: Session, user: User, bet_data) -> dict:
     return {"message": "Bet placed successfully", "new_balance": wallet.balance, "bet_id": new_bet.id}
 
 
+def _game_context(game, player) -> dict:
+    """Hora do jogo e se o jogador joga em casa (para a imagem de partilha)."""
+    if game is None or game.game_date is None:
+        return {"game_time": None, "is_home": None}
+    is_home = None
+    if player is not None and player.team_id:
+        is_home = game.home_team_id == player.team_id
+    return {"game_time": game.game_date.isoformat(), "is_home": is_home}
+
+
 def bet_history(db: Session, user: User) -> list:
     from sqlalchemy.orm import joinedload
 
@@ -124,6 +134,12 @@ def bet_history(db: Session, user: User) -> list:
             p.id: p
             for p in db.query(Player).options(joinedload(Player.team)).filter(Player.id.in_(all_player_ids)).all()
         }
+
+    # Jogos das seleções: hora real e casa/fora
+    bet_game_ids = {item.game_id for bet in bets for item in bet.items if item.game_id}
+    games_by_id: dict = {}
+    if bet_game_ids:
+        games_by_id = {g.nba_game_id: g for g in db.query(Game).filter(Game.nba_game_id.in_(bet_game_ids)).all()}
 
     opp_teams: dict = {}
     if all_opp_team_ids:
@@ -176,6 +192,7 @@ def bet_history(db: Session, user: User) -> list:
                 "result": item.result,
                 "game_date": item.game_date.isoformat() if item.game_date else None,
                 "game_id": item.game_id,
+                **_game_context(games_by_id.get(item.game_id), player),
             })
 
         history.append({

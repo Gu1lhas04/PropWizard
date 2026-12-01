@@ -51,6 +51,9 @@ export default function BetSlip() {
           line: i.line,
           selection: i.selection === "under" ? "UNDER" : "OVER",
           odds: i.odds,
+          opponent: i.opponent_team,
+          is_home: i.is_home,
+          game_time: i.game_datetime ?? i.game_date,
         })),
       });
       setShowSuccess(true);

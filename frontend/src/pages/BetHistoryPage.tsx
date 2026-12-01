@@ -27,6 +27,8 @@ interface BetItem {
     selection: string;
     odds: number;
     game_date?: string;
+    game_time?: string | null;
+    is_home?: boolean | null;
     result?: string | null;
 }
 
@@ -55,6 +57,9 @@ function toShareBet(bet: Bet): ShareBet {
             selection: item.selection === "UNDER" ? "UNDER" : "OVER",
             odds: item.odds,
             result: item.result,
+            opponent: item.opponent,
+            is_home: item.is_home,
+            game_time: item.game_time ?? item.game_date?.slice(0, 10),
         })),
     };
 }

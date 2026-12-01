@@ -16,6 +16,9 @@ export interface ShareSelection {
   selection: "OVER" | "UNDER";
   odds: number;
   result?: string | null;    // WON / LOST / VOID (apostas já corrigidas)
+  opponent?: string | null;  // equipa adversária
+  is_home?: boolean | null;  // true → "vs", false → "@"
+  game_time?: string | null; // ISO com hora, ou só a data (YYYY-MM-DD)
 }
 
 export interface ShareBet {
@@ -27,7 +30,7 @@ export interface ShareBet {
 const W = 1080;
 const H = 1920;
 const PAD = 80;
-const MAX_ROWS = 6;
+const MAX_ROWS = 4; // mais do que isto não cabe em 1920px (o resto vai em "+ N seleções")
 
 const C = {
   bgTop: "#0d1020",
@@ -74,6 +77,24 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
   let t = text;
   while (t.length > 1 && ctx.measureText(t + "…").width > maxWidth) t = t.slice(0, -1);
   return t + "…";
+}
+
+const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** "vs Boston Celtics · ter 02/12 · 01:30" (hora local de quem partilha). */
+export function gameLine(s: ShareSelection): string {
+  const parts: string[] = [];
+  if (s.opponent && s.opponent !== "N/A") parts.push(`${s.is_home === false ? "@" : "vs"} ${s.opponent}`);
+  if (s.game_time) {
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(s.game_time);
+    const d = new Date(dateOnly ? `${s.game_time}T12:00:00` : s.game_time);
+    if (!isNaN(d.getTime())) {
+      const day = `${WEEKDAYS[d.getDay()]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`;
+      parts.push(dateOnly ? day : `${day} · ${pad2(d.getHours())}:${pad2(d.getMinutes())}`);
+    }
+  }
+  return parts.join(" · ");
 }
 
 function initials(name: string): string {
@@ -139,7 +160,7 @@ export async function renderBetImage(bet: ShareBet): Promise<Blob> {
 
   // Bloco do meio (tipo + seleções + odd total), centrado na vertical entre
   // o cabeçalho e o rodapé, para não ficar um vazio com poucas seleções.
-  const rowH = 190;
+  const rowH = 230;
   const gap = 28;
   const extraRow = bet.selections.length > rows.length ? 70 : 0;
   const blockH = 100 + rows.length * (rowH + gap) + extraRow + 40 + 260;
@@ -182,17 +203,25 @@ export async function renderBetImage(bet: ShareBet): Promise<Blob> {
     ctx.textAlign = "left";
     ctx.fillStyle = C.text;
     ctx.font = "700 46px system-ui, sans-serif";
-    ctx.fillText(fitText(ctx, s.player_name, W - PAD * 2 - 195 - oddsW - 20), textX, top + 70);
+    ctx.fillText(fitText(ctx, s.player_name, W - PAD * 2 - 195 - oddsW - 20), textX, top + 62);
 
     const pick = `${s.selection === "OVER" ? "Over" : "Under"} ${s.line} ${s.stat}`;
     ctx.font = "700 40px system-ui, sans-serif";
     ctx.fillStyle = s.selection === "OVER" ? C.green : C.red;
-    ctx.fillText(pick, textX, top + 130);
+    ctx.fillText(pick, textX, top + 118);
     if (s.result === "WON" || s.result === "LOST" || s.result === "VOID") {
       const w = ctx.measureText(pick).width;
       ctx.font = "800 40px system-ui, sans-serif";
       ctx.fillStyle = s.result === "WON" ? C.green : s.result === "LOST" ? C.red : C.muted;
-      ctx.fillText(s.result === "WON" ? "✓" : s.result === "LOST" ? "✗" : "anulada", textX + w + 20, top + 130);
+      ctx.fillText(s.result === "WON" ? "✓" : s.result === "LOST" ? "✗" : "anulada", textX + w + 20, top + 118);
+    }
+
+    const game = gameLine(s);
+    if (game) {
+      ctx.font = "500 32px system-ui, sans-serif";
+      ctx.fillStyle = C.muted;
+      // por baixo das odds: pode usar a largura toda do cartão
+      ctx.fillText(fitText(ctx, game, W - PAD - 40 - textX), textX, top + 174);
     }
 
     ctx.textAlign = "right";

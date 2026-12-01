@@ -14,6 +14,7 @@ export interface BetSlipItem {
   opponent_team_id: number | null;
   opponent_image: string | null;
   game_date: string | null;
+  game_datetime?: string | null;   // ISO com hora (para a imagem de partilha)
   is_home: boolean | null;
   game_id: string | null;
 }

@@ -1064,6 +1064,10 @@ export interface components {
             game_date: string | null;
             /** Game Id */
             game_id: string | null;
+            /** Game Time */
+            game_time?: string | null;
+            /** Is Home */
+            is_home?: boolean | null;
         };
         /** BetItemSchema */
         BetItemSchema: {
@@ -1290,6 +1294,8 @@ export interface components {
             opponent_image: string | null;
             /** Game Date */
             game_date: string | null;
+            /** Game Datetime */
+            game_datetime?: string | null;
             /** Game Id */
             game_id: string;
             /** Is Home */
