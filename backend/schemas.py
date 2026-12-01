@@ -121,6 +121,18 @@ class BlowoutInfo(BaseModel):
     blowout_games: int
 
 
+class Projection(BaseModel):
+    """Projeção própria: minutos previstos × produção por minuto × fator do adversário."""
+    value: float                      # valor projetado da estatística
+    minutes: float                    # minutos previstos (já com o risco de goleada)
+    opp_factor: float                 # 1.05 = o adversário concede 5% acima da média (já atenuado)
+    edge: Optional[float]             # projeção − linha
+    p_over: Optional[float]           # probabilidade estimada de over (0–1)
+    p_under: Optional[float]
+    ev_over: Optional[float]          # valor esperado por unidade à melhor odd (0.12 = +12%)
+    ev_under: Optional[float]
+
+
 class LinePoint(BaseModel):
     """Linha e odds de uma prop num momento (prop_line_history)."""
     at: str
@@ -149,6 +161,7 @@ class PropLineOut(BaseModel):
     offers: list[BookOffer] = []
     movement: Optional[LineMovement] = None
     history: list[LinePoint] = []
+    projection: Optional[Projection] = None
 
 
 class NextGameOut(BaseModel):

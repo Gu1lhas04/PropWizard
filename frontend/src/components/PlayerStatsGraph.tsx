@@ -10,6 +10,8 @@ import { DvpBadge } from "./DvpBadge";
 import { OddsCompareTable } from "./OddsCompare";
 import { BookLogo } from "./BookLogo";
 import { LineMovementChart } from "./LineMovement";
+import { EvBadge } from "./ProjectionBadge";
+import { bestEv, projectionTitle } from "../lib/projection";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/context/UserContext";
 import {
@@ -448,6 +450,25 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                   >
                     ↺ Restaurar odds originais
                   </button>
+                )}
+                {propLine.projection && (
+                  <div className="mb-4 rounded-lg px-3 py-2 text-sm flex flex-wrap items-center gap-x-3 gap-y-1"
+                       style={{ backgroundColor: "var(--pw-surface-alt)" }} title={projectionTitle(propLine.projection)}>
+                    <span className="text-gray-500">Projeção</span>
+                    <span className="font-bold">{propLine.projection.value}</span>
+                    {propLine.projection.edge != null && (
+                      <span className="text-xs font-semibold"
+                            style={{ color: propLine.projection.edge >= 0 ? "var(--pw-green-text)" : "var(--pw-red-text)" }}>
+                        {propLine.projection.edge > 0 ? "+" : ""}{propLine.projection.edge} vs linha
+                      </span>
+                    )}
+                    {propLine.projection.p_over != null && (
+                      <span className="text-xs text-gray-500">
+                        P(over) {Math.round(propLine.projection.p_over * 100)}%
+                      </span>
+                    )}
+                    {(() => { const ev = bestEv(propLine.projection); return ev ? <EvBadge side={ev.side} ev={ev.ev} /> : null; })()}
+                  </div>
                 )}
                 <LineMovementChart history={propLine.history} movement={propLine.movement} />
                 {propLine.offers.length > 0 && (

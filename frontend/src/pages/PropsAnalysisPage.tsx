@@ -1,5 +1,6 @@
 import { usePropsAnalysis, useTeams } from "../api/queries";
-import type { BlowoutInfo, BookOffer, DvpInfo, LineMovement } from "../api/types";
+import type { BlowoutInfo, BookOffer, DvpInfo, LineMovement, Projection } from "../api/types";
+import { ProjectionCell } from "../components/ProjectionBadge";
 import { BlowoutBadge } from "../components/BlowoutBadge";
 import { LineMoveBadge, OddsMoveArrow } from "../components/LineMovement";
 import { OddsCompareButton } from "../components/OddsCompare";
@@ -35,6 +36,7 @@ interface PropAnalysis {
     offers?: BookOffer[];
     movement?: LineMovement | null;
     blowout?: BlowoutInfo | null;
+    projection?: Projection | null;
     is_sample?: boolean;
     opponent_team: string | null;
     opponent_team_id: number | null;
@@ -427,14 +429,14 @@ export default function PropsAnalysisPage() {
                                     <table className="w-full">
                                         <thead style={{ backgroundColor: "var(--pw-surface-alt)", borderTop: "1px solid var(--pw-border)" }}>
                                             <tr>
-                                                {["Jogador", "Stat", "Line", "Media", "Over Rate", "Under Rate", "Over", "Under", "Apostar"].map((header, i) => (
+                                                {["Jogador", "Stat", "Line", "Media", "Proj.", "Over Rate", "Under Rate", "Over", "Under", "Apostar"].map((header, i) => (
                                                     <th
                                                         key={header}
                                                         className={`px-4 py-3 text-xs font-medium uppercase tracking-wider ${
                                                             i === 0 ? "px-6 text-left" :
                                                             i === 1 ? "text-left" :
-                                                            (i === 4 || i === 5) ? "text-center min-w-[130px]" :
-                                                            i === 8 ? "px-3 text-center" : "text-center"
+                                                            (i === 5 || i === 6) ? "text-center min-w-[130px]" :
+                                                            i === 9 ? "px-3 text-center" : "text-center"
                                                         }`}
                                                         style={{ color: "var(--pw-text-muted)" }}
                                                     >
@@ -488,6 +490,10 @@ export default function PropsAnalysisPage() {
                                                     {/* Avg */}
                                                     <td className="px-4 py-3 text-center font-semibold" style={{ color: "var(--pw-text)" }}>
                                                         {prop.total_games > 0 ? prop.player_avg : <span style={{ color: "var(--pw-text-muted)" }}>N/A</span>}
+                                                    </td>
+                                                    {/* Projeção */}
+                                                    <td className="px-3 py-3 text-center">
+                                                        <ProjectionCell projection={prop.projection} />
                                                     </td>
                                                     {/* Over Rate */}
                                                     <td className="px-4 py-3">

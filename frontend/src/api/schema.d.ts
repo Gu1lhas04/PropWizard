@@ -1685,6 +1685,28 @@ export interface components {
             /** Fetching */
             fetching: boolean;
         };
+        /**
+         * Projection
+         * @description Projeção própria: minutos previstos × produção por minuto × fator do adversário.
+         */
+        Projection: {
+            /** Value */
+            value: number;
+            /** Minutes */
+            minutes: number;
+            /** Opp Factor */
+            opp_factor: number;
+            /** Edge */
+            edge: number | null;
+            /** P Over */
+            p_over: number | null;
+            /** P Under */
+            p_under: number | null;
+            /** Ev Over */
+            ev_over: number | null;
+            /** Ev Under */
+            ev_under: number | null;
+        };
         /** PropAnalysis */
         PropAnalysis: {
             /** Player Id */
@@ -1732,6 +1754,7 @@ export interface components {
             offers: components["schemas"]["BookOffer"][];
             movement?: components["schemas"]["LineMovement"] | null;
             blowout?: components["schemas"]["BlowoutInfo"] | null;
+            projection?: components["schemas"]["Projection"] | null;
             /**
              * Is Sample
              * @default false
@@ -1776,6 +1799,7 @@ export interface components {
              * @default []
              */
             history: components["schemas"]["LinePoint"][];
+            projection?: components["schemas"]["Projection"] | null;
         };
         /** StandingRow */
         StandingRow: {

@@ -316,6 +316,19 @@ class DvpLookup:
             self._by_position[position] = defense_vs_position(self.db, position)
         return self._by_position[position]
 
+    def opponent_factor_inputs(self, player: Player | None, opponent_team_id: int | None,
+                               market_key: str) -> tuple[float, float] | None:
+        """(o que o adversário concede à posição neste mercado, média da liga), para a projeção."""
+        position = dvp_position_for(player)
+        components = MARKET_TO_DVP.get(market_key)
+        if not position or not components or not opponent_team_id:
+            return None
+        rows = self._data(position)["teams"]
+        values = {row["team"]["id"]: sum(row[c] for c in components) for row in rows}
+        if opponent_team_id not in values or not values:
+            return None
+        return values[opponent_team_id], sum(values.values()) / len(values)
+
     def for_prop(self, player: Player | None, opponent_team_id: int | None, market_key: str) -> dict | None:
         position = dvp_position_for(player)
         components = MARKET_TO_DVP.get(market_key)
