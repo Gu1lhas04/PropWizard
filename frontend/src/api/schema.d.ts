@@ -1076,6 +1076,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profile/username": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Username */
+        put: operations["set_username_profile_username_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Leaderboard
+         * @description Top 50 por lucro (só quem tem nome público) e a tua posição.
+         */
+        get: operations["get_leaderboard_leaderboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Leagues */
+        get: operations["list_leagues_leagues_get"];
+        put?: never;
+        /** Create League */
+        post: operations["create_league_leagues_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leagues/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join League */
+        post: operations["join_league_leagues_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leagues/{league_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get League */
+        get: operations["get_league_leagues__league_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/leagues/{league_id}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Leave League */
+        delete: operations["leave_league_leagues__league_id__membership_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1201,6 +1307,11 @@ export interface components {
             /** Plan */
             plan: string;
         };
+        /** CreateLeagueRequest */
+        CreateLeagueRequest: {
+            /** Name */
+            name: string;
+        };
         /**
          * DvpInfo
          * @description Lugar do adversário no ranking do que concede à posição do jogador.
@@ -1308,6 +1419,70 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** JoinLeagueRequest */
+        JoinLeagueRequest: {
+            /** Code */
+            code: string;
+        };
+        /** LeaderRow */
+        LeaderRow: {
+            /** Rank */
+            rank: number;
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+            /** Bets */
+            bets: number;
+            /** Won */
+            won: number;
+            /** Profit */
+            profit: number;
+            /** Roi */
+            roi: number;
+            /** Is Me */
+            is_me: boolean;
+        };
+        /** LeaderboardResponse */
+        LeaderboardResponse: {
+            /** Period */
+            period: string;
+            /** Rows */
+            rows: components["schemas"]["LeaderRow"][];
+            me: components["schemas"]["LeaderRow"] | null;
+            /** Total */
+            total: number;
+        };
+        /** LeagueDetail */
+        LeagueDetail: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Code */
+            code: string;
+            /** Members */
+            members: number;
+            /** Is Owner */
+            is_owner: boolean;
+            /** Period */
+            period: string;
+            /** Rows */
+            rows: components["schemas"]["LeaderRow"][];
+        };
+        /** LeagueSummary */
+        LeagueSummary: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Code */
+            code: string;
+            /** Members */
+            members: number;
+            /** Is Owner */
+            is_owner: boolean;
+        };
         /**
          * LineMovement
          * @description Linha de abertura vs agora (desde a manhã a seguir ao último jogo).
@@ -1353,6 +1528,8 @@ export interface components {
             subscription_tier: "free" | "premium";
             /** Subscription Expires At */
             subscription_expires_at: string | null;
+            /** Username */
+            username?: string | null;
         };
         /** NextGameOut */
         NextGameOut: {
@@ -1635,6 +1812,11 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** UsernameRequest */
+        UsernameRequest: {
+            /** Username */
+            username: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3270,6 +3452,218 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TelegramStatus"];
+                };
+            };
+        };
+    };
+    set_username_profile_username_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsernameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_leaderboard_leaderboard_get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaderboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_leagues_leagues_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueSummary"][];
+                };
+            };
+        };
+    };
+    create_league_leagues_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLeagueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    join_league_leagues_join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinLeagueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_league_leagues__league_id__get: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path: {
+                league_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_league_leagues__league_id__membership_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                league_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

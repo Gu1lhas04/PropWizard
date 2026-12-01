@@ -19,6 +19,7 @@ class MeResponse(BaseModel):
     email: str
     subscription_tier: Literal["free", "premium"]
     subscription_expires_at: Optional[str]
+    username: Optional[str] = None
 
 
 class BalanceResponse(BaseModel):
@@ -258,3 +259,47 @@ class TelegramStatus(BaseModel):
 
 class TelegramLinkResponse(BaseModel):
     url: str
+
+
+# ── Classificação e ligas ───────────────────────────────────────────────────
+class UsernameRequest(BaseModel):
+    username: str
+
+
+class LeaderRow(BaseModel):
+    rank: int
+    user_id: int
+    username: str
+    bets: int          # apostas decididas (ganhas + perdidas) no período
+    won: int
+    profit: float      # € virtuais
+    roi: float         # lucro / apostado, em %
+    is_me: bool
+
+
+class LeaderboardResponse(BaseModel):
+    period: str
+    rows: list[LeaderRow]
+    me: Optional[LeaderRow]
+    total: int
+
+
+class LeagueSummary(BaseModel):
+    id: int
+    name: str
+    code: str
+    members: int
+    is_owner: bool
+
+
+class LeagueDetail(LeagueSummary):
+    period: str
+    rows: list[LeaderRow]
+
+
+class CreateLeagueRequest(BaseModel):
+    name: str
+
+
+class JoinLeagueRequest(BaseModel):
+    code: str

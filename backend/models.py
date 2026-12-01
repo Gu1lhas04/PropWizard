@@ -24,6 +24,9 @@ class User(Base):
     telegram_chat_id = Column(BigInteger, unique=True, nullable=True)
     telegram_alerts = Column(JSON, nullable=True)
 
+    # Nome público (classificação e ligas); sem ele o utilizador não aparece
+    username = Column(String(20), unique=True, nullable=True)
+
 
 class Team(Base):
     __tablename__ = "teams"
@@ -214,3 +217,23 @@ class PlayerStatusHistory(Base):
     is_starter = Column(Boolean, nullable=True)
     source = Column(String, nullable=False, default="rotowire")
     observed_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+
+class League(Base):
+    """Liga privada entre amigos: classificação só com os membros (entra-se com o código)."""
+    __tablename__ = "leagues"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(40), nullable=False)
+    code = Column(String(12), unique=True, nullable=False, index=True)
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class LeagueMember(Base):
+    __tablename__ = "league_members"
+
+    league_id = Column(Integer, ForeignKey("leagues.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True, index=True)
+    joined_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

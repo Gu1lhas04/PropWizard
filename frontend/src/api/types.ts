@@ -443,3 +443,7 @@ export type LinePoint = Schemas["LinePoint"];
 export type BlowoutInfo = Schemas["BlowoutInfo"];
 export type TelegramStatus = Schemas["TelegramStatus"];
 export type TelegramPrefs = Schemas["TelegramPrefs"];
+export type LeaderRow = Schemas["LeaderRow"];
+export type LeaderboardResponse = Schemas["LeaderboardResponse"];
+export type LeagueSummary = Schemas["LeagueSummary"];
+export type LeagueDetail = Schemas["LeagueDetail"];
