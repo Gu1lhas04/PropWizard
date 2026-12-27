@@ -1,8 +1,11 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from database import get_db
 from models import Player
-import logging
+from services.positions import position_of
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +31,7 @@ def get_all_players(
         result.append({
             "id": p.id,
             "name": p.name,
-            "position": p.position,
+            "position": position_of(p),
             "imageUrl": p.image,
             "team": p.team.name if p.team else None,
             "team_id": p.team.id if p.team else None,
@@ -54,7 +57,7 @@ def get_player(player_id: int, db: Session = Depends(get_db)):
         "age": player.age,
         "height_cm": player.height_cm,
         "weight_kg": player.weight_kg,
-        "position": player.position,
+        "position": position_of(player),
     }
 
 
@@ -74,7 +77,7 @@ def get_teammates(player_id: int, db: Session = Depends(get_db)):
     )
 
     # Fetch current lineups to get status
-    from services.lineups_scraper import scrape_nba_lineups, normalize_team_name
+    from services.lineups_scraper import normalize_team_name, scrape_nba_lineups
     
     # We try to get today's lineups. 
     # TODO: In the future, pass a date or check next game date. For now, assume "today/upcoming".
@@ -153,7 +156,7 @@ def get_teammates(player_id: int, db: Session = Depends(get_db)):
             "id": t.id,
             "name": t.name,
             "image": t.image,
-            "position": t.position,
+            "position": position_of(t),
             "status": status_info.get("status"),
             "play_percentage": status_info.get("play_percentage"),
             "is_starter": status_info.get("is_starter")

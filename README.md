@@ -19,7 +19,7 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 **Rankings**
 - Standings by conference (W-L, GB, home/away, last 10, streak)
 - Team defense: points, rebounds, assists and threes allowed per game, ranked
-- Defense vs position (PG/SG/SF/PF/C or G/F): what each team allows to each position
+- Defense vs position (PG/SG/SF/PF/C): what each team allows to each position. Positions come from the Rotowire lineups; players without one get an estimate from the NBA position and height
 
 **Props & betting (play money)**
 - Props analysis with hit rates over the last 10/20 games or the whole season (premium; free

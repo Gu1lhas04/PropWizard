@@ -28,12 +28,14 @@ def epoca(db):
     db.add(models.Game(nba_game_id="FUT", game_date=datetime(2099, 1, 1), status="8:00 pm ET",
                        home_team_id=LAL, visitor_team_id=GSW))
 
-    # jogadores: um SG e um PG dos Celtics (posição detalhada), um "Guard" sem detalhe, um "Center"
-    for pid, name, team, pos, detail in [
-        (1, "Base Celtics", BOS, "Guard", "PG"), (2, "Extremo Celtics", BOS, "Guard", "SG"),
-        (3, "Guard Sem Detalhe", GSW, "Guard", None), (4, "Poste Warriors", GSW, "Center", None),
+    # jogadores: um PG e um SG dos Celtics (posição da Rotowire), um "Guard" sem posição da
+    # Rotowire com 1,85 m (estimado PG) e um "Center"
+    for pid, name, team, pos, detail, height in [
+        (1, "Base Celtics", BOS, "Guard", "PG", 188), (2, "Extremo Celtics", BOS, "Guard", "SG", 196),
+        (3, "Guard Sem Detalhe", GSW, "Guard", None, 185), (4, "Poste Warriors", GSW, "Center", None, 213),
     ]:
-        db.add(models.Player(id=pid, name=name, team_id=team, position=pos, position_detail=detail))
+        db.add(models.Player(id=pid, name=name, team_id=team, position=pos, position_detail=detail,
+                             height_cm=height))
     db.flush()
 
     def log(pid, gid, opp, pts, reb, ast, fg3m=1):
@@ -45,7 +47,7 @@ def epoca(db):
         log(1, gid, "LAL", pg, 4, 9)
         log(2, gid, "LAL", sg, 5, 3, fg3m=4)
     log(2, "G4", "GSW", 10, 2, 1)             # SG dos Celtics contra os Warriors
-    log(3, "G3", "LAL", 28, 3, 6)             # Guard sem detalhe: conta para G, não para PG/SG
+    log(3, "G3", "LAL", 28, 3, 6)             # Guard de 1,85 m sem Rotowire: estimado PG
     log(4, "G3", "LAL", 12, 15, 2)            # Center (NBA) conta para C
     db.commit()
     return db
@@ -94,9 +96,9 @@ def test_dvp_grupo_g_usa_posicao_da_nba_sem_detalhe(epoca):
     assert rows["LAL"]["pts"] == round((38 + 55 + 28 + 27) / 4, 1)
 
 
-def test_dvp_pg_nao_conta_guard_sem_detalhe(epoca):
+def test_dvp_pg_conta_o_guard_estimado(epoca):
     rows = {r["team"]["abbr"]: r for r in rankings.defense_vs_position(epoca, "PG")["teams"]}
-    assert rows["LAL"]["games"] == 3                           # G3 (guard sem detalhe) fica de fora
+    assert rows["LAL"]["games"] == 4                           # G3: o guard de 1,85 m conta como PG
 
 
 def test_dvp_c_usa_center_da_nba(epoca):
@@ -147,10 +149,10 @@ def test_dvp_mercado_combinado(epoca):
     assert info["value"] == 28.0 and info["rank"] == 1
 
 
-def test_dvp_usa_grupo_da_nba_sem_posicao_detalhada(epoca):
-    guard = epoca.get(models.Player, 3)                  # "Guard" sem posição detalhada
+def test_dvp_estima_a_posicao_sem_rotowire(epoca):
+    guard = epoca.get(models.Player, 3)                  # "Guard" de 1,85 m sem posição da Rotowire
     info = rankings.DvpLookup(epoca).for_prop(guard, LAL, "player_points")
-    assert info["position"] == "G"
+    assert info["position"] == "PG"
 
 
 def test_dvp_sem_adversario_ou_mercado(epoca):
