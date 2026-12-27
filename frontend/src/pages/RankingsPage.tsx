@@ -89,18 +89,19 @@ function Card({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Th({ children, right = false }: { children: React.ReactNode; right?: boolean }) {
+// mobile=false: coluna escondida no telemóvel (as tabelas não cabiam)
+function Th({ children, right = false, mobile = true }: { children: React.ReactNode; right?: boolean; mobile?: boolean }) {
   return (
-    <th className={`px-3 py-2 text-xs font-semibold uppercase tracking-wide ${right ? "text-right" : "text-left"}`}
+    <th className={`px-2 sm:px-3 py-2 text-xs font-semibold uppercase tracking-wide ${right ? "text-right" : "text-left"} ${mobile ? "" : "hidden sm:table-cell"}`}
       style={{ color: "var(--pw-text-muted)" }}>
       {children}
     </th>
   );
 }
 
-function Td({ children, right = false }: { children: React.ReactNode; right?: boolean }) {
+function Td({ children, right = false, mobile = true }: { children: React.ReactNode; right?: boolean; mobile?: boolean }) {
   return (
-    <td className={`px-3 py-2 text-sm whitespace-nowrap ${right ? "text-right" : ""}`}
+    <td className={`px-2 sm:px-3 py-2 text-sm whitespace-nowrap ${right ? "text-right" : ""} ${mobile ? "" : "hidden sm:table-cell"}`}
       style={{ color: "var(--pw-text-secondary)" }}>
       {children}
     </td>
@@ -121,8 +122,8 @@ function ConferenceTable({ title, rows }: { title: string; rows: StandingRow[] }
       <h3 className="px-4 pt-4 pb-2 font-bold" style={{ color: "var(--pw-text)" }}>{title}</h3>
       <table className="w-full">
         <thead>
-          <tr><Th>#</Th><Th>Equipa</Th><Th right>V</Th><Th right>D</Th><Th right>%</Th><Th right>JA</Th>
-            <Th right>Casa</Th><Th right>Fora</Th><Th right>Últ. 10</Th><Th right>Seq.</Th></tr>
+          <tr><Th>#</Th><Th>Equipa</Th><Th right>V</Th><Th right>D</Th><Th right>%</Th><Th right mobile={false}>JA</Th>
+            <Th right mobile={false}>Casa</Th><Th right mobile={false}>Fora</Th><Th right mobile={false}>Últ. 10</Th><Th right>Seq.</Th></tr>
         </thead>
         <tbody>
           {rows.map((r) => (
@@ -132,10 +133,10 @@ function ConferenceTable({ title, rows }: { title: string; rows: StandingRow[] }
               <Td right>{r.wins}</Td>
               <Td right>{r.losses}</Td>
               <Td right>{r.pct.toFixed(3).replace(/^0/, "")}</Td>
-              <Td right>{r.games_behind === 0 ? "-" : r.games_behind.toFixed(1)}</Td>
-              <Td right>{r.home}</Td>
-              <Td right>{r.away}</Td>
-              <Td right>{r.last10}</Td>
+              <Td right mobile={false}>{r.games_behind === 0 ? "-" : r.games_behind.toFixed(1)}</Td>
+              <Td right mobile={false}>{r.home}</Td>
+              <Td right mobile={false}>{r.away}</Td>
+              <Td right mobile={false}>{r.last10}</Td>
               <Td right>
                 <span style={{ color: r.streak.startsWith("W") ? "var(--pw-green-text)" : r.streak.startsWith("L") ? "var(--pw-red-text)" : undefined }}>
                   {r.streak}
@@ -181,21 +182,23 @@ function DefenseTab() {
         <Card>
           <table className="w-full">
             <thead>
-              <tr><Th>Rank</Th><Th>Equipa</Th><Th right>J</Th><Th right>PTS sofridos</Th><Th right>REB sofridos</Th>
-                <Th right>AST sofridas</Th><Th right>3PM sofridos</Th><Th right>PTS marcados</Th><Th right>Dif.</Th></tr>
+              <tr><Th>Rank</Th><Th>Equipa</Th><Th right mobile={false}>J</Th>
+                <Th right mobile={stat === "opp_pts"}>PTS sofridos</Th><Th right mobile={stat === "opp_reb"}>REB sofridos</Th>
+                <Th right mobile={stat === "opp_ast"}>AST sofridas</Th><Th right mobile={stat === "opp_fg3m"}>3PM sofridos</Th>
+                <Th right mobile={false}>PTS marcados</Th><Th right mobile={false}>Dif.</Th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.team.id} className="border-t" style={{ borderColor: "var(--pw-border)" }}>
                   <Td><RankBadge rank={r.ranks[stat]} total={rows.length} /></Td>
                   <Td><TeamCell team={r.team} /></Td>
-                  <Td right>{r.games}</Td>
-                  <Td right>{r.opp_pts}</Td>
-                  <Td right>{r.opp_reb}</Td>
-                  <Td right>{r.opp_ast}</Td>
-                  <Td right>{r.opp_fg3m}</Td>
-                  <Td right>{r.pts}</Td>
-                  <Td right>
+                  <Td right mobile={false}>{r.games}</Td>
+                  <Td right mobile={stat === "opp_pts"}>{r.opp_pts}</Td>
+                  <Td right mobile={stat === "opp_reb"}>{r.opp_reb}</Td>
+                  <Td right mobile={stat === "opp_ast"}>{r.opp_ast}</Td>
+                  <Td right mobile={stat === "opp_fg3m"}>{r.opp_fg3m}</Td>
+                  <Td right mobile={false}>{r.pts}</Td>
+                  <Td right mobile={false}>
                     <span style={{ color: r.diff >= 0 ? "var(--pw-green-text)" : "var(--pw-red-text)" }}>
                       {r.diff > 0 ? "+" : ""}{r.diff}
                     </span>
@@ -242,17 +245,17 @@ function DvpTab() {
         <Card>
           <table className="w-full">
             <thead>
-              <tr><Th>Rank</Th><Th>Equipa</Th><Th right>J</Th>
-                {DVP_STATS.map((s) => <Th key={s.id} right>{s.label}</Th>)}</tr>
+              <tr><Th>Rank</Th><Th>Equipa</Th><Th right mobile={false}>J</Th>
+                {DVP_STATS.map((s) => <Th key={s.id} right mobile={s.id === stat}>{s.label}</Th>)}</tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.team.id} className="border-t" style={{ borderColor: "var(--pw-border)" }}>
                   <Td><RankBadge rank={r.ranks[stat]} total={rows.length} /></Td>
                   <Td><TeamCell team={r.team} /></Td>
-                  <Td right>{r.games}</Td>
+                  <Td right mobile={false}>{r.games}</Td>
                   {DVP_STATS.map((s) => (
-                    <Td key={s.id} right>
+                    <Td key={s.id} right mobile={s.id === stat}>
                       <span style={s.id === stat ? { color: "var(--pw-text)", fontWeight: 700 } : undefined}>{r[s.id]}</span>
                     </Td>
                   ))}
