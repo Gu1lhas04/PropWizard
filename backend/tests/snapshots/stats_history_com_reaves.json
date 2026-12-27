@@ -84,7 +84,78 @@
   "opponent_team": "Boston Celtics",
   "opponent_team_id": 1610612738
  },
- "opponent_dvp": {},
+ "opponent_dvp": {
+  "player_assists": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 4.0
+  },
+  "player_blocks": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 1,
+   "total": 2,
+   "value": 0.0
+  },
+  "player_points": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 22.0
+  },
+  "player_points_assists": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 26.0
+  },
+  "player_points_rebounds": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 28.0
+  },
+  "player_points_rebounds_assists": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 32.0
+  },
+  "player_rebounds": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 6.0
+  },
+  "player_rebounds_assists": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 10.0
+  },
+  "player_steals": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 1.0
+  },
+  "player_threes": {
+   "opponent_abbr": "BOS",
+   "position": "SF",
+   "rank": 2,
+   "total": 2,
+   "value": 1.0
+  }
+ },
  "opponents": [
   "BOS",
   "GSW"
@@ -99,14 +170,14 @@
    "over_book": null,
    "over_odds": 1.9,
    "projection": {
-    "edge": -1.9,
-    "ev_over": -0.322,
-    "ev_under": 0.222,
+    "edge": -2.3,
+    "ev_over": -0.379,
+    "ev_under": 0.279,
     "minutes": 32.0,
-    "opp_factor": 1.0,
-    "p_over": 0.357,
-    "p_under": 0.643,
-    "value": 5.6
+    "opp_factor": 0.921,
+    "p_over": 0.327,
+    "p_under": 0.673,
+    "value": 5.2
    },
    "under_book": null,
    "under_odds": 1.9
@@ -119,14 +190,14 @@
    "over_book": null,
    "over_odds": 1.85,
    "projection": {
-    "edge": -1.8,
-    "ev_over": -0.199,
-    "ev_under": 0.106,
+    "edge": -3.5,
+    "ev_over": -0.32,
+    "ev_under": 0.233,
     "minutes": 32.0,
-    "opp_factor": 1.0,
-    "p_over": 0.433,
-    "p_under": 0.567,
-    "value": 22.7
+    "opp_factor": 0.925,
+    "p_over": 0.367,
+    "p_under": 0.633,
+    "value": 21.0
    },
    "under_book": null,
    "under_odds": 1.95

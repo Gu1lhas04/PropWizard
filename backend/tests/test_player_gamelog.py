@@ -42,8 +42,9 @@ def test_worker_volta_a_tentar_depois_de_timeout(lebron, monkeypatch):
 
 
 def test_falha_nao_bloqueia_novo_pedido(db, lebron, monkeypatch):
-    from cache import cache_get
     from nba_api.stats.endpoints import playergamelog
+
+    from cache import cache_get
 
     def boom(*a, **kw):
         raise TimeoutError("Read timed out")
@@ -85,6 +86,7 @@ def test_falha_abre_ligacao_nova(db, lebron, monkeypatch):
 def test_com_alguns_jogos_continua_a_carregar_ate_o_worker_confirmar(client, db, lebron, monkeypatch):
     """Jogador com 1 jogo do resumo diário: o site tem de continuar a pedir até ter a época toda."""
     from datetime import datetime
+
     from nba_api.stats.endpoints import playergamelog
 
     db.add(models.PlayerGameLog(player_id=2544, game_id="0022600001", game_date=datetime(2026, 11, 20),

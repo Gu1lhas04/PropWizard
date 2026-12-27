@@ -1,6 +1,7 @@
 import inspect
-from nba_api.stats import endpoints as stats_endpoints
+
 from nba_api.live.nba import endpoints as live_endpoints
+from nba_api.stats import endpoints as stats_endpoints
 
 print("=== LIVE ENDPOINTS ===")
 for name, obj in inspect.getmembers(live_endpoints):

@@ -253,7 +253,7 @@ export default function BetHistoryPage() {
             {/* Filter Tabs + Bet List */}
             <div>
                 {/* Status Filter Tabs */}
-                <div className="flex items-center gap-2 mb-4">
+                <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
                     {filterButtons.map(({ key, label, color, count }) => {
                         const active = statusFilter === key;
                         const colorMap: Record<string, { activeBg: string; activeText: string }> = {
@@ -267,7 +267,7 @@ export default function BetHistoryPage() {
                             <motion.button
                                 key={key}
                                 onClick={() => setStatusFilter(key)}
-                                className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-pointer relative"
+                                className="px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 cursor-pointer relative shrink-0 whitespace-nowrap"
                                 style={active
                                     ? { backgroundColor: c.activeBg, color: c.activeText }
                                     : { backgroundColor: "var(--pw-surface-alt)", color: "var(--pw-text-secondary)", border: "1px solid var(--pw-border)" }
@@ -317,7 +317,7 @@ export default function BetHistoryPage() {
                             >
                                 {/* Bet Header */}
                                 <div
-                                    className="px-4 py-3 flex justify-between items-center"
+                                    className="px-4 py-3 flex flex-wrap gap-y-2 justify-between items-center"
                                     style={{ backgroundColor: "var(--pw-surface-alt)", borderBottom: "1px solid var(--pw-border)" }}
                                 >
                                     <div className="flex items-center gap-3">
@@ -335,7 +335,7 @@ export default function BetHistoryPage() {
                                         >
                                             {bet.status === "WON" ? "Ganha" : bet.status === "LOST" ? "Perdida" : bet.status === "CANCELLED" ? "Cancelada" : "Pendente"}
                                         </span>
-                                        <span className="text-xs flex items-center gap-1" style={{ color: "var(--pw-text-muted)" }}>
+                                        <span className="text-xs flex items-center gap-1 whitespace-nowrap" style={{ color: "var(--pw-text-muted)" }}>
                                             <FiClock className="w-3 h-3" />
                                             {format(new Date(bet.created_at), "dd MMM HH:mm", { locale: ptBR })}
                                         </span>

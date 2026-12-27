@@ -83,7 +83,7 @@ const GamesPage: React.FC = () => {
     };
 
     return (
-        <div className="p-8 min-h-screen" style={{ backgroundColor: "var(--pw-bg)" }}>
+        <div className="p-3 md:p-8 min-h-screen" style={{ backgroundColor: "var(--pw-bg)" }}>
             <DateNavigator
                 selectedDate={selectedDate}
                 onPrevDay={handlePrevDay}

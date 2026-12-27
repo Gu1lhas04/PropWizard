@@ -1,6 +1,6 @@
 """Linhas de props da NBA vindas das casas de apostas (via pt-odds-api).
 
-Substitui o scraper do covers.com. O que faz:
+O que faz:
 
 1. Escolhe a linha principal de cada (jogador, mercado). As casas dão várias
    linhas alternativas (ex: Harden assistências 6.5 e 7.5) e há várias casas;

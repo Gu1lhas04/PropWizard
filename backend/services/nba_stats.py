@@ -1,15 +1,16 @@
-from clients.nba_proxy import nba_api_kwargs, reset_stats_session
-from services.season import current_season
-import re
 import logging
-import requests
-from sqlalchemy.orm import Session
-from models import PlayerGameLog, Player, Game
-from nba_api.stats.endpoints import playergamelog
-from datetime import datetime, timedelta
+import re
 import time
+from datetime import datetime, timedelta
+
+from nba_api.stats.endpoints import playergamelog
+from sqlalchemy.orm import Session
+
 from cache import cache_delete, cache_get, cache_set
 from clients.nba_cdn import fetch_cdn_schedule
+from clients.nba_proxy import nba_api_kwargs, reset_stats_session
+from models import Player, PlayerGameLog
+from services.season import current_season
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,6 @@ class NBAStatsService:
         Cache de 30min em memória para evitar chamadas repetidas.
         Passa force=True para ignorar o cache (usado pelo job de grading).
         """
-        now = datetime.now()
 
         if not force:
             if cache_get(f"gamelog_updated:{player_id}"):
@@ -46,17 +46,17 @@ class NBAStatsService:
 
             gamelog = playergamelog.PlayerGameLog(player_id=player_id, season=season, timeout=20, **nba_api_kwargs())
             data_frames = gamelog.get_data_frames()
-            
+
             if not data_frames or data_frames[0].empty:
                 logger.info(f"No logs found for player {player_id} in season {season}")
                 cache_set(f"gamelog_updated:{player_id}", 1, CACHE_TTL_SECONDS)
                 return True
 
             df = data_frames[0]
-            
-            for index, row in df.iterrows():
+
+            for _, row in df.iterrows():
                 game_id = row['Game_ID']
-                
+
                 # Verifica se esse jogo já está salvo
                 exists = self.db.query(PlayerGameLog).filter(
                     PlayerGameLog.player_id == player_id,
@@ -67,7 +67,7 @@ class NBAStatsService:
                     # Converter data "NOV 20, 2024" para datetime
                     game_date_str = row['GAME_DATE']
                     game_date = datetime.strptime(game_date_str, '%b %d, %Y')
-                    
+
                     # Extract opponent from matchup (e.g., "LAL @ GSW" or "GSW vs. LAL")
                     matchup = row['MATCHUP']
                     opponent_abbr = None
@@ -77,7 +77,7 @@ class NBAStatsService:
                     elif ' vs. ' in matchup:
                         # Home game: "GSW vs. LAL" -> opponent is LAL
                         opponent_abbr = matchup.split(' vs. ')[1].strip()
-                    
+
                     # Parse minutes "36:20" -> 36.33
                     min_val = None
                     try:
@@ -112,7 +112,7 @@ class NBAStatsService:
                         fg3m=row['FG3M'],
                         fg3a=row['FG3A'], # Added
                         fga=row['FGA'],   # Added
-                        
+
                         pts_ast=pts + ast,
                         pts_reb=pts + reb,
                         ast_reb=ast + reb,
@@ -120,7 +120,7 @@ class NBAStatsService:
                         opponent_team_abbr=opponent_abbr
                     )
                     self.db.add(log)
-            
+
             self.db.commit()
             cache_set(f"gamelog_updated:{player_id}", 1, CACHE_TTL_SECONDS)
             logger.info(f"Updated gamelogs for player {player_id}")
@@ -134,9 +134,9 @@ class NBAStatsService:
             reset_stats_session()
             return False
 
-    def get_player_history(self, player_id: int, limit: int = 10, opponent: str = None,
-                           without_teammate_ids: list[int] = None,
-                           with_teammate_ids: list[int] = None):
+    def get_player_history(self, player_id: int, limit: int = 10, opponent: str | None = None,
+                           without_teammate_ids: list[int] | None = None,
+                           with_teammate_ids: list[int] | None = None):
         from sqlalchemy import func as sa_func
         subq = (
             self.db.query(sa_func.min(PlayerGameLog.id).label("min_id"))
@@ -192,6 +192,7 @@ def run_gamelog_refresh_job():
     per-player stats. Completely avoids stats.nba.com which gets rate-limited.
     """
     from nba_api.live.nba.endpoints import boxscore as live_boxscore
+
     from database import SessionLocal
 
     # --- 1. Fetch CDN schedule --------------------------------------------------

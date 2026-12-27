@@ -95,7 +95,7 @@ def place_bet(db: Session, user: User, bet_data) -> dict:
     except Exception:
         db.rollback()
         logger.exception("Erro ao registar aposta do user %s", user.id)
-        raise ServiceError("Erro ao registar a aposta", 500)
+        raise ServiceError("Erro ao registar a aposta", 500) from None
 
     return {"message": "Bet placed successfully", "new_balance": wallet.balance, "bet_id": new_bet.id}
 
@@ -247,7 +247,7 @@ def live_stats(player_ids: str, game_ids: str) -> dict:
     try:
         pid_set = {int(p) for p in player_ids.split(",") if p.strip()}
     except ValueError:
-        raise ServiceError("player_ids inválidos", 400)
+        raise ServiceError("player_ids inválidos", 400) from None
     gid_list = [g.strip() for g in game_ids.split(",") if g.strip()]
     if any(not nba_live.is_valid_game_id(g) for g in gid_list):
         raise ServiceError("game_ids inválidos", 400)

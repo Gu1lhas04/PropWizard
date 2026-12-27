@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from database import get_db
-from models import Team, Player
+from models import Player, Team
+from services.positions import position_of
 
 router = APIRouter(prefix="/teams", tags=["Teams"])
 
@@ -34,7 +36,7 @@ def get_team_details(team_id: int, db: Session = Depends(get_db)):
         {
             "id": p.id,
             "name": p.name,
-            "position": p.position,
+            "position": position_of(p),
             "image": p.image,
             "age": p.age,
             "height_cm": p.height_cm,
@@ -44,16 +46,18 @@ def get_team_details(team_id: int, db: Session = Depends(get_db)):
     ]
 
     # Fetch next game
-    from models import Game
     from datetime import datetime
+
     from sqlalchemy import or_
-    
+
+    from models import Game
+
     today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     next_game = db.query(Game).filter(
         or_(Game.home_team_id == team.id, Game.visitor_team_id == team.id),
         Game.game_date >= today
     ).order_by(Game.game_date.asc()).first()
-    
+
     next_game_data = None
     if next_game:
         next_game_data = {

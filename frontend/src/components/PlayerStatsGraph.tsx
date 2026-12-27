@@ -109,12 +109,12 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
   const minVal = values.length > 0 ? Math.min(...values) : 0;
 
   return (
-    <div className={`space-y-4 mt-6 transition-opacity duration-200 ${loading ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
+    <div className={`space-y-3 md:space-y-4 md:mt-6 transition-opacity duration-200 ${loading ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
       {/* Filters Bar */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-        <div className="flex flex-wrap items-center gap-4">
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-3 md:p-4">
+        <div className="flex flex-wrap items-center gap-2 md:gap-4">
           {/* Stat Selector */}
-          <div className="relative flex-grow max-w-xs">
+          <div className="relative flex-grow basis-24 max-w-xs">
             <select
               value={selectedStat.key}
               onChange={(e) => {
@@ -126,7 +126,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
                   setCustomUnderOdds(null);
                 }
               }}
-              className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-gray-900 font-bold text-sm appearance-none cursor-pointer focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="w-full px-3 md:px-4 py-2 md:py-2.5 bg-white border border-gray-200 rounded-lg text-gray-900 font-bold text-sm appearance-none cursor-pointer focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               {STAT_OPTIONS.map((stat) => (
                 <option key={stat.key} value={stat.key}>{stat.label}</option>
@@ -140,7 +140,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
               <button
                 key={n}
                 onClick={() => setLastGames(n)}
-                className={`px-4 py-2 text-sm font-medium transition-colors ${lastGames === n
+                className={`px-3 md:px-4 py-1.5 md:py-2 text-sm font-medium transition-colors ${lastGames === n
                   ? "bg-blue-600 text-white"
                   : "bg-white text-gray-600 hover:bg-gray-50"
                   }`}
@@ -156,7 +156,7 @@ export function PlayerStatsGraph({ playerId, playerName, playerImage, refreshTri
               onClick={() => setOpponent(prev =>
                 prev === data.next_game!.opponent_abbr ? "" : data.next_game!.opponent_abbr!
               )}
-              className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
+              className={`px-3 py-1.5 md:py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
                 opponent === data.next_game.opponent_abbr
                   ? "bg-blue-600 border-blue-600 text-white"
                   : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"

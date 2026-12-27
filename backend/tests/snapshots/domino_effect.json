@@ -7,7 +7,7 @@
   "id": 2544,
   "image": "2544.png",
   "name": "LeBron James",
-  "position": "F"
+  "position": "SF"
  },
  "teammates": [
   {
@@ -31,7 +31,7 @@
    "image": "1630559.png",
    "is_next_man_up": false,
    "name": "Austin Reaves",
-   "position": "G",
+   "position": "SG",
    "with_star": {
     "ast": 4.0,
     "fga": 17.0,
@@ -68,7 +68,7 @@
    "image": "203076.png",
    "is_next_man_up": true,
    "name": "Anthony Davis",
-   "position": "F",
+   "position": "SF",
    "with_star": {
     "ast": 4.0,
     "fga": 17.0,

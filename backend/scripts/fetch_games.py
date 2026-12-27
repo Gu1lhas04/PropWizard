@@ -1,7 +1,8 @@
-from dotenv import load_dotenv
 import os
-import sys
 import re
+import sys
+
+from dotenv import load_dotenv
 
 # Adicionar o diretório pai ao path para imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -10,15 +11,16 @@ load_dotenv(dotenv_path="../../.env")
 load_dotenv(dotenv_path="../.env")
 load_dotenv()
 
-from nba_api.stats.endpoints import scoreboardv2, boxscoresummaryv2
-from nba_api.stats.static import teams as nba_teams
-from sqlalchemy.orm import Session
-from database import SessionLocal
-from clients.nba_proxy import nba_api_kwargs
-from models import Game, Team
+import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-import time
+
+from nba_api.stats.endpoints import boxscoresummaryv2, scoreboardv2
+from nba_api.stats.static import teams as nba_teams
+
+from clients.nba_proxy import nba_api_kwargs
+from database import SessionLocal
+from models import Game, Team
 
 # Fusos horários
 ET = ZoneInfo("America/New_York")  # Eastern Time (NBA)
@@ -49,19 +51,24 @@ def _get_team(db, nba_id):
 
     # Try exact match on NBA team ID first (most reliable)
     t = db.query(Team).filter(Team.id == nba_id).first()
-    if t: return t
+    if t:
+        return t
 
     # Exact name match (case-insensitive)
     t = db.query(Team).filter(Team.name.ilike(full)).first()
-    if t: return t
+    if t:
+        return t
     t = db.query(Team).filter(Team.name.ilike(nick)).first()
-    if t: return t
+    if t:
+        return t
 
     # Substring fallback (last resort)
     t = db.query(Team).filter(Team.name.ilike(f"%{full}%")).first()
-    if t: return t
+    if t:
+        return t
     t = db.query(Team).filter(Team.name.ilike(f"%{nick}%")).first()
-    if t: return t
+    if t:
+        return t
 
     print(f"  Could not map team {full}")
     return None
@@ -326,7 +333,7 @@ def backfill_old_games():
             games_data = board.game_header.get_dict()['data']
 
             if not games_data:
-                print(f"    No games")
+                print("    No games")
                 continue
 
             print(f"    Games found: {len(games_data)}")
@@ -361,7 +368,7 @@ def backfill_old_games():
         time.sleep(2.5)
 
     db.close()
-    print(f"\n✅ Old games backfill complete!\n")
+    print("\n✅ Old games backfill complete!\n")
 
 
 def backfill_scores():

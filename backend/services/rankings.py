@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from cache import cache_get, cache_set
 from models import Game, Player, PlayerGameLog, Team
 from services.errors import ServiceError
+from services.positions import position_of
 from services.season import current_season, current_season_dates
 
 CACHE_TTL = 10 * 60
@@ -23,7 +24,6 @@ WEST = {"DAL", "DEN", "GSW", "HOU", "LAC", "LAL", "MEM", "MIN", "NOP", "OKC", "P
 STATS = ("pts", "reb", "ast", "fg3m", "stl", "blk")
 DETAILED_POSITIONS = ("PG", "SG", "SF", "PF", "C")
 GROUP_POSITIONS = {"G": ("PG", "SG"), "F": ("SF", "PF")}
-NBA_GROUP = {"Guard": "G", "Forward": "F", "Center": "C"}
 
 
 # ── Equipas ──────────────────────────────────────────────────────────────────
@@ -208,15 +208,13 @@ def team_defense(db: Session) -> dict:
 # ── Defesa por posição (DvP) ─────────────────────────────────────────────────
 
 def _player_matches(player: Player | None, position: str) -> bool:
-    if player is None:
+    """PG..C pela posição do jogador (Rotowire, ou estimada pela NBA + altura); G/F = PG+SG / SF+PF."""
+    pos = position_of(player)
+    if pos is None:
         return False
-    detail = player.position_detail
-    nba_group = NBA_GROUP.get((player.position or "").split("-")[0])
-    if position in GROUP_POSITIONS:                       # G / F
-        return detail in GROUP_POSITIONS[position] if detail else nba_group == position
-    if position == "C":                                   # o "Center" da NBA não é ambíguo
-        return detail == "C" if detail else nba_group == "C"
-    return detail == position                             # PG / SG / SF / PF: só com posição detalhada
+    if position in GROUP_POSITIONS:
+        return pos in GROUP_POSITIONS[position]
+    return pos == position
 
 
 def _compute_dvp(db: Session, position: str) -> dict:
@@ -294,12 +292,8 @@ MARKET_TO_DVP = {
 
 
 def dvp_position_for(player: Player | None) -> str | None:
-    """Posição a usar no DvP: a detalhada (PG..C) se houver; senão o grupo da NBA (G/F/C)."""
-    if player is None:
-        return None
-    if player.position_detail in DETAILED_POSITIONS:
-        return player.position_detail
-    return NBA_GROUP.get((player.position or "").split("-")[0])
+    """Posição a usar no DvP: sempre PG / SG / SF / PF / C (ver services/positions.py)."""
+    return position_of(player)
 
 
 class DvpLookup:

@@ -1,10 +1,11 @@
-from services.season import current_season
+import logging
+
+import pandas as pd
 from nba_api.stats.endpoints import leaguedashptstats
 
 from cache import cache_get, cache_set
 from clients.nba_proxy import nba_api_kwargs, reset_stats_session
-import pandas as pd
-import logging
+from services.season import current_season
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ class TrackingStatsService:
 
     def get_player_tracking_stats(self, player_id: int):
         stats = {}
-        
+
         # 1. Potential Assists (Passing)
         df_pass = self._get_league_dash('Passing')
         if df_pass is not None and not df_pass.empty:

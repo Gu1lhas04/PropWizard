@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -33,7 +33,7 @@ def test_login_conta_so_google(client, make_user, db):
 def test_token_expirado(client, make_user):
     user = make_user()
     expired = jwt.encode(
-        {"sub": str(user.id), "exp": datetime.now(timezone.utc) - timedelta(minutes=1)},
+        {"sub": str(user.id), "exp": datetime.now(UTC) - timedelta(minutes=1)},
         JWT_SECRET, algorithm="HS256",
     )
     client.cookies.set("token", expired)
@@ -49,9 +49,9 @@ def test_token_forjado(client, make_user):
 def test_premium_expira():
     u = models.User(subscription_tier="premium")
     assert is_premium(u)  # sem data = ativo
-    u.subscription_expires_at = datetime.now(timezone.utc) + timedelta(days=2)
+    u.subscription_expires_at = datetime.now(UTC) + timedelta(days=2)
     assert is_premium(u)
-    u.subscription_expires_at = datetime.now(timezone.utc) - timedelta(days=3)
+    u.subscription_expires_at = datetime.now(UTC) - timedelta(days=3)
     assert not is_premium(u)
     u.subscription_tier = "free"
     u.subscription_expires_at = None
@@ -59,7 +59,7 @@ def test_premium_expira():
 
 
 def test_me_mostra_tier_efetivo(make_user, login):
-    user = make_user(tier="premium", expires_at=datetime.now(timezone.utc) - timedelta(days=5))
+    user = make_user(tier="premium", expires_at=datetime.now(UTC) - timedelta(days=5))
     client = login(user)
     assert client.get("/api/auth/me").json()["subscription_tier"] == "free"
 

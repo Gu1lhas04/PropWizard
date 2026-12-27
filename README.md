@@ -19,7 +19,7 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 **Rankings**
 - Standings by conference (W-L, GB, home/away, last 10, streak)
 - Team defense: points, rebounds, assists and threes allowed per game, ranked
-- Defense vs position (PG/SG/SF/PF/C or G/F): what each team allows to each position
+- Defense vs position (PG/SG/SF/PF/C): what each team allows to each position. Positions come from the Rotowire lineups; players without one get an estimate from the NBA position and height
 
 **Props & betting (play money)**
 - Props analysis with hit rates over the last 10/20 games or the whole season (premium; free
@@ -32,7 +32,7 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 
 **Player projection** — for each prop: predicted minutes × per-minute production (recent form weighted) × opponent factor (defense vs position, damped and capped ±15%), adjusted for blowout risk. Over/under probability blends a normal model with the bookmakers' no-vig probability; +EV is shown when the best odds pay more than that.
 
-**Recommendation record** — every prop the analysis recommends (80%+ hit rate over the last 10 games) is saved before the game with its line and best odds, graded afterwards from the game log, and shown in *Props → Historial* (hit rate, units, ROI, by market / side).
+**Recommendation record** — every prop the analysis recommends (80%+ hit rate over the last 10 games, or +EV by the projection) is saved before the game with its line, best odds, projection and EV, graded afterwards from the game log, and shown in *Props → Historial* (hit rate, units, ROI, 80%+ vs +EV, by market / side).
 
 **Leagues** — public username, overall leaderboard of the simulated bets (profit and ROI over 7 days, 30 days or all time) and private leagues between friends (invite code / link).
 
@@ -73,7 +73,8 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 | Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 4, TanStack Query 5, Recharts, Framer Motion |
 | Backend | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic 2, APScheduler (worker) |
 | Data | PostgreSQL 15, Redis 7 |
-| NBA data | `nba_api`, NBA Live/CDN endpoints, `curl_cffi` (stats.nba.com), Playwright + BeautifulSoup scrapers |
+| NBA data | `nba_api`, NBA Live/CDN endpoints, `curl_cffi` (stats.nba.com), BeautifulSoup (Rotowire lineups) |
+| Prop lines | pt-odds-api (bookmaker scrapers: Leon, 22Bet, BetOnBlack) |
 | Payments / auth | Stripe, Google OAuth (state + PKCE), JWT in an HttpOnly cookie |
 
 ## 🚀 Quick start (Docker)
@@ -102,7 +103,6 @@ starts fetching NBA data immediately (schedule, scores, game logs, live games).
 cd backend
 python -m venv venv && source venv/bin/activate
 pip install -r requirements-dev.txt
-playwright install chromium          # used by the props scraper
 
 python db_migrate.py                 # create / upgrade the schema
 python -m scripts.player_info_data   # optional: seed teams and players
@@ -144,7 +144,7 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | `NBA_SEASON` | Optional override (e.g. `2025-26`); by default computed from the date |
 | `LOG_LEVEL` | Logging level (default `INFO`) |
 | `NBA_PROXY_URL` | Optional residential proxy for stats.nba.com (worker in the cloud) |
-| `PT_ODDS_URL` | URL of pt-odds-api (bookmaker scrapers), source of the NBA prop lines. Empty = old covers.com scraper |
+| `PT_ODDS_URL` | URL of pt-odds-api (bookmaker scrapers), source of the NBA prop lines. Empty = no prop lines |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | Telegram alerts: bot token and name from @BotFather (API and worker). Empty = alerts off |
 | `VITE_API_URL` | Frontend → API base URL (`frontend/.env`) |
 

@@ -6,7 +6,7 @@ Por defeito usa SQLite. Para testar contra Postgres (como no CI):
 import os
 import sys
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -158,7 +158,7 @@ def player(db):
 
 @pytest.fixture
 def future_game(db):
-    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+    tomorrow = datetime.now(UTC) + timedelta(days=1)
     g = models.Game(nba_game_id="0022600001", game_date=tomorrow.replace(tzinfo=None), status="7:30 pm ET")
     db.add(g)
     db.commit()

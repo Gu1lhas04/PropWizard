@@ -1,5 +1,5 @@
 import React from "react";
-import { GameCard } from "./GameCard";
+import { GameRow } from "./GameRow";
 
 interface Game {
     id: number;
@@ -38,9 +38,10 @@ export const GamesGrid: React.FC<GamesGridProps> = ({ games, loading, onGameClic
     }
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        // uma linha por jogo (antes eram cartões grandes e só cabiam 1–2 por ecrã)
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5 md:gap-2">
             {games.map((game) => (
-                <GameCard key={game.id} game={game} onClick={onGameClick} />
+                <GameRow key={game.id} game={game} onClick={onGameClick} />
             ))}
         </div>
     );

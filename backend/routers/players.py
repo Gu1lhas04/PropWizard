@@ -1,8 +1,11 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from database import get_db
 from models import Player
-import logging
+from services.positions import position_of
 
 logger = logging.getLogger(__name__)
 
@@ -13,7 +16,7 @@ router = APIRouter(prefix="/players", tags=["Players"])
 def get_all_players(
     skip: int = 0,
     limit: int = 20,
-    letter: str = None,
+    letter: str | None = None,
     db: Session = Depends(get_db)
 ):
     query = db.query(Player)
@@ -28,7 +31,7 @@ def get_all_players(
         result.append({
             "id": p.id,
             "name": p.name,
-            "position": p.position,
+            "position": position_of(p),
             "imageUrl": p.image,
             "team": p.team.name if p.team else None,
             "team_id": p.team.id if p.team else None,
@@ -54,7 +57,7 @@ def get_player(player_id: int, db: Session = Depends(get_db)):
         "age": player.age,
         "height_cm": player.height_cm,
         "weight_kg": player.weight_kg,
-        "position": player.position,
+        "position": position_of(player),
     }
 
 
@@ -74,26 +77,26 @@ def get_teammates(player_id: int, db: Session = Depends(get_db)):
     )
 
     # Fetch current lineups to get status
-    from services.lineups_scraper import scrape_nba_lineups, normalize_team_name
-    
-    # We try to get today's lineups. 
+    from services.lineups_scraper import normalize_team_name, scrape_nba_lineups
+
+    # We try to get today's lineups.
     # TODO: In the future, pass a date or check next game date. For now, assume "today/upcoming".
     try:
-        lineups_data = scrape_nba_lineups() 
-        
+        lineups_data = scrape_nba_lineups()
+
         # Find the game for this team
         team_name = player.team.name
         relevant_game = None
         is_home = False
-        
+
         if lineups_data and "games" in lineups_data:
             # Normalize team name for matching
             target_team_norm = normalize_team_name(team_name).lower()
-            
+
             for game in lineups_data["games"]:
                 home_norm = normalize_team_name(game.get("home_team", "")).lower()
                 away_norm = normalize_team_name(game.get("away_team", "")).lower()
-                
+
                 if target_team_norm in home_norm or home_norm in target_team_norm:
                     relevant_game = game
                     is_home = True
@@ -102,13 +105,13 @@ def get_teammates(player_id: int, db: Session = Depends(get_db)):
                     relevant_game = game
                     is_home = False
                     break
-        
+
         # Create a map of player name -> status info
         status_map = {}
         if relevant_game:
             players_list = relevant_game.get("home_players" if is_home else "away_players", [])
             for p in players_list:
-                # Normalize name from scraper to match DB name? 
+                # Normalize name from scraper to match DB name?
                 # Scraper names might be "L. James", DB "LeBron James".
                 # Simple loose matching usually works better or exact match if scraper is good.
                 # Rotowire usually has "LeBron James".
@@ -127,10 +130,10 @@ def get_teammates(player_id: int, db: Session = Depends(get_db)):
     for t in teammates_db:
         # Match with status map
         t_name_lower = t.name.lower()
-        
+
         # Try exact match
         status_info = status_map.get(t_name_lower)
-        
+
         # If not found, try partial match (e.g. Scraper: "G. Antetokounmpo", DB: "Giannis Antetokounmpo")
         if not status_info:
              for s_name, s_info in status_map.items():
@@ -142,18 +145,18 @@ def get_teammates(player_id: int, db: Session = Depends(get_db)):
                  if s_name in t_name_lower or t_name_lower in s_name:
                      status_info = s_info
                      break
-        
+
         # Default status if not found in lineups (likely bench/reserve not listed or scraper failed)
         if not status_info:
-            status_info = {"status": "available", "play_percentage": 100} # Assume available if not listed as out/questionable? 
-            # Or assume "unknown". Rotowire lists expected lineups + injuries. 
+            status_info = {"status": "available", "play_percentage": 100} # Assume available if not listed as out/questionable?
+            # Or assume "unknown". Rotowire lists expected lineups + injuries.
             # If not in expected lineup or injury list, might be deep bench.
 
         result.append({
             "id": t.id,
             "name": t.name,
             "image": t.image,
-            "position": t.position,
+            "position": position_of(t),
             "status": status_info.get("status"),
             "play_percentage": status_info.get("play_percentage"),
             "is_starter": status_info.get("is_starter")

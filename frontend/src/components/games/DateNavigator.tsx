@@ -26,14 +26,14 @@ export const DateNavigator: React.FC<DateNavigatorProps> = ({
     };
 
     return (
-        <header className="rounded-2xl shadow-sm p-6 mb-6" style={{ backgroundColor: "var(--pw-surface)", border: "1px solid var(--pw-border)" }}>
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-black mb-1" style={{ color: "var(--pw-text)" }}>Próximos Jogos</h1>
+        <header className="rounded-2xl shadow-sm p-2 md:p-6 mb-3 md:mb-6" style={{ backgroundColor: "var(--pw-surface)", border: "1px solid var(--pw-border)" }}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="hidden md:block">
+                    <h1 className="text-2xl md:text-3xl font-black mb-1" style={{ color: "var(--pw-text)" }}>Próximos Jogos</h1>
                     <p className="text-sm" style={{ color: "var(--pw-text-muted)" }}>Acompanhe o calendário da NBA</p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 md:gap-3">
                     <button
                         onClick={onPrevDay}
                         className="p-2 rounded-lg transition-colors"
@@ -43,14 +43,15 @@ export const DateNavigator: React.FC<DateNavigatorProps> = ({
                         <FiChevronLeft size={24} />
                     </button>
 
-                    <div className="relative">
+                    <div className="relative flex-1 md:flex-none">
                         <button
                             onClick={() => setShowPicker((prev) => !prev)}
-                            className="px-6 py-3 font-bold rounded-xl hover:shadow-lg transition-all flex items-center gap-2"
+                            className="w-full justify-center px-3 md:px-6 py-2.5 md:py-3 text-sm md:text-base font-bold rounded-xl hover:shadow-lg transition-all flex items-center gap-2"
                             style={{ backgroundColor: "var(--pw-accent)", color: "var(--pw-accent-text)" }}
                         >
                             <FiCalendar size={20} />
-                            {format(selectedDate, "EEEE, dd 'de' MMMM", { locale: ptBR }).toUpperCase()}
+                            <span className="md:hidden">{format(selectedDate, "EEE, dd MMM", { locale: ptBR }).toUpperCase()}</span>
+                            <span className="hidden md:inline">{format(selectedDate, "EEEE, dd 'de' MMMM", { locale: ptBR }).toUpperCase()}</span>
                         </button>
 
                         {showPicker && (

@@ -1,6 +1,7 @@
+from datetime import datetime
+
 from database import SessionLocal
 from models import Game
-from datetime import datetime
 
 db = SessionLocal()
 games = db.query(Game).order_by(Game.game_date.asc()).all()

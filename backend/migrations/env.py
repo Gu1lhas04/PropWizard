@@ -4,7 +4,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-import models  # noqa: F401  (regista as tabelas no Base.metadata)
+import models
 from database import DATABASE_URL, Base
 
 config = context.config
