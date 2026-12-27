@@ -1,6 +1,6 @@
-from datetime import datetime, timedelta, timezone
 import logging
 import os
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -24,7 +24,7 @@ if len(JWT_SECRET) < 32:
 
 def create_access_token(data: dict) -> str:
     to_encode = data.copy()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     to_encode.update({"iat": now, "exp": now + timedelta(minutes=JWT_EXPIRE_MINUTES)})
     return jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
 

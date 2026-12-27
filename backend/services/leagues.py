@@ -7,7 +7,7 @@ pendentes não contam). Ordena pelo lucro; em empate, pela rentabilidade (ROI).
 import re
 import secrets
 import string
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
@@ -51,7 +51,7 @@ def _since(period: str) -> datetime | None:
     if period not in PERIODS:
         raise ServiceError("Período inválido (7d, 30d ou all)", 400)
     days = PERIODS[period]
-    return datetime.now(timezone.utc) - timedelta(days=days) if days else None
+    return datetime.now(UTC) - timedelta(days=days) if days else None
 
 
 def _profit(bet: Bet) -> float:

@@ -1,21 +1,23 @@
-from fastapi import APIRouter, Request, HTTPException, Depends
-from fastapi.responses import RedirectResponse, JSONResponse
-from pydantic import BaseModel, EmailStr, field_validator
-from sqlalchemy.orm import Session
-from google_auth_oauthlib.flow import Flow
-from googleapiclient.discovery import build
-from utils.jwt_utils import verify_access_token
-from utils.session import clear_session_cookie, set_session_cookie
-from database import get_db
-from models import User
-from dependencies import effective_tier
-import config
-import rate_limit
-from schemas import MeResponse
-import bcrypt
 import logging
 import os
 import secrets
+
+import bcrypt
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from google_auth_oauthlib.flow import Flow
+from googleapiclient.discovery import build
+from pydantic import BaseModel, EmailStr, field_validator
+from sqlalchemy.orm import Session
+
+import config
+import rate_limit
+from database import get_db
+from dependencies import effective_tier
+from models import User
+from schemas import MeResponse
+from utils.jwt_utils import verify_access_token
+from utils.session import clear_session_cookie, set_session_cookie
 
 logger = logging.getLogger(__name__)
 
@@ -148,7 +150,7 @@ def google_callback(request: Request, db: Session = Depends(get_db)):
         flow.fetch_token(authorization_response=str(request.url))
     except Exception:
         logger.warning("Falha na troca do código OAuth da Google", exc_info=True)
-        raise HTTPException(status_code=400, detail="Não foi possível concluir o login com Google.")
+        raise HTTPException(status_code=400, detail="Não foi possível concluir o login com Google.") from None
     credentials = flow.credentials
     service = build("oauth2", "v2", credentials=credentials)
     user_info = service.userinfo().get().execute()

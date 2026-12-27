@@ -1,5 +1,4 @@
 from nba_api.stats.endpoints import leaguedashptstats
-import pandas as pd
 
 # LeBron James ID (just for filtering if needed, but leaguedash returns all, we filter by player_id locally)
 PLAYER_ID = 2544
@@ -23,7 +22,7 @@ def check_pt_stats(measure_type):
         df = dfs[0]
         # Filter for LeBron
         player_stats = df[df['PLAYER_ID'] == PLAYER_ID]
-        
+
         if player_stats.empty:
             print(f"Player {PLAYER_ID} not found in result.")
             print("First 5 columns:", df.columns.tolist()[:5])

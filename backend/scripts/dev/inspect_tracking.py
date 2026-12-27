@@ -1,5 +1,4 @@
 from nba_api.stats.endpoints import playerdashptpass, playerdashptreb, playerdashptshots
-import pandas as pd
 
 # LeBron James ID
 PLAYER_ID = 2544
@@ -53,7 +52,7 @@ try:
         df_shot = dfs[0] # Overall
         print("Columns:", df_shot.columns.tolist())
         # Look for potential clues about "chances" or "open shots"
-        # Maybe 'FG3A' is the only "chance"? 
+        # Maybe 'FG3A' is the only "chance"?
         # Or checking general shooting splits
 except Exception as e:
     print(f"Error fetching shot dash: {e}")

@@ -1,8 +1,10 @@
 # api/search.py
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
+
 from database import get_db
 from models import Player, Team
+from services.positions import position_of
 
 router = APIRouter(prefix="/api/search", tags=["Search"])
 
@@ -21,7 +23,7 @@ def search_players(query: str = Query(..., min_length=1), db: Session = Depends(
             "age": p.age,
             "height_cm": p.height_cm,
             "weight_kg": p.weight_kg,
-            "position": p.position
+            "position": position_of(p)
         }
         for p in results
     ]

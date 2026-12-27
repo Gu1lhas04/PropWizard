@@ -1,14 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import stripe
 
-import models
 from routers.payments import _handle_subscription_active, _handle_subscription_cancelled
 
 
 def _subscription(customer, status="active", period_end=None):
-    period_end = period_end or int((datetime.now(timezone.utc) + timedelta(days=30)).timestamp())
+    period_end = period_end or int((datetime.now(UTC) + timedelta(days=30)).timestamp())
     return {
         "id": "sub_123", "customer": customer, "status": status,
         "items": {"data": [{"current_period_end": period_end}]},

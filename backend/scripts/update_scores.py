@@ -6,25 +6,25 @@ Uso:
     python scripts/update_scores.py           # atualiza todos os jogos com scores em falta
     python scripts/update_scores.py --days 7  # só os últimos N dias
 """
-import sys
-import os
 import argparse
 import logging
-import requests
+import os
+import sys
 from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from dotenv import load_dotenv
+
 load_dotenv(dotenv_path="../.env")
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 
+from clients.nba_cdn import fetch_cdn_schedule
 from database import SessionLocal
 from models import Game
-from clients.nba_cdn import fetch_cdn_schedule
 
 CDN_SCHEDULE_URL = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json"
 

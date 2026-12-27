@@ -4,24 +4,25 @@ Busca os dados à NBA API por jogador e actualiza os registos na BD.
 
 Uso: python scripts/backfill_minutes.py
 """
-import sys
 import os
+import sys
 import time
-from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from dotenv import load_dotenv
+
 load_dotenv(dotenv_path="../../.env")
 load_dotenv(dotenv_path="../.env")
 load_dotenv()
 
-from database import SessionLocal
-from models import Player, PlayerGameLog
 from nba_api.stats.endpoints import playergamelog
 
-from services.season import current_season  # noqa: E402
-from clients.nba_proxy import nba_api_kwargs  # noqa: E402
+from clients.nba_proxy import nba_api_kwargs
+from database import SessionLocal
+from models import Player, PlayerGameLog
+from services.season import current_season
+
 SEASON = current_season()
 
 

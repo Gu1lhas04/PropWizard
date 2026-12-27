@@ -1,8 +1,7 @@
 """Estado das tarefas agendadas, partilhado entre o worker e a API (via Redis)."""
-import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from cache import cache_delete, cache_exists, cache_get, cache_set, get_redis
+from cache import cache_exists, cache_get, cache_set, get_redis
 
 STATUS_PREFIX = "jobs:status:"
 TRIGGER_PREFIX = "jobs:trigger:"
@@ -27,7 +26,7 @@ JOB_IDS = (
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 # --- worker ------------------------------------------------------------------

@@ -1,32 +1,35 @@
 import logging
+
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 import config
 import jobs
-from logging_setup import setup_logging
-from dependencies import require_admin
+from api.search import router as search_router
 from database import get_db
-from sqlalchemy.orm import Session
-from services.errors import ServiceError
-from utils.session import SESSION_COOKIE, set_session_cookie, user_id_needing_refresh
+from dependencies import require_admin
+from logging_setup import setup_logging
 
 # Routers
-from routers import auth
-from routers import props
-from routers import stats
-from routers import live_scoreboard
-from routers import games
-from routers import players
-from routers import teams
-from routers import wallet
-from routers import bets
-from routers import payments
-from routers import rankings
-from routers import telegram
+from routers import (
+    auth,
+    bets,
+    games,
+    live_scoreboard,
+    payments,
+    players,
+    props,
+    rankings,
+    stats,
+    teams,
+    telegram,
+    wallet,
+)
 from routers import leagues as leagues_router
-from api.search import router as search_router
+from services.errors import ServiceError
+from utils.session import SESSION_COOKIE, set_session_cookie, user_id_needing_refresh
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -82,7 +85,7 @@ def trigger_job(job_id: str):
     try:
         jobs.request_run(job_id)
     except ValueError:
-        raise HTTPException(status_code=404, detail="Tarefa desconhecida")
+        raise HTTPException(status_code=404, detail="Tarefa desconhecida") from None
     return {"status": "scheduled", "jobs": [job_id]}
 
 

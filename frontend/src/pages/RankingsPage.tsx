@@ -14,7 +14,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 const POSITIONS: { id: DvpPosition; label: string }[] = [
   { id: "PG", label: "PG" }, { id: "SG", label: "SG" }, { id: "SF", label: "SF" },
-  { id: "PF", label: "PF" }, { id: "C", label: "C" }, { id: "G", label: "G" }, { id: "F", label: "F" },
+  { id: "PF", label: "PF" }, { id: "C", label: "C" },
 ];
 
 type DvpStat = "pts" | "reb" | "ast" | "fg3m" | "pra" | "stl" | "blk";
@@ -233,9 +233,9 @@ function DvpTab() {
         Média por jogo concedida a jogadores {position}. 1º = a equipa que mais concede (favorável ao OVER).
       </p>
       {lowCoverage && (
-        <p className="text-sm rounded-lg px-3 py-2" style={{ backgroundColor: "var(--pw-yellow-soft, var(--pw-surface-alt))", color: "var(--pw-yellow-text)" }}>
-          Só {Math.round(data!.coverage * 100)}% dos jogos têm a posição detalhada dos jogadores (vem dos lineups,
-          vai completando com os dias). Para já, G / F / C são mais fiáveis.
+        <p className="text-sm rounded-lg px-3 py-2" style={{ backgroundColor: "var(--pw-surface-alt)", color: "var(--pw-text-muted)" }}>
+          {Math.round(data!.coverage * 100)}% dos jogos têm a posição confirmada pelos lineups da Rotowire; nos outros
+          a posição é estimada pela posição da NBA e pela altura do jogador (vai ficando mais certa com os dias).
         </p>
       )}
       {isLoading || isError || empty ? <Status loading={isLoading} error={isError} empty={empty} /> : (
