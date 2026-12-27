@@ -36,7 +36,7 @@ export function TeammateFilters({
       {!isPremium ? (
         <button
           onClick={() => navigate("/premium")}
-          className="px-3 py-2 border rounded-lg text-sm font-medium flex items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity"
+          className="px-3 py-1.5 md:py-2 border rounded-lg text-sm font-medium flex items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity"
           style={{ borderColor: "var(--pw-border)", color: "var(--pw-text-muted)" }}
         >
           <FiLock size={13} />
@@ -48,7 +48,7 @@ export function TeammateFilters({
       <div className="relative">
         <button
           onClick={() => { setIsWithoutDropdownOpen(!isWithoutDropdownOpen); setIsWithDropdownOpen(false); }}
-          className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${withoutTeammates.length > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+          className={`px-3 py-1.5 md:py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${withoutTeammates.length > 0 ? 'bg-red-50 border-red-200 text-red-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
         >
           {withoutTeammates.length > 0 ? `Sem (${withoutTeammates.length})` : 'Sem Colega'}
           <span className="text-xs">▼</span>
@@ -120,7 +120,7 @@ export function TeammateFilters({
       <div className="relative">
         <button
           onClick={() => { setIsWithDropdownOpen(!isWithDropdownOpen); setIsWithoutDropdownOpen(false); }}
-          className={`px-3 py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${withTeammates.length > 0 ? 'bg-green-50 border-green-200 text-green-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+          className={`px-3 py-1.5 md:py-2 border rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${withTeammates.length > 0 ? 'bg-green-50 border-green-200 text-green-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
         >
           {withTeammates.length > 0 ? `Com (${withTeammates.length})` : 'Com Colega'}
           <span className="text-xs">▼</span>

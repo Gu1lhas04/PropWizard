@@ -26,9 +26,9 @@ export const DateNavigator: React.FC<DateNavigatorProps> = ({
     };
 
     return (
-        <header className="rounded-2xl shadow-sm p-4 md:p-6 mb-4 md:mb-6" style={{ backgroundColor: "var(--pw-surface)", border: "1px solid var(--pw-border)" }}>
+        <header className="rounded-2xl shadow-sm p-2 md:p-6 mb-3 md:mb-6" style={{ backgroundColor: "var(--pw-surface)", border: "1px solid var(--pw-border)" }}>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div>
+                <div className="hidden md:block">
                     <h1 className="text-2xl md:text-3xl font-black mb-1" style={{ color: "var(--pw-text)" }}>Próximos Jogos</h1>
                     <p className="text-sm" style={{ color: "var(--pw-text-muted)" }}>Acompanhe o calendário da NBA</p>
                 </div>

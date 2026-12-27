@@ -12,7 +12,7 @@ export default function BackButton({ onClick }: BackButtonProps) {
         inline-flex 
         items-center 
         gap-2 
-        px-4 
+ px-2.5 md:px-4
         py-2 
         bg-linear-to-r 
         from-blue-500 
@@ -31,7 +31,7 @@ export default function BackButton({ onClick }: BackButtonProps) {
       "
     >
       <FiArrowLeft className="w-4 h-4" />
-      Voltar
+      <span className="hidden md:inline">Voltar</span>
     </button>
   );
 }
