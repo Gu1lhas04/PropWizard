@@ -291,9 +291,9 @@ export const useDefenseVsPosition = (position: DvpPosition) =>
   });
 
 /** Historial das recomendações (props com >= 80% guardadas antes do jogo e corrigidas depois). */
-export const usePickRecord = (period: "7d" | "30d" | "all") =>
+export const usePickRecord = (period: "7d" | "30d" | "all", kind: "hit" | "ev" | "all" = "hit") =>
   useQuery({
-    queryKey: ["props", "record", period],
-    queryFn: ({ signal }) => api<PickRecord>("/props/record", { signal, query: { period } }),
+    queryKey: ["props", "record", period, kind],
+    queryFn: ({ signal }) => api<PickRecord>("/props/record", { signal, query: { period, kind } }),
     staleTime: 5 * 60_000,
   });

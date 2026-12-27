@@ -297,6 +297,7 @@ def _analysis(db: Session, lookback: int, team_id: Optional[int]) -> List[PropAn
 @router.get("/record", response_model=PickRecordResponse)
 def get_pick_record(
     period: str = Query("30d", pattern="^(7d|30d|all)$"),
+    kind: str = Query("hit", pattern="^(hit|ev|all)$"),
     db: Session = Depends(get_db),
     request: Request = None,
 ):
@@ -305,7 +306,7 @@ def get_pick_record(
         get_current_user(request, db)
     except HTTPException:
         raise HTTPException(status_code=401, detail="Autenticação necessária")
-    return picks.record(db, period)
+    return picks.record(db, period, kind)
 
 
 @router.get("/player/{player_id}")

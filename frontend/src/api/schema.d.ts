@@ -1613,12 +1613,25 @@ export interface components {
             actual: number | null;
             /** Game Time */
             game_time: string | null;
+            /** Projection */
+            projection?: number | null;
+            /** Ev */
+            ev?: number | null;
+            /**
+             * Hit Pick
+             * @default true
+             */
+            hit_pick: boolean;
         };
         /** PickRecordResponse */
         PickRecordResponse: {
             /** Period */
             period: string;
+            /** Kind */
+            kind: string;
             summary: components["schemas"]["PickSummary"];
+            /** By Criteria */
+            by_criteria: components["schemas"]["PickGroup"][];
             /** By Market */
             by_market: components["schemas"]["PickGroup"][];
             /** By Side */
@@ -2318,6 +2331,7 @@ export interface operations {
         parameters: {
             query?: {
                 period?: string;
+                kind?: string;
             };
             header?: never;
             path?: never;

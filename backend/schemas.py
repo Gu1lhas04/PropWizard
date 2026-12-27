@@ -345,11 +345,16 @@ class PickOut(BaseModel):
     result: Optional[str]
     actual: Optional[float]
     game_time: Optional[str]
+    projection: Optional[float] = None    # projeção própria quando foi guardada
+    ev: Optional[float] = None            # valor esperado do lado guardado
+    hit_pick: bool = True                 # entrou pelos 80%+ de acerto
 
 
 class PickRecordResponse(BaseModel):
     period: str
+    kind: str                     # hit / ev / all
     summary: PickSummary
+    by_criteria: list[PickGroup]  # 80%+ acerto vs +EV vs ambos (todas as recomendações do período)
     by_market: list[PickGroup]
     by_side: list[PickGroup]
     by_hit_rate: list[PickGroup]
