@@ -51,13 +51,13 @@ def get_team_details(team_id: int, db: Session = Depends(get_db)):
     from sqlalchemy import or_
 
     from models import Game
-    
+
     today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     next_game = db.query(Game).filter(
         or_(Game.home_team_id == team.id, Game.visitor_team_id == team.id),
         Game.game_date >= today
     ).order_by(Game.game_date.asc()).first()
-    
+
     next_game_data = None
     if next_game:
         next_game_data = {

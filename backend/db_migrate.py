@@ -14,9 +14,9 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import inspect, text
 
+import models  # noqa: F401
 from database import Base, engine
 from logging_setup import setup_logging
-import models  # noqa: F401
 
 logger = logging.getLogger("db_migrate")
 

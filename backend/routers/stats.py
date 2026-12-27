@@ -1,5 +1,4 @@
 """Rotas de estatísticas de jogadores. Só HTTP/auth: a lógica está em services/."""
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
@@ -23,16 +22,16 @@ def _require_premium_for_teammate_filter(request: Request, db: Session) -> None:
     except HTTPException as e:
         if e.status_code == 403:
             raise
-        raise HTTPException(status_code=401, detail="Autenticação necessária para usar filtros avançados")
+        raise HTTPException(status_code=401, detail="Autenticação necessária para usar filtros avançados") from e
 
 
 @router.get("/player/{player_id}/history", response_model=PlayerHistoryResponse)
 def get_player_history(
     player_id: int,
     limit: int = Query(10, ge=1, le=82),
-    opponent: Optional[str] = Query(None),
-    without_teammate_ids: Optional[list[int]] = Query(None),
-    with_teammate_ids: Optional[list[int]] = Query(None),
+    opponent: str | None = Query(None),
+    without_teammate_ids: list[int] | None = Query(None),
+    with_teammate_ids: list[int] | None = Query(None),
     db: Session = Depends(get_db),
     request: Request = None,
 ):

@@ -10,7 +10,7 @@ from services.projection import blowout_minutes_factor, opponent_factor, project
 def _logs(pts, mins=None):
     mins = mins or [30.0] * len(pts)
     # do mais recente para o mais antigo, como vêm da BD
-    return [SimpleNamespace(game_id=f"G{i}", min=m, pts=p) for i, (p, m) in enumerate(zip(pts, mins))]
+    return [SimpleNamespace(game_id=f"G{i}", min=m, pts=p) for i, (p, m) in enumerate(zip(pts, mins, strict=True))]
 
 
 def test_minutos_vezes_producao_por_minuto():
@@ -30,7 +30,7 @@ def test_forma_recente_pesa_mais():
 
 
 def test_jogos_repetidos_e_sem_minutos_nao_contam():
-    logs = _logs([30] * 6) + [SimpleNamespace(game_id="G0", min=30, pts=99), SimpleNamespace(game_id="X", min=0, pts=0)]
+    logs = [*_logs([30] * 6), SimpleNamespace(game_id="G0", min=30, pts=99), SimpleNamespace(game_id="X", min=0, pts=0)]
     assert project(logs, "pts", None)["value"] == 30.0
     assert project(_logs([30] * 4), "pts", None) is None      # menos de 5 jogos
 

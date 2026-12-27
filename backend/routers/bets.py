@@ -1,7 +1,6 @@
 """Rotas de apostas. Só HTTP e validação do pedido: a lógica está em services/."""
 import math
 from datetime import datetime
-from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, field_validator
@@ -30,10 +29,10 @@ class BetItemSchema(BaseModel):
     line: float = Field(ge=0, le=MAX_LINE)
     selection: str  # "over" or "under"
     odds: float = Field(ge=MIN_ODDS, le=MAX_ODDS)
-    game_date: Optional[str] = None
-    opponent_team_id: Optional[int] = None
-    opponent_team_name: Optional[str] = Field(default=None, max_length=60)
-    game_id: Optional[str] = Field(default=None, max_length=20)
+    game_date: str | None = None
+    opponent_team_id: int | None = None
+    opponent_team_name: str | None = Field(default=None, max_length=60)
+    game_id: str | None = Field(default=None, max_length=20)
 
     @field_validator("stat_key")
     @classmethod
@@ -59,19 +58,19 @@ class BetItemSchema(BaseModel):
 
     @field_validator("game_date")
     @classmethod
-    def _valid_date(cls, v: Optional[str]) -> Optional[str]:
+    def _valid_date(cls, v: str | None) -> str | None:
         if v is None or v == "":
             return None
         try:
             datetime.fromisoformat(v.replace("Z", "+00:00"))
         except ValueError:
-            raise ValueError("game_date inválida")
+            raise ValueError("game_date inválida") from None
         return v
 
 
 class PlaceBetSchema(BaseModel):
     wager: float = Field(ge=MIN_WAGER, le=MAX_WAGER)
-    items: List[BetItemSchema] = Field(min_length=1, max_length=MAX_ITEMS_PER_BET)
+    items: list[BetItemSchema] = Field(min_length=1, max_length=MAX_ITEMS_PER_BET)
 
     @field_validator("wager", mode="after")
     @classmethod

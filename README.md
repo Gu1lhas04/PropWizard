@@ -73,7 +73,8 @@ trends, prop hit rates, simulated betting with a virtual wallet, and a premium t
 | Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 4, TanStack Query 5, Recharts, Framer Motion |
 | Backend | FastAPI, SQLAlchemy 2.0, Alembic, Pydantic 2, APScheduler (worker) |
 | Data | PostgreSQL 15, Redis 7 |
-| NBA data | `nba_api`, NBA Live/CDN endpoints, `curl_cffi` (stats.nba.com), Playwright + BeautifulSoup scrapers |
+| NBA data | `nba_api`, NBA Live/CDN endpoints, `curl_cffi` (stats.nba.com), BeautifulSoup (Rotowire lineups) |
+| Prop lines | pt-odds-api (bookmaker scrapers: Leon, 22Bet, BetOnBlack) |
 | Payments / auth | Stripe, Google OAuth (state + PKCE), JWT in an HttpOnly cookie |
 
 ## 🚀 Quick start (Docker)
@@ -102,7 +103,6 @@ starts fetching NBA data immediately (schedule, scores, game logs, live games).
 cd backend
 python -m venv venv && source venv/bin/activate
 pip install -r requirements-dev.txt
-playwright install chromium          # used by the props scraper
 
 python db_migrate.py                 # create / upgrade the schema
 python -m scripts.player_info_data   # optional: seed teams and players
@@ -144,7 +144,7 @@ All settings come from `.env` (see `.env.example`). The important ones:
 | `NBA_SEASON` | Optional override (e.g. `2025-26`); by default computed from the date |
 | `LOG_LEVEL` | Logging level (default `INFO`) |
 | `NBA_PROXY_URL` | Optional residential proxy for stats.nba.com (worker in the cloud) |
-| `PT_ODDS_URL` | URL of pt-odds-api (bookmaker scrapers), source of the NBA prop lines. Empty = old covers.com scraper |
+| `PT_ODDS_URL` | URL of pt-odds-api (bookmaker scrapers), source of the NBA prop lines. Empty = no prop lines |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | Telegram alerts: bot token and name from @BotFather (API and worker). Empty = alerts off |
 | `VITE_API_URL` | Frontend → API base URL (`frontend/.env`) |
 

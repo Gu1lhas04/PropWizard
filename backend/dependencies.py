@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -24,7 +24,7 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     try:
         user_id = int(user_id)
     except (TypeError, ValueError):
-        raise HTTPException(status_code=401, detail="Token inválido")
+        raise HTTPException(status_code=401, detail="Token inválido") from None
 
     user = db.query(User).filter(User.id == user_id).first()
     if not user or user.is_active is False:
@@ -44,9 +44,9 @@ def is_premium(user: User) -> bool:
     if expires_at is None:
         return True
     if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+        expires_at = expires_at.replace(tzinfo=UTC)
     grace = timedelta(hours=config.PREMIUM_GRACE_HOURS)
-    return datetime.now(timezone.utc) < expires_at + grace
+    return datetime.now(UTC) < expires_at + grace
 
 
 def effective_tier(user: User) -> str:

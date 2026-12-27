@@ -88,7 +88,7 @@ def list_games(db: Session, date_str: str | None = None) -> list[dict]:
         try:
             target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
         except ValueError:
-            raise ServiceError("Invalid date format. Use YYYY-MM-DD")
+            raise ServiceError("Invalid date format. Use YYYY-MM-DD") from None
 
         # Dia completo no fuso de Lisboa
         start_dt = datetime.combine(target_date, datetime.min.time()).replace(tzinfo=LISBON)

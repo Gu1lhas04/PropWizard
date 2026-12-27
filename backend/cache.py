@@ -1,8 +1,10 @@
+import contextlib
 import json
 import logging
 import os
 import time
-from typing import Any, Callable, Union
+from collections.abc import Callable
+from typing import Any
 
 import redis
 
@@ -29,17 +31,13 @@ def cache_get(key: str):
 
 def cache_set(key: str, value, ttl_seconds: int):
     """Guarda o valor serializado com TTL em segundos."""
-    try:
+    with contextlib.suppress(Exception):
         get_redis().setex(key, ttl_seconds, json.dumps(value, default=str))
-    except Exception:
-        pass
 
 
 def cache_delete(key: str):
-    try:
+    with contextlib.suppress(Exception):
         get_redis().delete(key)
-    except Exception:
-        pass
 
 
 def cache_delete_pattern(pattern: str):
@@ -92,7 +90,7 @@ def run_once_per(key: str, seconds: int) -> bool:
         return True
 
 
-def _store(key: str, value: Any, ttl: Union[int, Callable[[Any], int]], stale_ttl: int) -> None:
+def _store(key: str, value: Any, ttl: int | Callable[[Any], int], stale_ttl: int) -> None:
     ttl_seconds = ttl(value) if callable(ttl) else ttl
     cache_set(key, value, ttl_seconds)
     cache_set(STALE_PREFIX + key, value, max(stale_ttl, ttl_seconds))
@@ -101,7 +99,7 @@ def _store(key: str, value: Any, ttl: Union[int, Callable[[Any], int]], stale_tt
 def get_or_fetch(
     key: str,
     fetch: Callable[[], Any],
-    ttl: Union[int, Callable[[Any], int]],
+    ttl: int | Callable[[Any], int],
     *,
     stale_ttl: int = 3600,
     lock_ttl: int = 20,
@@ -149,7 +147,7 @@ def get_or_fetch(
 def refresh(
     key: str,
     fetch: Callable[[], Any],
-    ttl: Union[int, Callable[[Any], int]],
+    ttl: int | Callable[[Any], int],
     *,
     stale_ttl: int = 3600,
 ) -> Any:

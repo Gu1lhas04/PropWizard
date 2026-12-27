@@ -1,5 +1,5 @@
 """Sessão longa com renovação, regras da password e limite de tentativas."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -39,7 +39,7 @@ def test_cookie_de_sessao_dura_30_dias(client):
 
 
 def _token(user_id, issued_ago):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return jwt.encode({"sub": str(user_id), "iat": now - issued_ago, "exp": now + timedelta(days=20)},
                       JWT_SECRET, algorithm="HS256")
 

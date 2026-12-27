@@ -4,7 +4,7 @@ O token dura JWT_EXPIRE_MINUTES (30 dias por defeito). Enquanto o utilizador
 usa o site, o middleware em main.py emite um token novo no máximo uma vez a
 cada SESSION_REFRESH_AFTER — quem usa o site regularmente nunca é posto fora.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import config
 from utils.jwt_utils import JWT_EXPIRE_MINUTES, create_access_token, verify_access_token
@@ -41,8 +41,8 @@ def user_id_needing_refresh(token: str | None) -> int | None:
         return None
     issued = payload.get("iat")
     if issued is not None:
-        issued_at = datetime.fromtimestamp(issued, tz=timezone.utc)
-        if datetime.now(timezone.utc) - issued_at < SESSION_REFRESH_AFTER:
+        issued_at = datetime.fromtimestamp(issued, tz=UTC)
+        if datetime.now(UTC) - issued_at < SESSION_REFRESH_AFTER:
             return None
     try:
         return int(payload["sub"])

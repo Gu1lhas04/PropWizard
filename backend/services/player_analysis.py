@@ -29,11 +29,11 @@ def _avg_stats(logs) -> dict:
     if n == 0:
         return {"pts": 0, "ast": 0, "reb": 0, "fga": 0, "min": 0}
     return {
-        "pts": round(sum(l.pts or 0 for l in logs) / n, 1),
-        "ast": round(sum(l.ast or 0 for l in logs) / n, 1),
-        "reb": round(sum(l.reb or 0 for l in logs) / n, 1),
-        "fga": round(sum(l.fga or 0 for l in logs) / n, 1),
-        "min": round(sum(l.min or 0 for l in logs) / n, 1),
+        "pts": round(sum(lg.pts or 0 for lg in logs) / n, 1),
+        "ast": round(sum(lg.ast or 0 for lg in logs) / n, 1),
+        "reb": round(sum(lg.reb or 0 for lg in logs) / n, 1),
+        "fga": round(sum(lg.fga or 0 for lg in logs) / n, 1),
+        "min": round(sum(lg.min or 0 for lg in logs) / n, 1),
     }
 
 
@@ -75,8 +75,8 @@ def domino_effect(db: Session, player_id: int) -> dict:
         return log.game_id in game_dates and (team_abbr is None or log.opponent_team_abbr != team_abbr)
 
     star_game_ids = {
-        l.game_id for l in db.query(PlayerGameLog).filter(PlayerGameLog.player_id == player_id).all()
-        if played_for_team(l)
+        lg.game_id for lg in db.query(PlayerGameLog).filter(PlayerGameLog.player_id == player_id).all()
+        if played_for_team(lg)
     }
     if not star_game_ids:
         return empty
@@ -104,11 +104,11 @@ def domino_effect(db: Session, player_id: int) -> dict:
             .subquery()
         )
         tm_logs = [
-            l for l in db.query(PlayerGameLog).filter(PlayerGameLog.id == subq.c.min_id).all()
-            if l.game_id in eligible and played_for_team(l)
+            lg for lg in db.query(PlayerGameLog).filter(PlayerGameLog.id == subq.c.min_id).all()
+            if lg.game_id in eligible and played_for_team(lg)
         ]
-        logs_with = [l for l in tm_logs if l.game_id in star_game_ids]
-        logs_without = [l for l in tm_logs if l.game_id in games_without_star]
+        logs_with = [lg for lg in tm_logs if lg.game_id in star_game_ids]
+        logs_without = [lg for lg in tm_logs if lg.game_id in games_without_star]
 
         if len(logs_with) < MIN_DOMINO_GAMES or len(logs_without) < MIN_DOMINO_GAMES:
             continue
@@ -186,14 +186,14 @@ def rotation_predictor(db: Session, player_id: int) -> dict:
     last_10 = logs[:10]
     all_logs = logs
 
-    avg_5 = round(sum(l.min for l in last_5) / len(last_5), 1)
-    avg_10 = round(sum(l.min for l in last_10) / len(last_10), 1)
-    season_avg = round(sum(l.min for l in all_logs) / len(all_logs), 1)
+    avg_5 = round(sum(lg.min for lg in last_5) / len(last_5), 1)
+    avg_10 = round(sum(lg.min for lg in last_10) / len(last_10), 1)
+    season_avg = round(sum(lg.min for lg in all_logs) / len(all_logs), 1)
 
     # Trend: compare last 5 vs last 10
     if len(last_10) >= 6:
         older_5 = last_10[5:]
-        avg_older = sum(l.min for l in older_5) / len(older_5)
+        avg_older = sum(lg.min for lg in older_5) / len(older_5)
         diff = avg_5 - avg_older
         if diff > 1.5:
             trend = "up"
@@ -227,12 +227,12 @@ def rotation_predictor(db: Session, player_id: int) -> dict:
                 next_opponent = opp_team.name
                 # Find logs vs this opponent
                 opp_logs = [
-                    l for l in all_logs
-                    if l.opponent_team_abbr and opp_team.name and
-                    l.opponent_team_abbr.upper()[:3] in opp_team.name.upper()
+                    lg for lg in all_logs
+                    if lg.opponent_team_abbr and opp_team.name and
+                    lg.opponent_team_abbr.upper()[:3] in opp_team.name.upper()
                 ]
                 if opp_logs:
-                    vs_opponent_avg = round(sum(l.min for l in opp_logs) / len(opp_logs), 1)
+                    vs_opponent_avg = round(sum(lg.min for lg in opp_logs) / len(opp_logs), 1)
                     vs_opponent_games = len(opp_logs)
 
     # Weighted prediction: 50% last 5, 30% last 10, 20% season (+ opponent bonus)
@@ -287,7 +287,7 @@ def blowout_bench(db: Session, player_id: int) -> dict:
         raise ServiceError("Not enough game data", 404)
 
     # Build a map of game_id -> margin from the Game model
-    game_ids = [l.game_id for l in player_logs if l.game_id]
+    game_ids = [lg.game_id for lg in player_logs if lg.game_id]
     games = db.query(Game).filter(Game.nba_game_id.in_(game_ids)).all()
     game_margin_map = {}
     for g in games:
@@ -361,10 +361,10 @@ def blowout_bench(db: Session, player_id: int) -> dict:
             )
 
             # Only keep logs from games the player also played (same team context)
-            tm_logs = [l for l in tm_logs if l.game_id in all_player_game_ids]
+            tm_logs = [lg for lg in tm_logs if lg.game_id in all_player_game_ids]
 
-            tm_normal = [l.min for l in tm_logs if l.game_id in normal_game_ids]
-            tm_blowout = [l.min for l in tm_logs if l.game_id in blowout_game_ids]
+            tm_normal = [lg.min for lg in tm_logs if lg.game_id in normal_game_ids]
+            tm_blowout = [lg.min for lg in tm_logs if lg.game_id in blowout_game_ids]
 
             if len(tm_blowout) < 2 or len(tm_normal) < 2:
                 continue

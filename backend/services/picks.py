@@ -14,7 +14,7 @@
 """
 import logging
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -36,14 +36,14 @@ PERIODS = {"7d": 7, "30d": 30, "all": None}
 def _aware(dt: datetime | None) -> datetime | None:
     if dt is None:
         return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def snapshot_picks(db: Session, now: datetime | None = None) -> int:
     """Guarda as recomendações novas. Devolve quantas."""
-    from routers.props import _analysis   # a mesma análise que a página mostra
+    from routers.props import _analysis  # a mesma análise que a página mostra
 
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     existing = {
         (g, p, m) for g, p, m in db.query(PropPick.game_id, PropPick.player_id, PropPick.market_key)
         .filter(PropPick.result.is_(None))
@@ -89,7 +89,7 @@ def snapshot_picks(db: Session, now: datetime | None = None) -> int:
 
 def grade_picks(db: Session, now: datetime | None = None) -> int:
     """Corrige as recomendações cujo jogo já acabou. Devolve quantas."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     pending = db.query(PropPick).filter(PropPick.result.is_(None)).all()
     if not pending:
         return 0
@@ -161,7 +161,7 @@ def record(db: Session, period: str, kind: str = "hit") -> dict:
         raise ServiceError("Critério inválido (hit, ev ou all)", 400)
     q = db.query(PropPick).filter(PropPick.result.isnot(None))
     if PERIODS[period]:
-        q = q.filter(PropPick.game_time >= datetime.now(timezone.utc) - timedelta(days=PERIODS[period]))
+        q = q.filter(PropPick.game_time >= datetime.now(UTC) - timedelta(days=PERIODS[period]))
     everything = q.order_by(PropPick.game_time.desc(), PropPick.id.desc()).all()
     picks = [p for p in everything if kind == "all" or (kind == "hit" and p.hit_pick) or (kind == "ev" and _is_ev(p))]
 

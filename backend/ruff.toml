@@ -1,0 +1,25 @@
+# Lint do backend (corre no CI: `ruff check .`)
+target-version = "py312"
+line-length = 120
+
+[lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes (imports e variáveis por usar, nomes indefinidos)
+    "I",        # ordem dos imports
+    "UP",       # sintaxe moderna (X | None, list[...])
+    "B",        # bugbear (bugs prováveis)
+    "SIM",      # simplificações
+    "RUF",      # regras do ruff
+]
+ignore = [
+    "E501",     # linhas longas: o formatador não está imposto
+    "B008",     # Depends(...) nos argumentos é o padrão do FastAPI
+    "RUF001", "RUF002", "RUF003",  # caracteres "ambíguos" em textos em português (–, ’, ...)
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["F811", "E731"]           # fixtures do pytest importadas como argumentos; lambdas curtas
+"migrations/*" = ["I", "UP", "F401"]   # ficheiros gerados pelo Alembic
+"scripts/*" = ["E402"]                  # scripts que acertam o sys.path antes dos imports
+"scripts/dev/*" = ["B", "SIM", "E402", "E701", "F841"]  # ferramentas de inspeção avulsas

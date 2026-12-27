@@ -1,5 +1,4 @@
 from nba_api.stats.endpoints import playergamelog
-import pandas as pd
 
 PLAYER_ID = 2544 # LeBron
 SEASON = "2024-25"

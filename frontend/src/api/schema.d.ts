@@ -340,27 +340,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/props/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Refresh Props
-         * @description Força a atualização das props (odds e linhas) chamando a API externa.
-         *     Só admin: cada chamada gasta quota da Odds API.
-         */
-        post: operations["refresh_props_props_refresh_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/stats/player/{player_id}/history": {
         parameters: {
             query?: never;
@@ -2453,37 +2432,6 @@ export interface operations {
             };
         };
     };
-    refresh_props_props_refresh_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-admin-key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_player_history_stats_player__player_id__history_get: {
         parameters: {
             query?: {
@@ -2698,7 +2646,7 @@ export interface operations {
     get_games_games__get: {
         parameters: {
             query?: {
-                date_str?: string;
+                date_str?: string | null;
             };
             header?: never;
             path?: never;
@@ -2981,7 +2929,7 @@ export interface operations {
             query?: {
                 skip?: number;
                 limit?: number;
-                letter?: string;
+                letter?: string | null;
             };
             header?: never;
             path?: never;

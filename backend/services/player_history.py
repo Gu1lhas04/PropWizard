@@ -1,17 +1,15 @@
 """Histórico de jogos de um jogador + contexto (props, próximo jogo, tracking)."""
+import logging
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-import logging
-
 import nba_requests
 from cache import cache_get
 from models import Game, Player, PlayerGameLog, PlayerProp
-from services.nba_stats import NBAStatsService
 from services.line_movement import line_histories, summarize
+from services.nba_stats import NBAStatsService
 from services.rankings import MARKET_TO_DVP, DvpLookup
 from services.tracking_stats import TrackingStatsService
 
@@ -22,7 +20,7 @@ def request_gamelog_update(player_id: int) -> None:
     nba_requests.request("player_gamelog", dedupe_seconds=20, player_id=player_id)
 
 
-def _add_projections(db: Session, player: Player, prop_lines: dict, next_game_data: Optional[dict]) -> None:
+def _add_projections(db: Session, player: Player, prop_lines: dict, next_game_data: dict | None) -> None:
     from services.blowout_props import BlowoutLookup
     from services.markets import STAT_MAP
     from services.projection import opponent_factor, project
@@ -52,9 +50,9 @@ def player_history(
     db: Session,
     player: Player,
     limit: int = 10,
-    opponent: Optional[str] = None,
-    without_teammate_ids: Optional[list[int]] = None,
-    with_teammate_ids: Optional[list[int]] = None,
+    opponent: str | None = None,
+    without_teammate_ids: list[int] | None = None,
+    with_teammate_ids: list[int] | None = None,
 ) -> dict:
     player_id = player.id
     service = NBAStatsService(db)

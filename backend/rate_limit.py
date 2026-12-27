@@ -3,6 +3,7 @@
 Se o Redis estiver em baixo não bloqueia ninguém (fail-open): mais vale o
 login funcionar do que ficar toda a gente de fora.
 """
+import contextlib
 import logging
 
 from fastapi import HTTPException
@@ -35,7 +36,5 @@ def check(key: str, limit: int, window_seconds: int) -> None:
 
 
 def reset(key: str) -> None:
-    try:
+    with contextlib.suppress(Exception):
         get_redis().delete(f"ratelimit:{key}")
-    except Exception:
-        pass

@@ -6,7 +6,7 @@ seguinte ao último jogo do jogador (as casas só abrem as props do jogo
 seguinte depois disso), no máximo dos últimos MAX_DAYS dias.
 """
 from collections import defaultdict
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
@@ -20,7 +20,7 @@ MARKET_OPENS_AT = time(6, 0)  # ET, na manhã a seguir ao último jogo
 
 
 def _aware(dt: datetime) -> datetime:
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def _cutoffs(db: Session, player_ids: set[int], now: datetime) -> dict[int, datetime]:
@@ -46,7 +46,7 @@ def line_histories(db: Session, player_ids: set[int], now: datetime | None = Non
     """(player_id, market_key) -> pontos [{"at", "line", "over_odds", "under_odds"}] por ordem."""
     if not player_ids:
         return {}
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     cutoffs = _cutoffs(db, player_ids, now)
     rows = (
         db.query(PropLineHistory)

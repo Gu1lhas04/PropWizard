@@ -1,19 +1,20 @@
 # populate_nba_data.py
-from sqlalchemy import create_engine, Column, Integer, String, Float
-from sqlalchemy.orm import declarative_base, sessionmaker
-from nba_api.stats.static import teams, players
-from nba_api.stats.endpoints import commonplayerinfo
-from datetime import datetime
-import time
 import os
+import time
+from datetime import datetime
+
 from dotenv import load_dotenv
+from nba_api.stats.endpoints import commonplayerinfo
+from nba_api.stats.static import players, teams
+from sqlalchemy import Column, Float, Integer, String, create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
 
 # Load environment variables
 load_dotenv(dotenv_path="../../.env")
 load_dotenv(dotenv_path="../.env")
 load_dotenv()
 
-from clients.nba_proxy import nba_api_kwargs  # noqa: E402
+from clients.nba_proxy import nba_api_kwargs
 
 Base = declarative_base()
 

@@ -17,7 +17,7 @@ router = APIRouter(prefix="/games", tags=["Games"])
 
 
 @router.get("/")
-def get_games(date_str: str = None, db: Session = Depends(get_db)):
+def get_games(date_str: str | None = None, db: Session = Depends(get_db)):
     return games.list_games(db, date_str)
 
 
@@ -38,7 +38,7 @@ def get_game_lineups(game_id: int, db: Session = Depends(get_db)):
             db_players.extend(db.query(Player).filter(Player.team_id == tid).all())
         enrich_lineups(lineups_data, db_players)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error fetching lineups: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error fetching lineups: {e!s}") from e
 
     return {
         "game_id": game_id,
@@ -79,7 +79,7 @@ def get_game_boxscore(game_id: int, db: Session = Depends(get_db)):
         return live_format.format_boxscore(data, game_id, nba_game_id, game.status if game else "Unknown")
     except Exception as e:
         logger.warning(f"Error fetching boxscore: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @router.get("/{game_id}/shots")
@@ -90,7 +90,7 @@ def get_game_shots(game_id: int, db: Session = Depends(get_db)):
         return live_format.extract_shots(nba_live.get_playbyplay(nba_game_id))
     except Exception as e:
         logger.warning(f"Error fetching shots: {e}")
-        raise HTTPException(status_code=500, detail=f"Error fetching boxscore: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error fetching boxscore: {e!s}") from e
 
 
 @router.get("/{game_id}/playbyplay")
@@ -105,6 +105,6 @@ def get_game_playbyplay(game_id: int, db: Session = Depends(get_db)):
             plays = live_format.format_v2_plays(nba_live.get_playbyplay_v2(nba_game_id))
     except Exception as e:
         logger.warning(f"Error fetching play-by-play: {e}")
-        raise HTTPException(status_code=500, detail=f"Error fetching play-by-play: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error fetching play-by-play: {e!s}") from e
 
     return {"game_id": game_id, "nba_game_id": nba_game_id, "plays": plays}

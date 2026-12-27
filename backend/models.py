@@ -1,7 +1,10 @@
-from sqlalchemy import JSON, BigInteger, Column, Integer, String, Boolean, DateTime, Float, ForeignKey, UniqueConstraint
-from sqlalchemy.sql import func, true as sa_true
-from sqlalchemy.orm import relationship, declarative_base
+from sqlalchemy import JSON, BigInteger, Boolean, Column, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+from sqlalchemy.sql import true as sa_true
+
 from database import Base
+
 
 class User(Base):
     __tablename__ = "users"
@@ -66,10 +69,10 @@ class Game(Base):
     nba_game_id = Column(String, unique=True, index=True)
     game_date = Column(DateTime(timezone=True))
     status = Column(String)  # Ex: "7:00 pm ET", "Final"
-    
+
     home_team_id = Column(Integer, ForeignKey("teams.id"), index=True)
     visitor_team_id = Column(Integer, ForeignKey("teams.id"), index=True)
-    
+
     home_score = Column(Integer, nullable=True)
     visitor_score = Column(Integer, nullable=True)
 
@@ -92,7 +95,7 @@ class PlayerProp(Base):
     over_book = Column(String, nullable=True)
     under_book = Column(String, nullable=True)
     # Comparação: [{"bookmaker", "line", "over_odds", "under_odds"}], uma por casa
-    # (a linha da casa mais próxima da principal). Vazio no scraper do covers.com.
+    # (a linha da casa mais próxima da principal).
     offers = Column(JSON, nullable=True)
 
     last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -109,7 +112,7 @@ class PlayerGameLog(Base):
     game_date = Column(DateTime)
     matchup = Column(String) # ex: "LAL @ GSW"
     wl = Column(String) # "W" or "L"
-    
+
     pts = Column(Integer)
     ast = Column(Integer)
     reb = Column(Integer)
@@ -121,16 +124,16 @@ class PlayerGameLog(Base):
     fg3m = Column(Integer)
     fg3a = Column(Integer) # Added for 3PM Chances
     fga = Column(Integer)  # Added for Points Chances (Volume)
-    
+
     # Combined stats
     pts_ast = Column(Integer)
     pts_reb = Column(Integer)
     ast_reb = Column(Integer)
     pts_ast_reb = Column(Integer)
-    
+
     # Opponent team
     opponent_team_abbr = Column(String)
-    
+
     player = relationship("Player")
 
 

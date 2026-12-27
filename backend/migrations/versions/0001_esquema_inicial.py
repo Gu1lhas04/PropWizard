@@ -1,7 +1,7 @@
 """esquema inicial
 
 Revision ID: 0001
-Revises: 
+Revises:
 Create Date: 2026-11-29 08:09:40.498346
 
 """

@@ -1,5 +1,6 @@
-import sys
 import os
+import sys
+
 from dotenv import load_dotenv
 
 # Add backend directory to path
@@ -19,5 +20,5 @@ if game:
     print(f"Game found: {game.id} - {game.nba_game_id}")
 else:
     print("Game NOT found in DB")
-    
+
 db.close()

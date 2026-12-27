@@ -30,6 +30,7 @@ def test_datas_da_epoca(monkeypatch):
 def test_pedidos_usam_a_epoca_atual(client, monkeypatch):
     """O ShotChartDetail e os gamelogs pedem a época atual, não uma fixa."""
     import curl_cffi.requests
+
     from clients import nba_stats
 
     monkeypatch.setenv("NBA_SEASON", "2031-32")

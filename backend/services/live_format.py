@@ -145,10 +145,7 @@ def format_live_plays(data: dict) -> list:
              shot_result = action.get("shotResult")
              if not shot_result:
                  desc = (action.get("description") or "") + (action.get("descriptor") or "")
-                 if "Miss" in desc or "MISS" in desc:
-                     shot_result = "Missed"
-                 else:
-                     shot_result = "Made"
+                 shot_result = "Missed" if "Miss" in desc or "MISS" in desc else "Made"
 
              play_data.update({
                 "shotResult": shot_result,
@@ -221,15 +218,16 @@ def format_v2_plays(data: dict) -> list:
         # Map v2 data to our format
         # EVENTMSGTYPE: 1=Make, 2=Miss, 3=Free Throw, 4=Rebound, 5=Turnover, 6=Foul, 8=Substitution, 9=Timeout, 10=Jump Ball, 12=Start Period, 13=End Period
         event_type = get_val(row, 'EVENTMSGTYPE')
-        action_type = get_val(row, 'EVENTMSGACTIONTYPE')
 
         # Determine shot result
         shot_result = None
-        if event_type == 1: shot_result = "Made"
-        elif event_type == 2: shot_result = "Missed"
+        if event_type == 1:
+            shot_result = "Made"
+        elif event_type == 2:
+            shot_result = "Missed"
         elif event_type == 3:
             # For FTs, we need to check SCORE change or description, but v2 doesn't give easy "Made/Missed"
-            # Usually EVENTMSGTYPE 3 is FT. 
+            # Usually EVENTMSGTYPE 3 is FT.
             # We can infer from score change if we tracked it, but simpler:
             # Check HOMEDESCRIPTION or VISITORDESCRIPTION for "MISS"
             desc = (get_val(row, 'HOMEDESCRIPTION') or "") + (get_val(row, 'VISITORDESCRIPTION') or "")
@@ -299,7 +297,7 @@ def format_v2_plays(data: dict) -> list:
                     "stealPlayerName": get_val(row, 'PLAYER2_NAME'),
                 })
 
-        # Blocks (Player 3 blocks Player 1 on Miss type 2?) 
+        # Blocks (Player 3 blocks Player 1 on Miss type 2?)
         # V2 is tricky for blocks. Usually in description "BLOCK (Player Name)"
         if event_type == 2 and get_val(row, 'PLAYER3_ID'):
              play_data.update({

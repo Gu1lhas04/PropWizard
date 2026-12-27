@@ -1,24 +1,25 @@
 import hashlib
+import logging
 from collections import defaultdict
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy.orm import Session
-from sqlalchemy import or_
-from typing import List, Optional
 from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from cache import cache_get, cache_set
 from database import get_db
-from models import Player, PlayerProp, PlayerGameLog, Game
-from cache import cache_get, cache_set, cache_delete_pattern
-from dependencies import get_current_user, is_premium, require_admin
-from services.markets import STAT_MAP
+from dependencies import get_current_user, is_premium
+from models import Game, Player, PlayerGameLog, PlayerProp
 from schemas import BlowoutInfo, BookOffer, DvpInfo, LineMovement, PickRecordResponse, Projection
-from services.projection import opponent_factor, project
 from services import picks
 from services.blowout_props import BlowoutLookup
 from services.history_tracking import nba_today
 from services.line_movement import line_histories, summarize
+from services.markets import STAT_MAP
+from services.projection import opponent_factor, project
 from services.rankings import DvpLookup
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -32,10 +33,10 @@ router = APIRouter(prefix="/props", tags=["props"])
 class PropAnalysis(BaseModel):
     player_id: int
     player_name: str
-    player_image: Optional[str]
-    team_id: Optional[int]
+    player_image: str | None
+    team_id: int | None
     team_name: str
-    team_image: Optional[str]
+    team_image: str | None
     market_key: str
     stat_label: str
     line: float
@@ -46,28 +47,28 @@ class PropAnalysis(BaseModel):
     total_games: int
     player_avg: float
     # melhor odd entre as casas na linha principal, a casa que a dá e a comparação
-    over_odds: Optional[float]
-    under_odds: Optional[float]
-    over_book: Optional[str] = None
-    under_book: Optional[str] = None
-    offers: List[BookOffer] = []
+    over_odds: float | None
+    under_odds: float | None
+    over_book: str | None = None
+    under_book: str | None = None
+    offers: list[BookOffer] = []
     # linha de abertura vs agora (None se ainda não mexeu)
-    movement: Optional[LineMovement] = None
+    movement: LineMovement | None = None
     # risco de goleada do próximo jogo e minutos do jogador em goleadas
-    blowout: Optional[BlowoutInfo] = None
+    blowout: BlowoutInfo | None = None
     # projeção própria e probabilidade/valor esperado de cada lado
-    projection: Optional[Projection] = None
+    projection: Projection | None = None
     # True nas props da amostra grátis (utilizadores sem Premium)
     is_sample: bool = False
-    opponent_team: Optional[str] = None
-    opponent_team_id: Optional[int] = None
-    opponent_image: Optional[str] = None
-    game_date: Optional[str] = None
-    game_datetime: Optional[str] = None  # full ISO timestamp for timezone-correct filtering
-    game_id: Optional[str] = None
-    is_home: Optional[bool] = None
+    opponent_team: str | None = None
+    opponent_team_id: int | None = None
+    opponent_image: str | None = None
+    game_date: str | None = None
+    game_datetime: str | None = None  # full ISO timestamp for timezone-correct filtering
+    game_id: str | None = None
+    is_home: bool | None = None
     # ranking do adversário contra a posição do jogador neste mercado (1 = mais concede)
-    opponent_dvp: Optional[DvpInfo] = None
+    opponent_dvp: DvpInfo | None = None
 
     class Config:
         from_attributes = True
@@ -96,10 +97,10 @@ def _safe_dvp(dvp: DvpLookup, player, opponent_team_id, market_key):
         return None
 
 
-@router.get("/analysis", response_model=List[PropAnalysis])
+@router.get("/analysis", response_model=list[PropAnalysis])
 def get_props_analysis(
     lookback: int = 10,
-    team_id: Optional[int] = None,
+    team_id: int | None = None,
     db: Session = Depends(get_db),
     request: Request = None,
 ):
@@ -114,7 +115,7 @@ def get_props_analysis(
     try:
         user = get_current_user(request, db)
     except HTTPException:
-        raise HTTPException(status_code=401, detail="Autenticação necessária")
+        raise HTTPException(status_code=401, detail="Autenticação necessária") from None
 
     if is_premium(user):
         return _analysis(db, lookback, team_id)
@@ -128,7 +129,7 @@ def get_props_analysis(
 FREE_SAMPLE_SIZE = 3
 
 
-def free_sample(props: List[PropAnalysis], day: Optional[str] = None) -> List[PropAnalysis]:
+def free_sample(props: list[PropAnalysis], day: str | None = None) -> list[PropAnalysis]:
     """FREE_SAMPLE_SIZE props ao acaso, iguais durante o dia inteiro (dia da NBA).
 
     Ao acaso de propósito: não dar de graça as de maior taxa de acerto. Cada
@@ -144,7 +145,7 @@ def free_sample(props: List[PropAnalysis], day: Optional[str] = None) -> List[Pr
     return [p.model_copy(update={"is_sample": True, "offers": []}) for p in picked]
 
 
-def _analysis(db: Session, lookback: int, team_id: Optional[int]) -> List[PropAnalysis]:
+def _analysis(db: Session, lookback: int, team_id: int | None) -> list[PropAnalysis]:
     cache_key = f"analysis:{lookback}:{team_id}"
     cached = cache_get(cache_key)
     if cached:
@@ -305,7 +306,7 @@ def get_pick_record(
     try:
         get_current_user(request, db)
     except HTTPException:
-        raise HTTPException(status_code=401, detail="Autenticação necessária")
+        raise HTTPException(status_code=401, detail="Autenticação necessária") from None
     return picks.record(db, period, kind)
 
 
@@ -325,9 +326,8 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
 
     # Agrupar por mercado
     grouped_props = {}
-    
+
     # Cache team next game
-    next_game = None
     opponent_team = None
     opponent_team_id = None
     game_date = None
@@ -335,6 +335,7 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
 
     if player.team_id:
         from sqlalchemy import or_
+
         from models import Game
         now = datetime.now()
         ng = db.query(Game).filter(
@@ -344,7 +345,6 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
         ).order_by(Game.game_date.asc()).first()
 
         if ng:
-            next_game = ng
             next_game_id = ng.nba_game_id or str(ng.id)
             is_home = ng.home_team_id == player.team_id
             opp = ng.visitor_team if is_home else ng.home_team
@@ -355,7 +355,7 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
     for prop in props:
         if prop.market_key not in grouped_props:
             grouped_props[prop.market_key] = []
-        
+
         # Check if outcome already exists (avoid duplicates if any)
         # Using a list of outcomes now instead of a dict?
         # The previous code used a dict with keys?
@@ -368,7 +368,7 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
         # Wait, primary key is player_name + market_key. So only ONE row per market per player.
         # But `PlayerProp` has `point`, `price`... which implies a single outcome (e.g. Over).
         # Where is Under?
-        # In `OddsAPIService`, we save `description=label` (Over/Under). 
+        # In `OddsAPIService`, we save `description=label` (Over/Under).
         # But PK is player_name + market_key. This means we can only save ONE outcome per market!
         # THIS IS A BUG IN `models.py` or `OddsAPIService`.
         # If I save Over, I overwrite Under? Or it fails?
@@ -381,42 +381,42 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
         # `const overOutcome = outcomes.find(o => o.label === "Over");`
         # `const underOutcome = outcomes.find(o => o.label === "Under");`
         # It expects a list of outcomes.
-        
+
         # But my `get_player_props` returns:
         # grouped_props[prop.market_key] = { "line": ..., "over_odds": ..., "under_odds": ... }
         # It seems `PlayerProp` model has `over_odds` and `under_odds` columns?
         # Let's check `models.py` again.
-        
+
         # YES. `PlayerProp` has `over_odds` and `under_odds`?
         # Checking `models.py` view from earlier...
         # I didn't see `over_odds` in lines 1-100 or 140-160.
         # I checked `PlayerProp` lines 66+.
         # I need to verify `PlayerProp` columns.
-        
+
         # Assuming `PlayerProp` has `over_odds` and `under_odds` based on `get_player_props` code I see in `routers/props.py`:
         # "over_odds": prop.over_odds,
         # "under_odds": prop.under_odds,
-        
+
         # So, the response is NOT a list of outcomes, but a summary object.
         # BUT `PlayerProps.tsx` expects `Record<string, PropOutcome[]>`.
         # `PropOutcome[]` is an array!
         # `get_player_props` returns `grouped_props` where values are Objects, not Arrays.
         # mismatch!
-        
+
         # `PlayerProps.tsx` code:
         # props: Record<string, PropOutcome[]>;
         # ...
         # Object.entries(data.props).map(([marketKey, outcomes]) => ...
         # const overOutcome = outcomes.find(...)
-        
+
         # `routers/props.py` code:
         # grouped_props[prop.market_key] = { "line": ..., "over_odds": ... }
-        
+
         # This confirms a mismatch between Frontend expectation and Backend response.
         # Use needs to be fixed.
         # I should change `get_player_props` to return the structure frontend expects:
         # A list of outcomes for each market.
-        
+
         outcomes = []
         if prop.over_odds:
             outcomes.append({
@@ -442,7 +442,7 @@ def get_player_props(player_id: int, db: Session = Depends(get_db)):
                 "opponent_team_id": opponent_team_id,
                 "game_date": game_date
             })
-        
+
         grouped_props[prop.market_key] = outcomes
 
     return {
@@ -503,46 +503,3 @@ def get_all_props(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)
         })
 
     return result
-
-
-@router.post("/refresh", dependencies=[Depends(require_admin)])
-def refresh_props(db: Session = Depends(get_db)):
-    """
-    Força a atualização das props (odds e linhas) chamando a API externa.
-    Só admin: cada chamada gasta quota da Odds API.
-    """
-    cache_delete_pattern("analysis:*")
-    from services.odds_api import OddsAPIService
-    
-    service = OddsAPIService(db)
-    
-    # 1. Buscar eventos (jogos) de hoje/amanhã
-    events = service.get_upcoming_nba_events()
-    if not events:
-        return {"message": "No upcoming NBA events found or error fetching events."}
-    
-    updated_count = 0
-    games_updated = []
-    
-    # 2. Para cada jogo, buscar e salvar as props
-    for event in events:
-        game_id = event["id"]
-        home_team = event.get("home_team")
-        away_team = event.get("away_team")
-        
-        # Otimização: Se o jogo já começou ou terminou, talvez não queiramos atualizar? 
-        # Por enquanto atualizamos tudo.
-        
-        try:
-            service.fetch_and_cache_player_props(game_id)
-            updated_count += 1
-            games_updated.append(f"{away_team} @ {home_team}")
-        except Exception as e:
-            logger.warning(f"Error updating game {game_id}: {e}")
-            
-    return {
-        "message": "Props updated successfully",
-        "games_found": len(events),
-        "games_updated": updated_count,
-        "details": games_updated
-    }

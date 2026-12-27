@@ -1,5 +1,6 @@
-import sys
 import os
+import sys
+
 from dotenv import load_dotenv
 
 # Add backend directory to path
@@ -8,8 +9,9 @@ sys.path.append(os.path.join(os.getcwd(), "backend"))
 load_dotenv(dotenv_path="backend/.env")
 load_dotenv(dotenv_path=".env")
 
-from nba_api.live.nba.endpoints import boxscore
 import json
+
+from nba_api.live.nba.endpoints import boxscore
 
 GAME_ID = "0022500048" # Pacers vs Cavs
 

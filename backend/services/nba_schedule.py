@@ -1,13 +1,15 @@
-from clients.nba_proxy import nba_api_kwargs, reset_stats_session
 import logging
-from sqlalchemy import or_
-from sqlalchemy.orm import Session
-from models import Game, Team
+import time
+from datetime import UTC, datetime, timedelta
+
 from nba_api.stats.endpoints import scoreboardv2
 from nba_api.stats.static import teams as nba_teams
-from datetime import datetime, timedelta, timezone
-import time
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
 from clients.nba_cdn import fetch_cdn_schedule
+from clients.nba_proxy import nba_api_kwargs, reset_stats_session
+from models import Game, Team
 
 logger = logging.getLogger(__name__)
 
@@ -28,10 +30,12 @@ class NBAScheduleService:
 
         # Try finding by exact name match (or partial)
         t = self.db.query(Team).filter(Team.name.ilike(f"%{full}%")).first()
-        if t: return t
-        
+        if t:
+            return t
+
         t = self.db.query(Team).filter(Team.name.ilike(f"%{nick}%")).first()
-        if t: return t
+        if t:
+            return t
 
         return None
 
@@ -47,12 +51,12 @@ class NBAScheduleService:
         for i in range(start_offset, days):
             date_obj = today + timedelta(days=i)
             date_str = date_obj.strftime('%Y-%m-%d')
-            
+
             try:
                 # Fetch scoreboard for the date
                 board = scoreboardv2.ScoreboardV2(game_date=date_str, timeout=30, **nba_api_kwargs())
                 games_data = board.game_header.get_dict()['data']
-                
+
                 if not games_data:
                     logger.info(f"No games found for {date_str}")
                     continue
@@ -62,20 +66,20 @@ class NBAScheduleService:
                     status_text = g[4] # GAME_STATUS_TEXT
                     home_id_nba = g[6] # HOME_TEAM_ID
                     visitor_id_nba = g[7] # VISITOR_TEAM_ID
-                    
+
                     # Check if game exists
                     game = self.db.query(Game).filter(Game.nba_game_id == nba_game_id).first()
-                    
+
                     if not game:
                         # Map teams
                         home = self._get_team_by_nba_id(home_id_nba)
                         visitor = self._get_team_by_nba_id(visitor_id_nba)
-                        
+
                         if home and visitor:
                             # Parse date
                             try:
                                 game_date = datetime.strptime(g[0], "%Y-%m-%dT%H:%M:%S")
-                            except:
+                            except (TypeError, ValueError):
                                 game_date = date_obj
 
                             game = Game(
@@ -93,7 +97,7 @@ class NBAScheduleService:
                         # Update status if needed
                         if game.status != status_text:
                             game.status = status_text
-                            
+
                 self.db.commit()
                 time.sleep(0.6) # Rate limit
 
@@ -131,7 +135,7 @@ def sync_tipoff_times(db: Session, data: dict) -> int:
         tipoff = tipoffs[game.nba_game_id]
         current = game.game_date
         if current is not None and current.tzinfo is None:
-            current = current.replace(tzinfo=timezone.utc)
+            current = current.replace(tzinfo=UTC)
         if current != tipoff:
             game.game_date = tipoff
             changed += 1
@@ -146,7 +150,6 @@ def run_schedule_update_job():
     the DB and fills in scores for games played in the last 7 days.
     Uses CDN instead of stats.nba.com to avoid timeout issues.
     """
-    import requests
     from database import SessionLocal
 
     db: Session = SessionLocal()
@@ -227,7 +230,6 @@ def run_scores_update_job():
     and updates them from the NBA CDN schedule (cdn.nba.com — no rate limits).
     One HTTP request covers the entire season.
     """
-    import requests
     from database import SessionLocal
 
     db: Session = SessionLocal()

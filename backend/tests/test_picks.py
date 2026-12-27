@@ -1,10 +1,10 @@
 """Historial das recomendações (services/picks.py)."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import models
 from services import picks
 
-NOW = datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 1, 18, 0, tzinfo=UTC)
 LAL = 1
 
 
@@ -22,7 +22,7 @@ def _freeze_today(monkeypatch):
 def _setup(db, points=(30,) * 10, rebounds=(5,) * 10, game_time=NOW + timedelta(hours=6)):
     db.add_all([models.Team(id=LAL, name="Los Angeles Lakers"), models.Team(id=2, name="Boston Celtics")])
     db.add(models.Player(id=10, name="LeBron James", team_id=LAL))
-    for i, (p, r) in enumerate(zip(points, rebounds)):
+    for i, (p, r) in enumerate(zip(points, rebounds, strict=True)):
         db.add(models.PlayerGameLog(player_id=10, game_id=f"OLD{i}", game_date=datetime(2026, 11, 1 + i),
                                     pts=p, reb=r, min=34))
     db.add(models.Game(id=1, nba_game_id="NEXT", game_date=game_time, status="8:00 pm ET",
@@ -108,11 +108,11 @@ def test_historial(client, db, make_user, login):
     for result, odds in [("WON", 2.0), ("WON", 1.9), ("LOST", 1.8), ("VOID", 1.9)]:
         p = _pick(db, odds=odds, game_id=f"G{result}{odds}")
         p.result = result
-    old = _pick(db, game_id="OLD", game_time=datetime.now(timezone.utc) - timedelta(days=40))
+    old = _pick(db, game_id="OLD", game_time=datetime.now(UTC) - timedelta(days=40))
     old.result = "LOST"
-    _pick(db, game_id="PENDING", game_time=datetime.now(timezone.utc) + timedelta(hours=2))
+    _pick(db, game_id="PENDING", game_time=datetime.now(UTC) + timedelta(hours=2))
     for p in db.query(models.PropPick).filter(models.PropPick.game_id.startswith("G")):
-        p.game_time = datetime.now(timezone.utc) - timedelta(days=1)
+        p.game_time = datetime.now(UTC) - timedelta(days=1)
     db.commit()
 
     assert client.get("/props/record").status_code == 401
@@ -131,7 +131,7 @@ def test_historial(client, db, make_user, login):
 def test_historial_compara_os_criterios(client, db, make_user, login):
     db.add(models.Player(id=10, name="LeBron James"))
     db.commit()
-    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
+    yesterday = datetime.now(UTC) - timedelta(days=1)
     for i, (hit_pick, ev, result) in enumerate([
         (True, None, "WON"), (True, 0.01, "LOST"),      # só 80%+
         (False, 0.08, "WON"), (False, 0.05, "WON"),     # só +EV

@@ -1,4 +1,4 @@
-from urllib.parse import parse_qs, urlparse
+from typing import ClassVar
 
 import pytest
 
@@ -7,7 +7,7 @@ from routers import auth
 
 
 class FakeFlow:
-    instances = []
+    instances: ClassVar[list] = []
 
     def __init__(self, **kwargs):
         self.kwargs = kwargs
