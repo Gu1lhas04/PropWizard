@@ -1,6 +1,8 @@
+import time
+
 from nba_api.stats.endpoints import teaminfocommon
 from nba_api.stats.static import teams
-import time
+
 
 def test_team_info_common():
     nba_teams = teams.get_teams()

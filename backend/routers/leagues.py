@@ -6,7 +6,12 @@ from database import get_db
 from dependencies import get_current_user
 from models import User
 from schemas import (
-    CreateLeagueRequest, JoinLeagueRequest, LeaderboardResponse, LeagueDetail, LeagueSummary, UsernameRequest,
+    CreateLeagueRequest,
+    JoinLeagueRequest,
+    LeaderboardResponse,
+    LeagueDetail,
+    LeagueSummary,
+    UsernameRequest,
 )
 from services import leagues
 

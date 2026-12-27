@@ -1,6 +1,7 @@
-import sys
 import os
+import sys
 import time
+
 from dotenv import load_dotenv
 
 # Adiciona a pasta raiz do backend ao sys.path
@@ -14,6 +15,7 @@ load_dotenv()
 from nba_api.stats.endpoints import teaminfocommon
 from nba_api.stats.static import teams
 from sqlalchemy.orm import Session
+
 from database import SessionLocal
 from models import Team
 

@@ -9,9 +9,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# browser do playwright (a lib vem no requirements.txt)
-RUN playwright install chromium --with-deps
-
 # copiar o código
 COPY . .
 

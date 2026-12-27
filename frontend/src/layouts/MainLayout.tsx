@@ -40,7 +40,7 @@ interface MainLayoutProps {
 }
 
 const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
-  const { items, toggleSlip } = useBetSlip();
+  const { items, toggleSlip, totalOdds } = useBetSlip();
   const { balance } = useWallet();
   const { theme, toggleTheme } = useTheme();
   const { activeBets, toggleSweat } = useSweatStation();
@@ -122,7 +122,8 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         </header>
 
         {/* Pagina */}
-        <main className="flex-1 overflow-auto pb-20 md:pb-0">
+        {/* no telemóvel: espaço no fim para a barra de baixo (e a do boletim, se houver) não taparem o conteúdo */}
+        <main className={`flex-1 overflow-auto md:pb-0 ${items.length > 0 ? "pb-44" : "pb-28"}`}>
           {children}
         </main>
 
@@ -138,7 +139,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       {activeBets.length > 0 && (
         <button
           onClick={toggleSweat}
-          className="fixed bottom-44 right-5 md:bottom-22 md:right-6 z-30 rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+          className={`fixed ${items.length > 0 ? "bottom-40" : "bottom-28"} right-4 md:bottom-22 md:right-6 z-30 rounded-full w-12 h-12 md:w-14 md:h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer`}
           style={{
             backgroundColor: "var(--pw-surface-alt)",
             color: "var(--pw-accent)",
@@ -156,10 +157,25 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         </button>
       )}
 
-      {/* Floating Bet Slip Button */}
+      {/* Boletim no telemóvel: barra por cima da navegação, só quando tem seleções */}
+      {items.length > 0 && (
+        <button
+          onClick={toggleSlip}
+          className="md:hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-40 w-[92%] max-w-md rounded-2xl px-4 py-3 flex items-center justify-between shadow-xl"
+          style={{ backgroundColor: "var(--pw-accent)", color: "#fff", boxShadow: "var(--pw-glow-accent)" }}
+        >
+          <span className="flex items-center gap-2 font-semibold">
+            <FiFileText className="w-5 h-5" />
+            Boletim · {items.length} {items.length === 1 ? "seleção" : "seleções"}
+          </span>
+          <span className="font-bold">@ {totalOdds.toFixed(2)} →</span>
+        </button>
+      )}
+
+      {/* Floating Bet Slip Button (computador) */}
       <button
         onClick={toggleSlip}
-        className="fixed bottom-28 right-5 md:bottom-6 md:right-6 z-30 rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+        className="hidden md:flex fixed md:bottom-6 md:right-6 z-30 rounded-full w-14 h-14 items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
         style={{
           backgroundColor: "var(--pw-accent)",
           color: "var(--pw-accent-text)",

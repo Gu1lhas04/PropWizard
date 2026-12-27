@@ -1,4 +1,3 @@
-import pytest
 
 import jobs
 import worker
@@ -53,10 +52,6 @@ def test_admin_jobs_mostra_worker(client):
     r = client.get("/admin/jobs", headers=ADMIN).json()
     assert r["worker_alive"] is True
     assert {j["id"]: j for j in r["jobs"]}["grade_bets"]["next_run"] == "2026-11-29T10:00:00+00:00"
-
-
-def test_props_refresh_exige_admin(client):
-    assert client.post("/props/refresh").status_code == 403
 
 
 def test_parar_o_worker_liberta_os_locks(monkeypatch, fake_redis):

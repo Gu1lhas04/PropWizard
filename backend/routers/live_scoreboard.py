@@ -16,5 +16,5 @@ def get_live_scoreboard(db: Session = Depends(get_db)):
     try:
         data = nba_live.get_scoreboard()  # cache Redis (atualizada pelo worker)
     except Exception:
-        raise HTTPException(status_code=503, detail="Placar ao vivo indisponível de momento")
+        raise HTTPException(status_code=503, detail="Placar ao vivo indisponível de momento") from None
     return format_scoreboard(data, db.query(Team).all())

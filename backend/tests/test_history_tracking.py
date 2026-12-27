@@ -53,8 +53,8 @@ def test_novo_dia_comeca_do_zero(db, player):
 
 
 def test_worker_track_injuries(db, player, monkeypatch):
-    import worker
     import services.lineups_scraper as ls
+    import worker
     calls = []
 
     def fake_scrape(date_str=None, force=False):

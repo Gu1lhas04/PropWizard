@@ -1,5 +1,5 @@
 from database import SessionLocal
-from models import PlayerProp, Player
+from models import PlayerProp
 
 db = SessionLocal()
 props = db.query(PlayerProp).all()

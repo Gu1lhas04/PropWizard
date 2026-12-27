@@ -1,18 +1,20 @@
+import contextlib
 import logging
 import os
+from datetime import UTC, datetime
+
 import stripe
-from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse
-from sqlalchemy.orm import Session
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+import config
 from database import get_db
-from models import User
 from dependencies import get_current_user
+from models import User
 
 stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
 WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET")
-import config
 
 FRONTEND_URL = config.FRONTEND_URL
 
@@ -71,7 +73,7 @@ def create_checkout(
             metadata={"user_id": str(user.id)},
         )
     except stripe.error.StripeError as e:
-        raise _stripe_error(e)
+        raise _stripe_error(e) from e
     return {"url": session.url}
 
 
@@ -89,7 +91,7 @@ def create_portal(
             return_url=f"{FRONTEND_URL}/perfil",
         )
     except stripe.error.StripeError as e:
-        raise _stripe_error(e)
+        raise _stripe_error(e) from e
     return {"url": session.url}
 
 
@@ -101,7 +103,7 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
     try:
         event = stripe.Webhook.construct_event(payload, sig, WEBHOOK_SECRET)
     except Exception:
-        raise HTTPException(status_code=400, detail="Webhook inválido")
+        raise HTTPException(status_code=400, detail="Webhook inválido") from None
 
     event_type = event["type"]
     data = event["data"]["object"]
@@ -133,12 +135,10 @@ def _handle_subscription_active(subscription: dict, db: Session):
 
     # Guardar data de expiração — na API 2026+ está em items.data[0]
     period_end = None
-    try:
+    with contextlib.suppress(Exception):
         period_end = subscription["items"]["data"][0]["current_period_end"]
-    except Exception:
-        pass
     if period_end:
-        user.subscription_expires_at = datetime.fromtimestamp(period_end, tz=timezone.utc)
+        user.subscription_expires_at = datetime.fromtimestamp(period_end, tz=UTC)
 
     db.commit()
 

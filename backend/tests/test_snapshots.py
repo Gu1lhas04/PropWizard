@@ -157,8 +157,9 @@ LINEUPS = {
 @pytest.fixture
 def mundo(db, monkeypatch):
     """Equipas, jogadores, jogos, props, gamelogs e NBA simulada."""
-    from clients import nba_live
     from nba_api.stats.endpoints import scoreboardv2
+
+    from clients import nba_live
 
     teams = {LAL: ("Los Angeles Lakers", "lal.png", "West"), BOS: ("Boston Celtics", "bos.png", "East"),
              GSW: ("Golden State Warriors", "gsw.png", "West")}
@@ -335,9 +336,9 @@ def mundo_stats(mundo, monkeypatch):
         log(1630559, i, [30, 31, 22, 24, 21, 33, 30, 29][i], 12 + i)  # Reaves: mais minutos nos blowouts
     db.commit()
 
+    from cache import cache_set
     from services.nba_stats import NBAStatsService
     from services.tracking_stats import TrackingStatsService
-    from cache import cache_set
 
     def fake_update(self, pid, force=False):  # como um sucesso real: marca o jogador como atualizado
         cache_set(f"gamelog_updated:{pid}", 1, 60)

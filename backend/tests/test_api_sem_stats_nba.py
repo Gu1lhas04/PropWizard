@@ -3,8 +3,12 @@ Só o worker o faz, através da fila de pedidos."""
 import pytest
 
 import nba_requests
-from tests.test_snapshots import LIVE_GAME, OLD_GAME  # noqa: F401  (fixtures mundo/mundo_stats)
-from tests.test_snapshots import mundo, mundo_stats  # noqa: F401
+from tests.test_snapshots import (  # noqa: F401  (fixtures mundo/mundo_stats)  # noqa: F401
+    LIVE_GAME,
+    OLD_GAME,
+    mundo,
+    mundo_stats,
+)
 
 
 @pytest.fixture
@@ -78,8 +82,8 @@ def test_proxy_usado_no_worker(client, mundo_stats, stats_nba_calls, monkeypatch
 
 
 def test_tracking_stats_vem_do_redis(fake_redis):
-    from services.tracking_stats import TrackingStatsService, _cache_key
     from cache import cache_set
+    from services.tracking_stats import TrackingStatsService, _cache_key
     cache_set(_cache_key("Passing"), [{"PLAYER_ID": 2544, "POTENTIAL_AST": 12.5, "AST": 8.0, "AST_TO_PASS_PCT": 0.1}], 60)
     stats = TrackingStatsService().get_player_tracking_stats(2544)
     assert stats["potential_ast"] == 12.5

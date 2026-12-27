@@ -1,12 +1,12 @@
 """Classificação das apostas simuladas e ligas entre amigos (services/leagues.py)."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import models
 
 
 def _bet(db, user, status, wager=10.0, odds=(2.0,), results=None, days_ago=1):
     bet = models.Bet(user_id=user.id, wager_amount=wager, potential_payout=0, status=status,
-                     total_odds=1.0, created_at=datetime.now(timezone.utc) - timedelta(days=days_ago))
+                     total_odds=1.0, created_at=datetime.now(UTC) - timedelta(days=days_ago))
     db.add(bet)
     db.flush()
     for i, o in enumerate(odds):

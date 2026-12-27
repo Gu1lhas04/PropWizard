@@ -20,7 +20,7 @@ def test_amostra_e_fixa_no_dia_e_muda_de_dia():
     b = free_sample(list(reversed(PROPS)), day="2026-12-01")
     c = free_sample(PROPS, day="2026-12-02")
 
-    ids = lambda s: [p.player_id for p in s]  # noqa: E731
+    ids = lambda s: [p.player_id for p in s]
     assert len(a) == FREE_SAMPLE_SIZE
     assert ids(a) == ids(b)                   # a ordem de entrada não interessa
     assert ids(a) != ids(c)                   # outro dia, outra amostra

@@ -1,9 +1,10 @@
-import threading
-import requests
-from bs4 import BeautifulSoup
-from typing import Dict, List, Optional
 import logging
 import re
+import threading
+
+import requests
+from bs4 import BeautifulSoup
+
 from cache import cache_get, cache_set
 
 logging.basicConfig(level=logging.INFO)
@@ -13,7 +14,7 @@ LINEUPS_CACHE_TTL = 30 * 60  # 30 minutos
 _lineups_lock = threading.Lock()  # evita scraping duplicado em requests concorrentes
 
 
-def scrape_nba_lineups(date_str: Optional[str] = None, force: bool = False) -> Dict[str, any]:
+def scrape_nba_lineups(date_str: str | None = None, force: bool = False) -> dict[str, any]:
     """
     Scrape NBA lineups from Rotowire
 
@@ -80,7 +81,7 @@ def scrape_nba_lineups(date_str: Optional[str] = None, force: bool = False) -> D
             return {"error": str(e), "games": []}
 
 
-def parse_game_container(container) -> Optional[Dict]:
+def parse_game_container(container) -> dict | None:
     """Parse a single game container to extract lineup information"""
     try:
         game_data = {
@@ -93,41 +94,36 @@ def parse_game_container(container) -> Optional[Dict]:
             "away_confirmed": None,
             "home_confirmed": None,
         }
-        
+
         # Find team names - usually in elements with class containing "team" or "abbr"
         team_elements = container.find_all('div', class_=lambda x: x and 'lineup__abbr' in x if x else False)
-        
+
         if not team_elements or len(team_elements) < 2:
             # Fallback: try to find team names in other elements
             team_elements = container.find_all(['a', 'span', 'div'], class_=lambda x: x and 'team' in x.lower() if x else False)
-        
+
         if len(team_elements) >= 2:
             game_data["away_team"] = team_elements[0].get_text(strip=True)
             game_data["home_team"] = team_elements[1].get_text(strip=True)
-            # Derive simple abbreviations (first three letters) for matching later
-            away_abbr = game_data["away_team"][:3].lower() if game_data["away_team"] else ""
-            home_abbr = game_data["home_team"][:3].lower() if game_data["home_team"] else ""
-        
+
         # Find player sections - typically two sections (away and home)
         player_sections = container.find_all('ul', class_=lambda x: x and 'lineup__list' in x if x else False)
-        
+
         if not player_sections:
             # Fallback: look for any ul or div that might contain players
             player_sections = container.find_all(['ul', 'div'], recursive=True)
             player_sections = [s for s in player_sections if s.find_all(['li', 'div'], class_=lambda x: x and 'player' in x.lower() if x else False)]
-        
+
         # Parse players for each team
         away_players = []
         home_players = []
         # Use previously derived abbreviations (first three letters) for matching
         # If not set above, fallback to first three letters of team names
-        # away_abbr = away_abbr if 'away_abbr' in locals() else (game_data["away_team"][:3].lower() if game_data.get("away_team") else "") # This line is now redundant
-        # home_abbr = home_abbr if 'home_abbr' in locals() else (game_data["home_team"][:3].lower() if game_data.get("home_team") else "") # This line is now redundant
-        
+
         # Only consider up to four sections (expected + may not play for each team)
         sections_to_process = player_sections[:4]
         total_sections = len(sections_to_process)
-        
+
         for idx, section in enumerate(sections_to_process):
             # Determine if this section is Expected Lineup or May Not Play
             is_expected_lineup_section = True
@@ -182,27 +178,27 @@ def parse_game_container(container) -> Optional[Dict]:
                 away_players.extend(players)
             elif belongs_to_home:
                 home_players.extend(players)
-        
+
         game_data["away_players"] = away_players
         game_data["home_players"] = home_players
-        
+
         # Try to find game time
         time_element = container.find(['div', 'span', 'time'], class_=lambda x: x and ('time' in x.lower() or 'date' in x.lower()) if x else False)
         if time_element:
             game_data["game_time"] = time_element.get_text(strip=True)
-        
+
         # Return if we found at least one team name
         if game_data["away_team"] or game_data["home_team"]:
             return game_data
-        
+
         return None
-        
+
     except Exception as e:
         logger.error(f"Error parsing game container: {e}")
         return None
 
 
-def lineup_confirmed(section) -> Optional[bool]:
+def lineup_confirmed(section) -> bool | None:
     """True com "Confirmed Lineup", False com "Expected Lineup", None se não houver indicação.
 
     Na Rotowire é o primeiro item da lista da equipa:
@@ -220,7 +216,7 @@ def lineup_confirmed(section) -> Optional[bool]:
     return None
 
 
-def parse_player_list(player_list_element, is_expected_lineup_section=True) -> List[Dict]:
+def parse_player_list(player_list_element, is_expected_lineup_section=True) -> list[dict]:
     """Parse a player list to extract player names, images, and statuses"""
     players = []
 
@@ -237,7 +233,7 @@ def parse_player_list(player_list_element, is_expected_lineup_section=True) -> L
         # Count how many players with 100% we've seen (for is_expected_lineup)
         confirmed_player_count = 0
 
-        for player_idx, item in enumerate(player_items):
+        for item in player_items:
             player_data = {
                 "name": None,
                 "position": None,
@@ -247,18 +243,18 @@ def parse_player_list(player_list_element, is_expected_lineup_section=True) -> L
                 "play_percentage": 100,  # default to 100% (expected to play)
                 "is_expected_lineup": False  # Will be set later based on play_percentage
             }
-            
+
             # Extract player image - usually in an img tag
             img_element = item.find('img')
             if img_element:
                 # Try to get src or data-src
                 player_data["image_url"] = img_element.get('src') or img_element.get('data-src')
-            
+
             # Extract player name - usually in an <a> tag or element with class containing "name"
             name_element = item.find('a', class_=lambda x: x and 'lineup__player-name' in x if x else False)
             if not name_element:
                 name_element = item.find('a')
-            
+
             if name_element:
                 # Try to get full name from title attribute first (to avoid ambiguity like "G. Antetokounmpo")
                 title_name = name_element.get('title')
@@ -266,7 +262,7 @@ def parse_player_list(player_list_element, is_expected_lineup_section=True) -> L
                     player_data["name"] = title_name
                 else:
                     player_data["name"] = name_element.get_text(strip=True)
-                
+
                 # Extract href for potential linking/ID extraction
                 href = name_element.get('href')
                 if href:
@@ -278,15 +274,15 @@ def parse_player_list(player_list_element, is_expected_lineup_section=True) -> L
                 text = re.sub(r'\b(PG|SG|SF|PF|C|G|F)\b', '', text).strip()
                 if text:
                     player_data["name"] = text.split('\n')[0].strip()
-            
+
             # Extract position
             pos_element = item.find('div', class_=lambda x: x and 'lineup__pos' in x if x else False)
             if pos_element:
                 player_data["position"] = pos_element.get_text(strip=True)
-            
+
             # Determine status and play percentage based on class names
             item_classes = ' '.join(item.get('class', [])).lower()
-            
+
             # Check for play percentage classes (is-pct-play-0, is-pct-play-25, is-pct-play-50, is-pct-play-75, is-pct-play-100)
             if 'is-pct-play-0' in item_classes:
                 player_data["play_percentage"] = 0
@@ -303,7 +299,7 @@ def parse_player_list(player_list_element, is_expected_lineup_section=True) -> L
             elif 'is-pct-play-100' in item_classes:
                 player_data["play_percentage"] = 100
                 player_data["status"] = "confirmed"
-            
+
             # Fallback: Check for injury/status indicators if no play percentage found
             if player_data["play_percentage"] == 100:  # Only if not already set by pct-play class
                 if 'is-out' in item_classes or 'lineup__player--out' in item_classes:
@@ -318,7 +314,7 @@ def parse_player_list(player_list_element, is_expected_lineup_section=True) -> L
                 elif 'is-probable' in item_classes or 'lineup__player--probable' in item_classes:
                     player_data["status"] = "probable"
                     player_data["play_percentage"] = 75
-            
+
             # Check for starter indicator
             if 'is-starter' in item_classes or 'lineup__player--starter' in item_classes:
                 player_data["is_starter"] = True
@@ -332,15 +328,15 @@ def parse_player_list(player_list_element, is_expected_lineup_section=True) -> L
                     confirmed_player_count += 1
 
                 players.append(player_data)
-        
+
         # If we found players but none are marked as starters, mark first 5 as starters
         if players and not any(p["is_starter"] for p in players):
             for i in range(min(5, len(players))):
                 players[i]["is_starter"] = True
-        
+
     except Exception as e:
         logger.error(f"Error parsing player list: {e}")
-    
+
     return players
 
 
@@ -352,7 +348,7 @@ def normalize_team_name(team_name: str) -> str:
         "LAL": "Los Angeles Lakers",
         "LAC": "Los Angeles Clippers",
         "LA": "Los Angeles",
-        
+
         # All NBA teams
         "ATL": "Atlanta Hawks",
         "BOS": "Boston Celtics",
@@ -386,57 +382,57 @@ def normalize_team_name(team_name: str) -> str:
         "UTA": "Utah Jazz",
         "WAS": "Washington Wizards",
     }
-    
+
     # Check if the team_name is an abbreviation
     team_upper = team_name.upper().strip()
     if team_upper in team_mappings:
         return team_mappings[team_upper]
-    
+
     # Check if abbreviation is contained in the team name
     for abbr, full_name in team_mappings.items():
         if abbr in team_upper or team_upper in abbr:
             return full_name
-    
+
     return team_name
 
 
-def get_lineups_for_teams(away_team: str, home_team: str, date_str: Optional[str] = None) -> Dict:
+def get_lineups_for_teams(away_team: str, home_team: str, date_str: str | None = None) -> dict:
     """
     Get lineups for a specific game by team names
-    
+
     Args:
         away_team: Away team name or abbreviation
         home_team: Home team name or abbreviation
         date_str: Optional date string
-    
+
     Returns:
         Dictionary with lineup data for the specific game
     """
     all_lineups = scrape_nba_lineups(date_str)
-    
+
     # Normalize team names for comparison
     away_team_normalized = normalize_team_name(away_team).lower()
     home_team_normalized = normalize_team_name(home_team).lower()
-    
+
     logger.info(f"Looking for game: {away_team} ({away_team_normalized}) @ {home_team} ({home_team_normalized})")
     logger.info(f"Found {len(all_lineups.get('games', []))} total games")
-    
+
     for game in all_lineups.get("games", []):
         game_away = normalize_team_name(game.get("away_team", "")).lower()
         game_home = normalize_team_name(game.get("home_team", "")).lower()
-        
+
         logger.info(f"Checking game: {game_away} @ {game_home}")
-        
+
         # Check if team names match (partial match)
-        away_match = (away_team_normalized in game_away or game_away in away_team_normalized or 
+        away_match = (away_team_normalized in game_away or game_away in away_team_normalized or
                      away_team.lower() in game_away or game_away in away_team.lower())
         home_match = (home_team_normalized in game_home or game_home in home_team_normalized or
                      home_team.lower() in game_home or game_home in home_team.lower())
-        
+
         if away_match and home_match:
-            logger.info(f"Found matching game!")
+            logger.info("Found matching game!")
             return game
-    
+
     logger.warning(f"No matching game found for {away_team} @ {home_team}")
     return {
         "away_team": away_team,

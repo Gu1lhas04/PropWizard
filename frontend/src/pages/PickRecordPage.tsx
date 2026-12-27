@@ -6,6 +6,12 @@ import type { PickGroup, PickOut } from "../api/types";
 import { BookLogo } from "../components/BookLogo";
 
 type Period = "7d" | "30d" | "all";
+type Kind = "hit" | "ev" | "all";
+const KINDS: { value: Kind; label: string; text: string }[] = [
+  { value: "hit", label: "80%+ acerto", text: "As que a página de Props recomenda: 80%+ de acerto nos últimos 10 jogos." },
+  { value: "ev", label: "+EV", text: "As que a projeção própria dava como valor esperado de +3% ou mais à melhor odd." },
+  { value: "all", label: "Todas", text: "As duas juntas." },
+];
 const PERIODS: { value: Period; label: string }[] = [
   { value: "7d", label: "7 dias" },
   { value: "30d", label: "30 dias" },
@@ -68,7 +74,15 @@ function PickRow({ p }: { p: PickOut }) {
         <span style={{ color: p.side === "OVER" ? "var(--pw-green-text)" : "var(--pw-red-text)" }} className="font-semibold">
           {p.side === "OVER" ? "Over" : "Under"} {p.line}
         </span>{" "}
-        <span className="text-xs" style={{ color: "var(--pw-text-muted)" }}>{p.stat_label} · {pct(p.hit_rate)}</span>
+        <span className="text-xs" style={{ color: "var(--pw-text-muted)" }}>
+          {p.stat_label} · {pct(p.hit_rate)}{p.projection != null && ` · proj. ${p.projection}`}
+        </span>
+        {p.ev != null && p.ev >= 0.03 && (
+          <span className="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded"
+                style={{ backgroundColor: "var(--pw-green-soft)", color: "var(--pw-green-text)" }}>
+            +EV {Math.round(p.ev * 100)}%
+          </span>
+        )}
       </td>
       <td className="py-2.5 text-right tabular-nums">
         {p.odds ? <span className="inline-flex items-center gap-1">{p.odds.toFixed(2)}{p.book && <BookLogo name={p.book} size={14} />}</span> : "-"}
@@ -84,7 +98,8 @@ function PickRow({ p }: { p: PickOut }) {
 export default function PickRecordPage() {
   const navigate = useNavigate();
   const [period, setPeriod] = useState<Period>("30d");
-  const { data, isLoading } = usePickRecord(period);
+  const [kind, setKind] = useState<Kind>("hit");
+  const { data, isLoading } = usePickRecord(period, kind);
   const s = data?.summary;
 
   return (
@@ -96,8 +111,8 @@ export default function PickRecordPage() {
         <div>
           <h1 className="text-3xl font-bold mb-1 flex items-center gap-3" style={{ color: "var(--pw-text)" }}><FiCheckCircle /> Historial das recomendações</h1>
           <p className="max-w-2xl" style={{ color: "var(--pw-text-secondary)" }}>
-            Todas as props recomendadas (80%+ de acerto nos últimos 10 jogos) ficam guardadas antes do jogo, com a linha e a melhor odd
-            desse momento, e são corrigidas depois. Sem escolher o que mostrar.
+            As props com 80%+ de acerto nos últimos 10 jogos e as +EV da projeção ficam guardadas antes do jogo, com a linha, a melhor
+            odd e a projeção desse momento, e são corrigidas depois. Sem escolher o que mostrar.
           </p>
         </div>
         <div className="flex rounded-lg overflow-hidden border text-sm shrink-0" style={{ borderColor: "var(--pw-border)" }}>
@@ -108,6 +123,18 @@ export default function PickRecordPage() {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="mb-4">
+        <div className="inline-flex rounded-lg overflow-hidden border text-sm" style={{ borderColor: "var(--pw-border)" }}>
+          {KINDS.map((k) => (
+            <button key={k.value} onClick={() => setKind(k.value)} className="px-3 py-1.5 font-medium"
+                    style={kind === k.value ? { backgroundColor: "var(--pw-accent)", color: "#fff" } : { color: "var(--pw-text-secondary)" }}>
+              {k.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs mt-2" style={{ color: "var(--pw-text-muted)" }}>{KINDS.find((k) => k.value === kind)?.text}</p>
       </div>
 
       {isLoading || !data || !s ? (
@@ -128,6 +155,12 @@ export default function PickRecordPage() {
             <Stat label="ROI" value={`${s.roi > 0 ? "+" : ""}${s.roi.toFixed(1)}%`} color={good(s.roi)}
                   hint={s.avg_odds ? `Odd média ${s.avg_odds.toFixed(2)}` : undefined} />
           </div>
+
+          {data.by_criteria.length > 1 && (
+            <div className="mb-6">
+              <Groups title="80%+ acerto vs +EV (todas as recomendações do período)" rows={data.by_criteria} />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <Groups title="Por mercado" rows={data.by_market} />

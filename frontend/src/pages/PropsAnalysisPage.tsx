@@ -1,6 +1,7 @@
 import { usePropsAnalysis, useTeams } from "../api/queries";
 import type { BlowoutInfo, BookOffer, DvpInfo, LineMovement, Projection } from "../api/types";
-import { ProjectionCell } from "../components/ProjectionBadge";
+import { EvBadge, ProjectionCell } from "../components/ProjectionBadge";
+import { bestEv } from "../lib/projection";
 import { BlowoutBadge } from "../components/BlowoutBadge";
 import { LineMoveBadge, OddsMoveArrow } from "../components/LineMovement";
 import { OddsCompareButton } from "../components/OddsCompare";
@@ -10,7 +11,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useUser } from "@/context/UserContext";
-import { FiChevronDown, FiChevronUp, FiPlus, FiCheck, FiLock } from "react-icons/fi";
+import { FiChevronDown, FiChevronUp, FiPlus, FiCheck, FiLock, FiSliders } from "react-icons/fi";
 import { useBetSlip, type BetSlipItem } from "@/context/BetSlipContext";
 
 interface PropAnalysis {
@@ -57,6 +58,8 @@ export default function PropsAnalysisPage() {
     const [selectedStat, setSelectedStat] = useState<string>("all");
     const [collapsedTeams, setCollapsedTeams] = useState<Set<string>>(new Set());
     const [minOdds, setMinOdds] = useState<number>(0);
+    // no telemóvel os filtros começam recolhidos (ocupavam um ecrã inteiro)
+    const [filtersOpen, setFiltersOpen] = useState(false);
     const navigate = useNavigate();
 
     const { data: teams = [] } = useTeams();
@@ -157,6 +160,81 @@ export default function PropsAnalysisPage() {
 
     const statTypes = Array.from(new Set(propsList.map((p) => p.stat_label))).sort();
 
+    /** Cartão de uma prop no telemóvel (a tabela de 10 colunas não cabe). */
+    const renderMobileCard = (prop: PropAnalysis) => {
+        const ev = bestEv(prop.projection);
+        const sideButton = (selection: "over" | "under") => {
+            const odds = selection === "over" ? prop.over_odds : prop.under_odds;
+            const book = selection === "over" ? prop.over_book : prop.under_book;
+            const rate = selection === "over" ? prop.hit_rate : prop.under_hit_rate;
+            const inSlip = isInSlip(`${prop.player_id}_${prop.market_key}_${selection}`);
+            const color = selection === "over" ? "var(--pw-green-text)" : "var(--pw-red-text)";
+            return (
+                <button
+                    onClick={(e) => { e.stopPropagation(); if (odds) handleToggleBet(prop, selection); }}
+                    disabled={!odds}
+                    className="flex-1 rounded-xl px-3 py-2.5 text-left border transition-colors disabled:opacity-40"
+                    style={inSlip
+                        ? { backgroundColor: selection === "over" ? "#16a34a" : "#dc2626", borderColor: "transparent", color: "#fff" }
+                        : { backgroundColor: selection === "over" ? "var(--pw-green-soft)" : "var(--pw-red-soft)", borderColor: color, color }}
+                >
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                        <span className="inline-flex items-center gap-1">
+                            {inSlip ? <FiCheck /> : <FiPlus />} {selection === "over" ? "Over" : "Under"} {prop.line}
+                        </span>
+                        <span>{prop.total_games > 0 ? `${Math.round(rate * 100)}%` : ""}</span>
+                    </div>
+                    <div className="flex items-center justify-between mt-0.5">
+                        <span className="text-lg font-black tabular-nums">{formatOdds(odds)}</span>
+                        {book && !inSlip && <BookLogo name={book} size={14} />}
+                    </div>
+                </button>
+            );
+        };
+        return (
+            <div
+                key={`${prop.player_id}-${prop.market_key}`}
+                className="px-4 py-3"
+                style={{ borderTop: "1px solid var(--pw-border)" }}
+                onClick={() => navigate(`/player/${prop.player_id}?stat=${encodeURIComponent(prop.stat_label)}`)}
+            >
+                <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="font-semibold truncate" style={{ color: "var(--pw-accent)" }}>{prop.player_name}</p>
+                        <p className="text-xs" style={{ color: "var(--pw-text-muted)" }}>
+                            {prop.opponent_team ? `${prop.is_home === false ? "@" : "vs"} ${prop.opponent_team}` : ""}
+                        </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-md mr-1.5"
+                              style={{ backgroundColor: "var(--pw-blue-soft, var(--pw-surface-alt))", color: "var(--pw-blue-text, var(--pw-accent))" }}>
+                            {prop.stat_label}
+                        </span>
+                        <span className="text-lg font-bold" style={{ color: "var(--pw-text)" }}>{prop.line}</span>
+                    </div>
+                </div>
+                <div className="flex items-center gap-3 text-xs mt-1.5" style={{ color: "var(--pw-text-secondary)" }}>
+                    <span>Média <b style={{ color: "var(--pw-text)" }}>{prop.total_games > 0 ? prop.player_avg : "-"}</b></span>
+                    {prop.projection && <span>Proj. <b style={{ color: "var(--pw-text)" }}>{prop.projection.value}</b></span>}
+                    <span>{prop.hits}/{prop.total_games} over</span>
+                    <span className="ml-auto" onClick={(e) => e.stopPropagation()}>
+                        <OddsCompareButton offers={prop.offers} line={prop.line} />
+                    </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 mt-2 empty:hidden">
+                    <DvpBadge info={prop.opponent_dvp} stat={prop.stat_label} />
+                    <BlowoutBadge info={prop.blowout} />
+                    {ev && <EvBadge side={ev.side} ev={ev.ev} />}
+                    <LineMoveBadge movement={prop.movement} />
+                </div>
+                <div className="flex gap-2 mt-2.5">
+                    {sideButton("over")}
+                    {sideButton("under")}
+                </div>
+            </div>
+        );
+    };
+
     if (userLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: "var(--pw-bg)" }}>
@@ -199,9 +277,9 @@ export default function PropsAnalysisPage() {
     }
 
     return (
-        <div className="p-6 max-w-7xl mx-auto">
+        <div className="p-4 md:p-6 max-w-7xl mx-auto">
             {/* Header */}
-            <div className="mb-8">
+            <div className="mb-4 md:mb-8">
                 <h1 className="text-3xl font-bold mb-2" style={{ color: "var(--pw-text)" }}>
                     Analise de Props
                 </h1>
@@ -241,10 +319,27 @@ export default function PropsAnalysisPage() {
 
             {/* Filters */}
             <div
-                className="rounded-xl border p-6 mb-6"
+                className="rounded-xl border p-4 md:p-6 mb-4 md:mb-6"
                 style={{ backgroundColor: "var(--pw-surface)", borderColor: "var(--pw-border)" }}
             >
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <button
+                    onClick={() => setFiltersOpen((v) => !v)}
+                    className="md:hidden w-full flex items-center justify-between text-sm font-semibold"
+                    style={{ color: "var(--pw-text)" }}
+                >
+                    <span className="inline-flex items-center gap-2">
+                        <FiSliders />
+                        Filtros
+                        <span className="font-normal" style={{ color: "var(--pw-text-muted)" }}>
+                            · {lookback === 0 ? "Season" : `L${lookback}`}
+                            {selectedStat !== "all" && ` · ${selectedStat}`}
+                            {selectedTeamId && ` · ${teams.find((t) => String(t.id) === selectedTeamId)?.name ?? ""}`}
+                            {minOdds > 0 && ` · ${minOdds}+`}
+                        </span>
+                    </span>
+                    {filtersOpen ? <FiChevronUp /> : <FiChevronDown />}
+                </button>
+                <div className={`${filtersOpen ? "grid mt-4" : "hidden"} md:grid md:mt-0 grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4`}>
                     {/* Period Selector */}
                     <div>
                         <label className="block text-sm font-medium mb-2" style={{ color: "var(--pw-text-secondary)" }}>
@@ -396,7 +491,7 @@ export default function PropsAnalysisPage() {
                             {/* Team Header */}
                             <button
                                 onClick={() => toggleTeam(teamName)}
-                                className="w-full flex items-center justify-between px-6 py-4 transition-colors"
+                                className="w-full flex items-center justify-between px-4 md:px-6 py-3 md:py-4 transition-colors"
                                 style={{ backgroundColor: "var(--pw-surface)" }}
                                 onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "var(--pw-surface-alt)"}
                                 onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "var(--pw-surface)"}
@@ -423,9 +518,12 @@ export default function PropsAnalysisPage() {
                                 )}
                             </button>
 
+                            {/* Props no telemóvel: cartões */}
+                            {!isCollapsed && <div className="md:hidden">{teamProps.map(renderMobileCard)}</div>}
+
                             {/* Props Table */}
                             {!isCollapsed && (
-                                <div className="overflow-x-auto">
+                                <div className="hidden md:block overflow-x-auto">
                                     <table className="w-full">
                                         <thead style={{ backgroundColor: "var(--pw-surface-alt)", borderTop: "1px solid var(--pw-border)" }}>
                                             <tr>
