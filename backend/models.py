@@ -1,5 +1,5 @@
 from sqlalchemy import JSON, BigInteger, Column, Integer, String, Boolean, DateTime, Float, ForeignKey, UniqueConstraint
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, true as sa_true
 from sqlalchemy.orm import relationship, declarative_base
 from database import Base
 
@@ -259,6 +259,11 @@ class PropPick(Base):
     hit_rate = Column(Float, nullable=False)                     # do lado recomendado, últimos 10 jogos
     odds = Column(Float, nullable=True)                          # melhor odd quando foi guardada
     book = Column(String, nullable=True)
+    # Porque foi guardada: taxa de acerto >= 80% (hit_pick) e/ou valor esperado >= 3% (ev)
+    hit_pick = Column(Boolean, nullable=False, server_default=sa_true(), default=True)
+    projection = Column(Float, nullable=True)                    # projeção própria nesse momento
+    p_win = Column(Float, nullable=True)                         # probabilidade estimada do lado guardado
+    ev = Column(Float, nullable=True)                            # valor esperado do lado guardado (0.05 = +5%)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     result = Column(String, nullable=True)                       # WON / LOST / PUSH / VOID; None = por decidir
     actual = Column(Float, nullable=True)                        # o que o jogador fez

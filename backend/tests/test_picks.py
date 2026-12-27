@@ -57,7 +57,14 @@ def test_guarda_as_recomendacoes_uma_vez(db, monkeypatch):
 def test_nao_guarda_abaixo_de_80_ou_jogo_ja_comecado(db, monkeypatch):
     _freeze_today(monkeypatch)
     _setup(db, points=(30,) * 7 + (20, 20, 20), rebounds=(5,) * 10)
-    assert picks.snapshot_picks(db, now=NOW) == 1                       # só os ressaltos (100% under)
+    assert picks.snapshot_picks(db, now=NOW) == 2
+    rows = {p.market_key: p for p in db.query(models.PropPick)}
+    # ressaltos: 100% under → recomendação pelos 80%+
+    assert rows["player_rebounds"].hit_pick
+    # pontos: só 70% de acerto, mas a projeção (~27) está acima da linha 24.5 → entra pelo +EV
+    pts = rows["player_points"]
+    assert not pts.hit_pick and pts.side == "OVER" and pts.ev >= picks.MIN_EV
+    assert pts.projection > 24.5 and 0.5 < pts.p_win < 1
     db.query(models.PropPick).delete()
     db.commit()
     assert picks.snapshot_picks(db, now=NOW + timedelta(hours=7)) == 0  # o jogo já começou
@@ -119,3 +126,27 @@ def test_historial(client, db, make_user, login):
     assert month["by_side"][0]["key"] == "OVER"
 
     assert client.get("/props/record?period=all").json()["summary"]["picks"] == 4
+
+
+def test_historial_compara_os_criterios(client, db, make_user, login):
+    db.add(models.Player(id=10, name="LeBron James"))
+    db.commit()
+    yesterday = datetime.now(timezone.utc) - timedelta(days=1)
+    for i, (hit_pick, ev, result) in enumerate([
+        (True, None, "WON"), (True, 0.01, "LOST"),      # só 80%+
+        (False, 0.08, "WON"), (False, 0.05, "WON"),     # só +EV
+        (True, 0.10, "LOST"),                           # os dois
+    ]):
+        p = _pick(db, game_id=f"C{i}", game_time=yesterday)
+        p.hit_pick, p.ev, p.result = hit_pick, ev, result
+    db.commit()
+    login(make_user())
+
+    hit = client.get("/props/record?kind=hit").json()
+    assert hit["summary"]["picks"] == 3 and hit["kind"] == "hit"
+    ev = client.get("/props/record?kind=ev").json()
+    assert (ev["summary"]["picks"], ev["summary"]["won"]) == (3, 2)
+    assert client.get("/props/record?kind=all").json()["summary"]["picks"] == 5
+    crit = {g["key"]: (g["won"], g["picks"]) for g in hit["by_criteria"]}
+    assert crit == {"80%+ acerto": (1, 2), "+EV": (2, 2), "80%+ e +EV": (0, 1)}
+    assert client.get("/props/record?kind=xx").status_code == 422

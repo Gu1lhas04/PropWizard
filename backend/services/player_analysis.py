@@ -1,13 +1,14 @@
 """Análises de minutos/rotação de um jogador a partir dos gamelogs da BD."""
 from datetime import datetime
 
-from sqlalchemy import func as sa_func, or_
+from sqlalchemy import func as sa_func
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from models import Game, Player, PlayerGameLog
 from services.errors import ServiceError
+from services.positions import position_of
 from services.season import current_season_dates
-
 
 MIN_DOMINO_GAMES = 3   # jogos mínimos COM e SEM a estrela para comparar
 
@@ -52,7 +53,7 @@ def domino_effect(db: Session, player_id: int) -> dict:
     if not star.team_id:
         raise ServiceError("Player has no team", 400)
 
-    star_info = {"id": star.id, "name": star.name, "image": star.image, "position": star.position}
+    star_info = {"id": star.id, "name": star.name, "image": star.image, "position": position_of(star)}
     empty = {"star_player": star_info, "sample_size": {"games_with": 0, "games_without": 0}, "teammates": []}
 
     # Jogos terminados da equipa nesta época
@@ -124,7 +125,7 @@ def domino_effect(db: Session, player_id: int) -> dict:
             "id": tm.id,
             "name": tm.name,
             "image": tm.image,
-            "position": tm.position,
+            "position": position_of(tm),
             "is_next_man_up": False,
             "with_star": with_stats,
             "without_star": without_stats,
@@ -139,7 +140,8 @@ def domino_effect(db: Session, player_id: int) -> dict:
 
     # "Next Man Up": mesma posição com mais minutos ganhos; senão, quem ganha mais minutos
     candidates = [r for r in results if r["delta"]["min"] > 0]
-    same_position = [r for r in candidates if star.position and r["position"] == star.position]
+    star_position = position_of(star)
+    same_position = [r for r in candidates if star_position and r["position"] == star_position]
     if same_position or candidates:
         (same_position or candidates)[0]["is_next_man_up"] = True
 
